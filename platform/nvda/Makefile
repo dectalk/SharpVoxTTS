@@ -16,7 +16,6 @@ LIB_SRCS := \
     $(ROOT)/src/TtsEngine.cpp \
     $(ROOT)/src/Phonemizer.cpp \
     $(ROOT)/src/LetterToSoundFlite.cpp \
-    $(ROOT)/src/LetterToSoundNRL.cpp \
     $(ROOT)/src/AssetArchive.cpp \
     $(ROOT)/src/DictionaryReader.cpp \
     $(ROOT)/src/LibraryDataSymbols.cpp \
