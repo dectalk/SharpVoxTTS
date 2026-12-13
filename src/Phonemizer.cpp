@@ -2062,22 +2062,10 @@ namespace SharpVox {
 			}
 		}
 
-		// fall back to letter-to-sound rules
+		// spell things that even FLITE.lts fail to phonemize
+		// TODO: remove legacy NRL fallback that used to be here
 		if(phons.empty()) {
-			std::vector<uint8_t> hints;
-			std::vector<uint8_t> lts = LetterToSoundNRL::Convert(upperWord, hints);
-			StatLts++;
-			// assign the stress, aparrently it's critical to intelligibility
-			std::vector<uint8_t> marks = LetterToSoundNRL::AssignStress(lts, hints);
-			phons.reserve(lts.size() + 2);
-			for(int i = 0; i < (int)lts.size(); i++) {
-				if(marks[i] == 1) {
-					phons.push_back(OP_STRESS1);
-				} else if(marks[i] == 2) {
-					phons.push_back(OP_STRESS2);
-				}
-				phons.push_back(lts[i]);
-			}
+			phons = SpellOutAcronym(upperWord);
 		}
 
 		// Prepend OP_WORD marker
