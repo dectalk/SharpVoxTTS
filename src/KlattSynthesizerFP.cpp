@@ -55,7 +55,7 @@ namespace SharpVox {
 				float L = 0.0f;
 				for(int q = 0; q < ns; ++q) L += SectionLogMag(sec[q], t.c1[j], t.s1[j], t.c2[j], t.s2[j]);
 				for(int q = 0; q < nf; ++q) L += fixLog[q][j];
-				lm[j] = L + corrDb[j] * (float)(M_LN10 / 20.0);
+				lm[j] = L + corrDb[j] * 0.115129255f;
 				mx    = std::max(mx, lm[j]);
 			}
 			// floor at -80 dB keeps the fit away from deep notches, levels taken relative to the peak
