@@ -1,4 +1,4 @@
-#include "../include/KlattSynthesizerFP.h"
+#include "../include/Synthesizer.h"
 #include "../include/SynthData.h"
 #include "../include/VoiceData.h"
 
@@ -96,7 +96,7 @@ namespace SharpVox {
 	static int16_t s_sin_lut[512];
 	static bool    s_sin_lut_ready = false;
 
-	void KlattSynthesizerFP::InitSinLut() {
+	void Synthesizer::InitSinLut() {
 		if(s_sin_lut_ready) return;
 		for(int i = 0; i < 512; i++) {
 			s_sin_lut[i] = (int16_t)(32767.0f * sinf(2.0f * (float)M_PI * i / 512.0f));
@@ -110,7 +110,7 @@ namespace SharpVox {
 
 	//  Q15 coefficient helper
 
-	void KlattSynthesizerFP::ToQ15(float A, float B, float C,
+	void Synthesizer::ToQ15(float A, float B, float C,
 				       int32_t& Aq, int32_t& Bq, int32_t& Cq) {
 		Aq = (int32_t)(A * 32768.0f);
 		Bq = (int32_t)(B * 32768.0f);
@@ -208,7 +208,7 @@ namespace SharpVox {
 
 	//  Constructor
 
-	KlattSynthesizerFP::KlattSynthesizerFP(int32_t sampleRate) {
+	Synthesizer::Synthesizer(int32_t sampleRate) {
 		if(sampleRate < KMinSampleRate || sampleRate > KMaxSampleRate) {
 			sampleRate = sampleRate < KMinSampleRate ? KMinSampleRate : KMaxSampleRate;
 		}
@@ -376,7 +376,7 @@ namespace SharpVox {
 
 	//  SetVoice
 
-	void KlattSynthesizerFP::SetVoice(int16_t nGain, bool bit16,
+	void Synthesizer::SetVoice(int16_t nGain, bool bit16,
 					  int16_t f4_Freq, int16_t f4_BW,
 					  int16_t f5_Freq, int16_t f5_BW,
 					  int16_t f4p_Freq, int16_t bw4p_BW,
@@ -437,7 +437,7 @@ namespace SharpVox {
 		return A * sqrtf(fs * (1.0f - C) / ((1.0f + C) * ((1.0f - C) * (1.0f - C) - B * B)));
 	}
 
-	void KlattSynthesizerFP::InitFixedFormants() {
+	void Synthesizer::InitFixedFormants() {
 		float A, B, C;
 
 		Calc_Matched_Pole_Coefficients(_f4b0, _f4b1, _f4B, _f4C, _f4cFreq, _f4cBW);
@@ -470,7 +470,7 @@ namespace SharpVox {
 		ToQ15(A, B, C, _npA, _npB, _npC);
 	}
 
-	void KlattSynthesizerFP::ComputeGlotWave(int16_t vGain) {
+	void Synthesizer::ComputeGlotWave(int16_t vGain) {
 		float Oq       = 0.30f + _openQuotient * 0.004f;
 		float chorusOq = Oq + VoiceChorus * 0.0004f;
 
@@ -481,7 +481,7 @@ namespace SharpVox {
 
 #ifdef SHARPVOX_SAMPLED_GLOT
 
-	void KlattSynthesizerFP::SetGlottalSample(const float* pcm, int32_t length,
+	void Synthesizer::SetGlottalSample(const float* pcm, int32_t length,
 						  int32_t srcRate, float naturalPitchHz) {
 		float	ratio  = (float)_sampleRate / (float)srcRate;
 		int32_t outLen = std::max((int32_t)2, (int32_t)roundf((float)length * ratio));
@@ -509,7 +509,7 @@ namespace SharpVox {
 		_useSampledGlot = true;
 	}
 
-	void KlattSynthesizerFP::ClearGlottalSample() {
+	void Synthesizer::ClearGlottalSample() {
 		_useSampledGlot = false;
 		_sgBuf.clear();
 		_sgBuf.shrink_to_fit();
@@ -521,7 +521,7 @@ namespace SharpVox {
 
 	//  AdjFormant / NextNoise
 
-	int16_t KlattSynthesizerFP::AdjFormant(int16_t pitch, int32_t formant) {
+	int16_t Synthesizer::AdjFormant(int16_t pitch, int32_t formant) {
 		if(LarynxOffset == 0 && PharyngealAmt == 0 && LipRounding == 0) return pitch;
 		int32_t hz = PitchToHz(pitch) + LarynxOffset;
 		hz += formant == 1   ? PharyngealAmt - (LipRounding / 2)
@@ -533,7 +533,7 @@ namespace SharpVox {
 		return HzToPitch((int16_t)hz);
 	}
 
-	int32_t KlattSynthesizerFP::NextNoise() {
+	int32_t Synthesizer::NextNoise() {
 		_noiseSeed = (_noiseSeed * 1103515245 + 12345) & 0x7FFFFFFF;
 		return (_noiseSeed >> 16) & 0xFF;
 	}
@@ -542,7 +542,7 @@ namespace SharpVox {
 	// State variables are Q15.  White input (NextNoise()-128)<<8  32768 (Q15).
 	// Poles and gains are rate-adapted at construction; _pnP*q15/_pnG*q15 are Q15.
 
-	int32_t KlattSynthesizerFP::NextPinkNoise_q15() {
+	int32_t Synthesizer::NextPinkNoise_q15() {
 		int32_t w = (NextNoise() - 128) << 8; // Q15 white noise
 
 		_pink0	    = (int32_t)(((int64_t)_pnP0q15 * _pink0 + (int64_t)_pnG0q15 * w) >> 15);
@@ -560,7 +560,7 @@ namespace SharpVox {
 	//  Calc_Pole / Calc_Zero Coefficients
 	// Identical to float version  output is float A/B/C, converted to Q15 by callers.
 
-	void KlattSynthesizerFP::Calc_Pole_Coefficients(float& Acoeff, float& Bcoeff, float& Ccoeff,
+	void Synthesizer::Calc_Pole_Coefficients(float& Acoeff, float& Bcoeff, float& Ccoeff,
 							int16_t pitch, int16_t bandWidth,
 							int32_t voiceMinBW) {
 		if(bandWidth > KMaxBandWidth) bandWidth = (int16_t)KMaxBandWidth;
@@ -584,7 +584,7 @@ namespace SharpVox {
 	// Filters", sec 4.1): same impulse-invariant poles as Calc_Pole_Coefficients,
 	// but numerator b0+b1*z^-1 fitted so |H| matches the analog resonance
 	// prototype H(s)=w0^2/(w0^2+s*w0/Q+s^2) with f0=sqrt(F^2+(BW/2)^2), Q=f0/BW.
-	void KlattSynthesizerFP::Calc_Matched_Pole_Coefficients(float& b0, float& b1,
+	void Synthesizer::Calc_Matched_Pole_Coefficients(float& b0, float& b1,
 								float& Bcoeff, float& Ccoeff,
 								int16_t pitch, int16_t bandWidth,
 								int32_t voiceMinBW) {
@@ -630,7 +630,7 @@ namespace SharpVox {
 		b1 = (float)(sB0 - b0);
 	}
 
-	void KlattSynthesizerFP::Calc_Zero_Coefficients(float& Acoeff, float& Bcoeff, float& Ccoeff,
+	void Synthesizer::Calc_Zero_Coefficients(float& Acoeff, float& Bcoeff, float& Ccoeff,
 							int16_t pitch, int16_t bandWidth) {
 		if(bandWidth > KMaxBandWidth) bandWidth = (int16_t)KMaxBandWidth;
 		if(pitch < 256) pitch = 256;
@@ -645,7 +645,7 @@ namespace SharpVox {
 
 	//  SynthesizeFrame
 
-	void KlattSynthesizerFP::SynthesizeFrame(Frame frame, int16_t* outputBuffer, int32_t offset) {
+	void Synthesizer::SynthesizeFrame(Frame frame, int16_t* outputBuffer, int32_t offset) {
 
 		//  Frame-boundary target amplitudes (Q8 = float * 256)
 		int32_t tVoiceAmp = (int32_t)(frame.Av * _speechVolume * 256.0f);

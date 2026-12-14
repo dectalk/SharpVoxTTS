@@ -494,7 +494,7 @@
 
   // Open-loop layout (exact engine timing model)
 
-  // Samples rendered per 5ms unit: KlattSynthesizerFP sets SampFrameLen =
+  // Samples rendered per 5ms unit: Synthesizer sets SampFrameLen =
   // max(2, floor(rate * 112/22050 + 0.5)), and one durBuf unit renders one
   // frame. 244 samples (5.0833ms) at 48kHz, 112 (5.0794ms) at 22050.
   function unitSamples(sampleRate) {

@@ -8,7 +8,7 @@
 #include <unordered_map>
 #include "../include/AudioProcessor.h"
 #include "../include/SpeechRenderer.h"
-#include "../include/KlattSynthesizerFP.h"
+#include "../include/Synthesizer.h"
 #include "../include/Language.h"
 #include "../include/TextCommands.h"
 #include "../include/KlattschParser.h"
@@ -39,7 +39,7 @@ namespace SharpVox {
 
 	// Top-level TTS API. Converts text to audio via the full pipeline:
 	//   Phonemizer (text -> PhonemeToken[]) -> AudioProcessor (phoneme processing) ->
-	//   SpeechRenderer (formant targets) -> KlattSynthesizerFP (PCM samples).
+	//   SpeechRenderer (formant targets) -> Synthesizer (PCM samples).
 	//
 	// Both speak paths stream clause by clause, so memory is bounded by the longest
 	// clause rather than the whole input. Each sentence or clause gets its own
@@ -141,7 +141,7 @@ namespace SharpVox {
 		KlattschParser	   _klattsch;
 		AudioProcessor	   _be;
 		SpeechRenderer	   _renderer;
-		KlattSynthesizerFP _synth;
+		Synthesizer _synth;
 		Language	   _language = Language::English;
 #ifdef SHARPVOX_SAMPLED_GLOT
 		std::vector<float> _glotPcm;

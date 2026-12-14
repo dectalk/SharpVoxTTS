@@ -13,7 +13,7 @@
 
 namespace SharpVox {
 
-	// Converts phonemes into KlattSynthesizerFP frames using Klatt (1980) and Klatt & Klatt (1990) models.
+	// Converts phonemes into Synthesizer frames using Klatt (1980) and Klatt & Klatt (1990) models.
 	//
 	// Parallel control blocks with HEAD and TAIL ramps ensure continuous parameter trajectory blending.
 	//

@@ -15,7 +15,7 @@ ASSETS_TAR := build/assets.tar
 # Library sources (all files shared by both targets)
 LIB_SRCS := \
     src/Tables.cpp \
-    src/KlattSynthesizerFP.cpp \
+    src/Synthesizer.cpp \
     src/IdentityProfiles.cpp \
     src/PitchInterpolator.cpp \
     src/AudioProcessor.cpp \

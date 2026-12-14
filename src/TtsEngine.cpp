@@ -469,7 +469,7 @@ namespace SharpVox {
 
 	void TtsEngine::ResetSynthVoice() {
 		_renderer  = SpeechRenderer(_voice);
-		_synth	   = KlattSynthesizerFP(SampleRate);
+		_synth	   = Synthesizer(SampleRate);
 		int16_t lo = _voice.LarynxOffset;
 		// Parallel frication bank: baseline formants scaled by TractScale (small
 		// tract -> higher frication). Not voice-tunable; user control was retired

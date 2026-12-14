@@ -1,5 +1,5 @@
-#ifndef SHARPVOX_KLATT_SYNTHESIZER_FP_H
-#define SHARPVOX_KLATT_SYNTHESIZER_FP_H
+#ifndef SHARPVOX_SYNTHESIZER_H
+#define SHARPVOX_SYNTHESIZER_H
 
 // Fixed-point Klatt (1980) formant synthesizer.
 // All per-sample IIR operations and modulation use integer arithmetic.
@@ -27,7 +27,7 @@
 
 namespace SharpVox {
 
-	class KlattSynthesizerFP {
+	class Synthesizer {
 	    public:
 		static constexpr int32_t KMaxBandWidth = 1225;
 		static constexpr int32_t KPrecision    = 13;
@@ -70,7 +70,7 @@ namespace SharpVox {
 			_voiceTiltBias = (50 - value) * 0.012f;
 		}
 
-		explicit KlattSynthesizerFP(int32_t sampleRate = KDefaultSampleRate);
+		explicit Synthesizer(int32_t sampleRate = KDefaultSampleRate);
 
 		void SetVoice(int16_t nGain, bool bit16,
 			      int16_t f4_Freq, int16_t f4_BW,
@@ -312,4 +312,4 @@ namespace SharpVox {
 
 } // namespace SharpVox
 
-#endif // SHARPVOX_KLATT_SYNTHESIZER_FP_H
+#endif // SHARPVOX_SYNTHESIZER_H
