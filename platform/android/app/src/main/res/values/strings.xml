@@ -4,6 +4,7 @@
     <string name="enter_text_to_speak">Enter text to speak</string>
     <string-array name="voice_names">
         <item>Baseline</item>
+        <item>Dan</item>
         <item>Beth</item>
         <item>Chris</item>
         <item>Deborah</item>

@@ -185,6 +185,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
 
     List<String> voiceList = Arrays.asList(
             "baseline",
+            "dan",
             "beth",
             "chris",
             "deborah",
