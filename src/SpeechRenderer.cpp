@@ -476,6 +476,7 @@ namespace SharpVox {
 		f.A6	   = LogToLin(_controlData[kAp6]);
 		f.AB	   = LogToLin(_controlData[kAB]);
 		f.PhonEdge = (int16_t)(_durDoneInPhon == 0 ? 1 : 0);
+		f.Phon	   = _curPhon;
 
 		f.Aspiration = (uint8_t)(_curKlattsch[kAspIdx] >> 16);
 		f.Tilt	     = (uint8_t)(_curKlattsch[kTiltIdx] >> 16);

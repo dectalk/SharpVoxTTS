@@ -17,6 +17,7 @@
 #include "../../include/AssetArchive.h"
 #include "../../include/LibraryData.h"
 #include "../../include/TtsEngine.h"
+#include "../../include/VoicePresets.h"
 #include "../../include/JapaneseTokenizer.h"
 #include "WavWriter.h"
 #ifdef HAVE_ALSA
@@ -248,6 +249,7 @@ static bool TryLoadVoiceJson(const std::string& name, VoiceData& out) {
     v.FryAmount = static_cast<int16_t>(getInt("FryAmount", v.FryAmount));
     v.SubglottalAmt = static_cast<int16_t>(getInt("SubglottalAmt", v.SubglottalAmt));
     v.BreathAmt = static_cast<int16_t>(getInt("BreathAmt", v.BreathAmt));
+    v.IdentityProfile = static_cast<int16_t>(getInt("IdentityProfile", v.IdentityProfile));
     v.OpenQuotient = static_cast<int16_t>(getInt("OpenQuotient", v.OpenQuotient));
     v.OQStressLink = static_cast<int16_t>(getInt("OQStressLink", v.OQStressLink));
     v.OQF0Link = static_cast<int16_t>(getInt("OQF0Link", v.OQF0Link));
@@ -351,6 +353,9 @@ int main(int argc, char* argv[]) {
 
     VoiceData voice;
     bool voiceLoaded = TryLoadVoiceJson(voicePreset, voice);
+    if (!voiceLoaded && voicePreset == "dan" && VoicePresets::TryGet(voicePreset, voice)) {
+        voiceLoaded = true;
+    }
     if (!voiceLoaded) {
         if (voicePreset == "whisper") {
             voice = VoiceData::whisper_voice();

@@ -25,6 +25,7 @@ namespace SharpVox {
 		int16_t Diplophonia   = 0;  // 0-100: alternating strong/weak pulse pattern -> subharmonic at F0/2
 		int16_t FryAmount     = 0;  // 0-100: vocal fry - random period extension creating irregular creak
 		int16_t SubglottalAmt = 0;  // 0-100: subglottal resonance coupling (~350 Hz chest cavity texture)
+		int16_t IdentityProfile = 0; // 0 none, else IdentityProfiles ID (LPC identity layer)
 		int16_t BreathAmt     = 0;  // 0-100: cycle-synchronous breathiness - open-phase noise via glottal waveform envelope
 		int16_t OpenQuotient  = 50; // 0=pressed/bright (short open phase), 50=neutral, 100=breathy/dark (long open phase)
 		int16_t OQStressLink  = 0;  // 0-100: effort->pressed (stressed syllables push OQ down - brighter/more harmonic)

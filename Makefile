@@ -16,6 +16,7 @@ ASSETS_TAR := build/assets.tar
 LIB_SRCS := \
     src/Tables.cpp \
     src/KlattSynthesizerFP.cpp \
+    src/IdentityProfiles.cpp \
     src/PitchInterpolator.cpp \
     src/AudioProcessor.cpp \
     src/SpeechRenderer.cpp \

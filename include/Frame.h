@@ -29,6 +29,7 @@ namespace SharpVox {
 		int16_t Bw2;
 		int16_t Bw3;
 		int16_t PhonEdge;
+		int16_t Phon;
 		int64_t Marker;
 
 		// Klattsch parameters

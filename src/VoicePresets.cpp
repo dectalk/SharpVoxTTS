@@ -28,6 +28,10 @@ namespace SharpVox {
 			lower = "jess";
 		} else if(lower == "k" || lower == "kit") {
 			lower = "tommy";
+		} else if(lower == "dan") {
+			outVoice		 = VoiceData::baseline_voice();
+			outVoice.IdentityProfile = 1;
+			return true;
 		} else if(lower == "v" || lower == "val") {
 			outVoice = VoiceData::baseline_voice();
 			return true;

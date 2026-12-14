@@ -138,6 +138,9 @@ public:
     int32_t GetBreathAmt() const { return _breathAmt; }
     void SetBreathAmt(int32_t v) { _breathAmt = v; MarkCustom(); }
 
+    int32_t GetIdentityProfile() const { return _identityProfile; }
+    void SetIdentityProfile(int32_t v) { _identityProfile = v; MarkCustom(); }
+
     int32_t GetOpenQuotient() const { return _openQuotient; }
     void SetOpenQuotient(int32_t v) { _openQuotient = v; MarkCustom(); }
 
@@ -273,6 +276,7 @@ private:
     int32_t _fryAmount = 0;
     int32_t _subglottalAmt = 0;
     int32_t _breathAmt = 0;
+    int32_t _identityProfile = 0;
     int32_t _openQuotient = 50;
     int32_t _oqStressLink = 0;
     int32_t _oqF0Link = 0;

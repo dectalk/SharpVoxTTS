@@ -17,6 +17,7 @@
 //   Vibrato/tremolo phase: uint32_t [0, 1<<17) = [0, 2)
 //   Sin LUT:              int16_t Q15, 512 entries
 
+#include "IdentityProfiles.h"
 #include "Frame.h" // Frame + pitch helpers
 
 #include <cstdint>
@@ -50,6 +51,8 @@ namespace SharpVox {
 		int16_t SubglottalAmt = 0;
 		int16_t BreathAmt     = 0;
 		int16_t PitchOffsetHz = 0;
+
+		int16_t IdentityProfile = 0;
 
 		int16_t LarynxOffset  = 0;
 		int16_t PharyngealAmt = 0;
@@ -153,6 +156,24 @@ namespace SharpVox {
 		float _f6cD1, _f6cD2;
 		float _f7cD1, _f7cD2;
 		float _f8cD1, _f8cD2;
+
+		// LPC identity layer, reflection coefficients and gain interpolate per sample
+		float _lpcK[IdentityProfiles::kLpcOrder + 1]  = {};
+		float _lpcSt[IdentityProfiles::kLpcOrder + 1] = {};
+		float _lpcG				      = 0.0f;
+		float _lpcDk[IdentityProfiles::kLpcOrder + 1] = {};
+		float _lpcDg				      = 0.0f;
+		int32_t _idSolveCount			      = 0;
+		float	_idFeat[IdentityProfiles::kNumFeatures] = {};
+		float	_idHpc[IdentityProfiles::kSolveBins]	= {};
+		int32_t _idHpcRate				= 0;
+		float	_idFixLog[5][IdentityProfiles::kSolveBins]	= {};
+		float	_idFixKey[20]				= {};
+		bool	_idFixInit				= false;
+		float	_idLevRef				= 0.0f;
+		bool	_idRefInit				= false;
+		float	_idNoiseZ[2][2]				= {};
+		float	_idNoiseB[5]				= {};
 		// Cascade input taps x[n-1] for the matched one-zero numerators.
 		float _f1X1, _f2X1, _f3X1, _f4X1, _f5cX1, _f6cX1, _f7cX1, _f8cX1;
 		float _nzD1, _nzD2;

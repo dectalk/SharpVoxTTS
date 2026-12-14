@@ -484,6 +484,9 @@ public:
             _speaker.SetPreset(VoicePreset::Baseline);
         } else if (val == "whisper") {
             _speaker.SetPreset(VoicePreset::Whisper);
+        } else if (val == "dan") {
+            _speaker.SetPreset(VoicePreset::Baseline);
+            _speaker.SetIdentityProfile(1);
         }
         syncAllParamsToUi();
     }
@@ -521,6 +524,7 @@ public:
         KS("FryAmount",      _speaker.GetFryAmount());
         KS("SubglottalAmt",  _speaker.GetSubglottalAmt());
         KS("BreathAmt",      _speaker.GetBreathAmt());
+        KS("IdentityProfile", _speaker.GetIdentityProfile());
         KS("OpenQuotient",   _speaker.GetOpenQuotient());
         KS("OQStressLink",   _speaker.GetOQStressLink());
         KS("OQF0Link",       _speaker.GetOQF0Link());
@@ -670,6 +674,7 @@ public:
             _speaker.SetFryAmount(getInt("FryAmount", 0));
             _speaker.SetSubglottalAmt(getInt("SubglottalAmt", 0));
             _speaker.SetBreathAmt(getInt("BreathAmt", 0));
+            _speaker.SetIdentityProfile(getInt("IdentityProfile", 0));
             _speaker.SetOpenQuotient(getInt("OpenQuotient", 50));
             _speaker.SetOQStressLink(getInt("OQStressLink", 0));
             _speaker.SetOQF0Link(getInt("OQF0Link", 0));
@@ -811,6 +816,7 @@ private:
         KS("FryAmount",    _speaker.GetFryAmount());
         KS("SubglottalAmt",_speaker.GetSubglottalAmt());
         KS("BreathAmt",    _speaker.GetBreathAmt());
+        KS("IdentityProfile", _speaker.GetIdentityProfile());
         KS("OpenQuotient", _speaker.GetOpenQuotient());
         KS("OQStressLink", _speaker.GetOQStressLink());
         KS("OQF0Link",     _speaker.GetOQF0Link());

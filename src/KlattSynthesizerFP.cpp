@@ -11,6 +11,85 @@
 
 namespace SharpVox {
 
+	namespace {
+		constexpr int kLpcP = IdentityProfiles::kLpcOrder;
+		constexpr int kLpcN  = IdentityProfiles::kSolveBins;
+		constexpr int kProfN = IdentityProfiles::kNumBins;
+		constexpr int kStep  = IdentityProfiles::kSolveStep;
+
+		struct LpcSection {
+			float b0, b1, b2, a1, a2;
+		};
+
+		// cos and sin of w and 2w at each bin, w spanning 0 to pi
+		struct BinTrig {
+			float c1[kLpcN], s1[kLpcN], c2[kLpcN], s2[kLpcN];
+			BinTrig() {
+				for(int j = 0; j < kLpcN; ++j) {
+					double w = M_PI * j / (kLpcN - 1);
+					c1[j]	 = (float)cos(w);
+					s1[j]	 = (float)sin(w);
+					c2[j]	 = (float)cos(2 * w);
+					s2[j]	 = (float)sin(2 * w);
+				}
+			}
+		};
+
+		const BinTrig& Trig() {
+			static const BinTrig t;
+			return t;
+		}
+
+		float SectionLogMag(const LpcSection& z, float c1, float s1, float c2, float s2) {
+			float nr = z.b0 + z.b1 * c1 + z.b2 * c2, ni = -z.b1 * s1 - z.b2 * s2;
+			float dr = 1.0f + z.a1 * c1 + z.a2 * c2, di = -z.a1 * s1 - z.a2 * s2;
+			return 0.5f * logf((nr * nr + ni * ni + 1e-30f) / (dr * dr + di * di + 1e-30f));
+		}
+
+		// All-pole fit of cascade response times correction, via power spectrum autocorrelation and Levinson.
+		// Fixed sections arrive as precomputed log magnitudes, added after the moving ones.
+		void SolveIdentityLpc(const LpcSection* sec, int ns, const float (*fixLog)[kLpcN], int nf, const float* corrDb, float* kOut, float& gOut) {
+			const BinTrig& t = Trig();
+			float lm[kLpcN], mx = -1e9f;
+			for(int j = 0; j < kLpcN; ++j) {
+				float L = 0.0f;
+				for(int q = 0; q < ns; ++q) L += SectionLogMag(sec[q], t.c1[j], t.s1[j], t.c2[j], t.s2[j]);
+				for(int q = 0; q < nf; ++q) L += fixLog[q][j];
+				lm[j] = L + corrDb[j] * (float)(M_LN10 / 20.0);
+				mx    = std::max(mx, lm[j]);
+			}
+			// floor at -80 dB keeps the fit away from deep notches, levels taken relative to the peak
+			float r[kLpcP + 1] = {};
+			for(int j = 0; j < kLpcN; ++j) {
+				float pw = expf(2.0f * (std::max(lm[j], mx - 9.2f) - mx)) * ((j == 0 || j == kLpcN - 1) ? 0.5f : 1.0f);
+				float c = t.c1[j], cPrev = 1.0f, cCur = c;
+				r[0] += pw;
+				r[1] += pw * c;
+				for(int k = 2; k <= kLpcP; ++k) {
+					float cNext = 2.0f * c * cCur - cPrev;
+					r[k] += pw * cNext;
+					cPrev = cCur;
+					cCur  = cNext;
+				}
+			}
+			// 1e-5 noise floor keeps the float recursion stable
+			r[0] *= 1.0f + 1e-5f;
+			float a[kLpcP + 1] = {1.0f}, e = r[0];
+			for(int i = 1; i <= kLpcP; ++i) {
+				float acc = r[i];
+				for(int j = 1; j < i; ++j) acc += a[j] * r[i - j];
+				float k = -acc / e, tmp[kLpcP + 1];
+				if(fabsf(k) >= 0.9995f) break;
+				for(int j = 1; j < i; ++j) tmp[j] = a[j] + k * a[i - j];
+				for(int j = 1; j < i; ++j) a[j] = tmp[j];
+				a[i]	= k;
+				kOut[i] = k;
+				e *= 1.0f - k * k;
+			}
+			gOut = expf(mx) * sqrtf(std::max(e / (kLpcN - 1), 1e-30f));
+		}
+	}
+
 	// Sin LUT: 512 entries, Q1
 	// Phase [0, 1<<17) maps to [0, 2); index = phase >> 8.
 
@@ -662,6 +741,94 @@ namespace SharpVox {
 			nzTC_q = -_npC;
 		}
 
+		const int8_t(*idProf)[kProfN] = IdentityProfiles::Get(IdentityProfile);
+		const int8_t* idCap	    = IdentityProfiles::GetCap(IdentityProfile);
+		if(idProf) {
+			float	 a    = expf(-(float)SampFrameLen / (_sampleRate * 0.04f));
+			uint16_t bits = (frame.Phon >= 0 && frame.Phon < IdentityProfiles::kNumPhonFeatures) ? IdentityProfiles::kPhonFeatures[frame.Phon] : 0;
+			for(int k = 0; k < IdentityProfiles::kNumFeatures; ++k) _idFeat[k] = a * _idFeat[k] + (1.0f - a) * (float)((bits >> k) & 1);
+
+			// Fant higher-pole correction for neutral tract modes (2n-1)*500 Hz above F8, plus open-phase noise high-pass at 3 kHz
+			if(_idHpcRate != _sampleRate) {
+				_idHpcRate = _sampleRate;
+				for(int j = 0; j < kLpcN; ++j) {
+					double f = 0.5 * _sampleRate * j / (kLpcN - 1), acc = 0.0;
+					for(int n = 9; n < 49; ++n) {
+						double fn = (2 * n - 1) * 500.0, re = 1.0 - (f / fn) * (f / fn), im = 0.15 * f / fn;
+						acc -= 10.0 * log10(re * re + im * im);
+					}
+					_idHpc[j] = (float)acc;
+				}
+				double w = 2.0 * M_PI * 3000.0 / _sampleRate, c = cos(w), al = sin(w) / (2.0 * 0.7071), a0 = 1.0 + al;
+				_idNoiseB[0] = (float)((1.0 + c) / 2.0 / a0);
+				_idNoiseB[1] = (float)(-(1.0 + c) / a0);
+				_idNoiseB[2] = _idNoiseB[0];
+				_idNoiseB[3] = (float)(-2.0 * c / a0);
+				_idNoiseB[4] = (float)((1.0 - al) / a0);
+			}
+
+			float tab[kProfN], corr[kLpcN];
+			for(int i = 0; i < kProfN; i += kStep) {
+				float c = idProf[IdentityProfiles::kNumFeatures][i];
+				for(int k = 0; k < IdentityProfiles::kNumFeatures; ++k) c += _idFeat[k] * idProf[k][i];
+				c      = std::min(c, (float)idCap[i]) * IdentityProfiles::kDbStep;
+				tab[i] = frame.Av > 0 ? c : 0.0f;
+			}
+			// profile grid spans 0 to kMaxHz, engine grid spans 0 to Nyquist
+			for(int j = 0; j < kLpcN; ++j) {
+				float x = (0.5f * _sampleRate * j / (kLpcN - 1)) / IdentityProfiles::kMaxHz * (kLpcN - 1);
+				int   i = (int)x;
+				corr[j] = i >= kLpcN - 1 ? 0.0f : tab[kStep * i] + (x - i) * (tab[kStep * (i + 1)] - tab[kStep * i]);
+			}
+			// Vocal effort, frames louder than the 0.5 s running level get relatively more 1-5 kHz energy
+			const float eff = IdentityProfiles::GetEffort(IdentityProfile);
+			if(frame.Av > 0 && eff > 0.0f) {
+				float lev = 20.0f * log10f((float)frame.Av + 1.0f);
+				if(!_idRefInit) {
+					_idLevRef  = lev;
+					_idRefInit = true;
+				}
+				float ar  = expf(-(float)SampFrameLen / (_sampleRate * 0.5f));
+				_idLevRef = ar * _idLevRef + (1.0f - ar) * lev;
+				float dl  = std::max(-6.0f, std::min(6.0f, lev - _idLevRef));
+				static const float hz[8] = {500, 1500, 2500, 3500, 4500, 6000, 8000, 10500};
+				static const float kl[8] = {0.0f, 1.36f, 1.80f, 2.36f, 1.84f, 1.12f, 0.76f, 1.56f};
+				for(int j = 0; j < kLpcN; ++j) {
+					float f = 0.5f * _sampleRate * j / (kLpcN - 1);
+					int   q = 0;
+					while(q < 6 && f > hz[q + 1]) ++q;
+					float u = std::max(0.0f, std::min(1.0f, (f - hz[q]) / (hz[q + 1] - hz[q])));
+					corr[j] += eff * (kl[q] + u * (kl[q + 1] - kl[q])) * dl;
+				}
+			}
+			// Higher-pole correction voiced only, unvoiced frames have no table to offset it
+			if(frame.Av > 0)
+				for(int j = 0; j < kLpcN; ++j) corr[j] += _idHpc[j];
+
+			LpcSection sec[3] = {{f1T_b0, f1T_b1, 0.0f, -f1TB, -f1TC}, {f2T_b0, f2T_b1, 0.0f, -f2TB, -f2TC}, {f3T_b0, f3T_b1, 0.0f, -f3TB, -f3TC}};
+			// F4-F8 only change with voice or rate, recompute their responses when coefficients move
+			const float fixKey[20] = {_f4b0, _f4b1, _f4B, _f4C, _f5cb0, _f5cb1, _f5cB, _f5cC, _f6cb0, _f6cb1, _f6cB, _f6cC,
+						  _f7cb0, _f7cb1, _f7cB, _f7cC, _f8cb0, _f8cb1, _f8cB, _f8cC};
+			if(!_idFixInit || !std::equal(fixKey, fixKey + 20, _idFixKey)) {
+				std::copy(fixKey, fixKey + 20, _idFixKey);
+				_idFixInit = true;
+				for(int q = 0; q < 5; ++q) {
+					LpcSection z = {fixKey[4 * q], fixKey[4 * q + 1], 0.0f, -fixKey[4 * q + 2], -fixKey[4 * q + 3]};
+					const BinTrig& t = Trig();
+					for(int j = 0; j < kLpcN; ++j) _idFixLog[q][j] = SectionLogMag(z, t.c1[j], t.s1[j], t.c2[j], t.s2[j]);
+				}
+			}
+			// Nasal pole and zero stay outside the fit (all-pole cannot make the zero), they filter the lattice input instead
+
+			// Solved every second frame, coefficients ramp to each target over two frames
+			if((_idSolveCount++ & 1) == 0) {
+				float kT[kLpcP + 1] = {}, gT = 0.0f;
+				SolveIdentityLpc(sec, 3, _idFixLog, 5, corr, kT, gT);
+				for(int i = 1; i <= kLpcP; ++i) _lpcDk[i] = (kT[i] - _lpcK[i]) / (2 * SampFrameLen);
+				_lpcDg = (gT - _lpcG) / (2 * SampFrameLen);
+			}
+		}
+
 		//  Per-sample interpolation deltas
 		int32_t dVoiceAmp = (tVoiceAmp - _voiceAmp_q8) / SampFrameLen;
 		int32_t dFricAmp  = (tFricAmp - _fricAmp_q8) / SampFrameLen;
@@ -945,6 +1112,17 @@ namespace SharpVox {
 						_breathExc     = tilted * openness * (voiceAmpTrem_q8 / 256.0f) * (BreathAmt * 0.00004f) * _noiseScale / 8192.0f;
 						cascadeInF += _breathExc;
 					}
+
+					if(idProf) {
+						float y = (float)(NextNoise() - 128);
+						for(int q = 0; q < 2; ++q) {
+							float o	       = _idNoiseB[0] * y + _idNoiseZ[q][0];
+							_idNoiseZ[q][0] = _idNoiseB[1] * y - _idNoiseB[3] * o + _idNoiseZ[q][1];
+							_idNoiseZ[q][1] = _idNoiseB[2] * y - _idNoiseB[4] * o;
+							y		= o;
+						}
+						cascadeInF += y * std::max(0.0f, glotSample) * (voiceAmpTrem_q8 / 256.0f) * 0.0002f * _noiseScale / 8192.0f;
+					}
 				} else {
 					if(_breathGain > 0)
 						_glotPhase = (_glotPhaseInc + _glotPhase) & 0xFFFFFF;
@@ -965,6 +1143,7 @@ namespace SharpVox {
 					cascadeInF += (float)(NextNoise() - 128) * aspGain * _noiseScale / 8192.0f;
 				}
 
+				float nasalOut = 0.0f;
 				bool hasSound = voiceAmpTrem_q8 > 0 || _fricAmp_q8 > 0 || breathGainNow > 0.0f || _asp_q15 > 0;
 				if(hasSound) {
 					// Frication noise into cascade.
@@ -978,18 +1157,22 @@ namespace SharpVox {
 
 					// Nasal resonator (NP).
 					cascadeOutF = fp_iir_f(32768, _npB, _npC, cascadeOutF, _npD1, _npD2);
+					nasalOut    = cascadeOutF;
 
-					// Cascade F1F5: matched one-zero resonators (Vicanek 2016), all-float.
-					cascadeOutF = fp_iir_zff(_f1b0, _f1b1, f1Bf, f1Cf, cascadeOutF, _f1X1, _f1D1, _f1D2);
-					cascadeOutF = fp_iir_zff(_f2b0, _f2b1, f2Bf, f2Cf, cascadeOutF, _f2X1, _f2D1, _f2D2);
-					cascadeOutF = fp_iir_zff(_f3b0, _f3b1, f3Bf, f3Cf, cascadeOutF, _f3X1, _f3D1, _f3D2);
-					cascadeOutF = fp_iir_zff(_f4b0, _f4b1, _f4B, _f4C, cascadeOutF, _f4X1, _f4D1, _f4D2);
-					cascadeOutF = fp_iir_zff(_f5cb0, _f5cb1, _f5cB, _f5cC, cascadeOutF, _f5cX1, _f5cD1, _f5cD2);
-					// Fixed cascade F6 higher-pole correction (Klatt 1980, 4900Hz/BW1000).
-					cascadeOutF = fp_iir_zff(_f6cb0, _f6cb1, _f6cB, _f6cC, cascadeOutF, _f6cX1, _f6cD1, _f6cD2);
-					// F7/F8 refill the >5kHz voiced envelope (Rabiner 1968 high poles).
-					cascadeOutF = fp_iir_zff(_f7cb0, _f7cb1, _f7cB, _f7cC, cascadeOutF, _f7cX1, _f7cD1, _f7cD2);
-					cascadeOutF = fp_iir_zff(_f8cb0, _f8cb1, _f8cB, _f8cC, cascadeOutF, _f8cX1, _f8cD1, _f8cD2);
+					// Identity path replaces F1-F8 with its lattice below
+					if(!idProf) {
+						// Cascade F1F5: matched one-zero resonators (Vicanek 2016), all-float.
+						cascadeOutF = fp_iir_zff(_f1b0, _f1b1, f1Bf, f1Cf, cascadeOutF, _f1X1, _f1D1, _f1D2);
+						cascadeOutF = fp_iir_zff(_f2b0, _f2b1, f2Bf, f2Cf, cascadeOutF, _f2X1, _f2D1, _f2D2);
+						cascadeOutF = fp_iir_zff(_f3b0, _f3b1, f3Bf, f3Cf, cascadeOutF, _f3X1, _f3D1, _f3D2);
+						cascadeOutF = fp_iir_zff(_f4b0, _f4b1, _f4B, _f4C, cascadeOutF, _f4X1, _f4D1, _f4D2);
+						cascadeOutF = fp_iir_zff(_f5cb0, _f5cb1, _f5cB, _f5cC, cascadeOutF, _f5cX1, _f5cD1, _f5cD2);
+						// Fixed cascade F6 higher-pole correction (Klatt 1980, 4900Hz/BW1000).
+						cascadeOutF = fp_iir_zff(_f6cb0, _f6cb1, _f6cB, _f6cC, cascadeOutF, _f6cX1, _f6cD1, _f6cD2);
+						// F7/F8 refill the >5kHz voiced envelope (Rabiner 1968 high poles).
+						cascadeOutF = fp_iir_zff(_f7cb0, _f7cb1, _f7cB, _f7cC, cascadeOutF, _f7cX1, _f7cD1, _f7cD2);
+						cascadeOutF = fp_iir_zff(_f8cb0, _f8cb1, _f8cB, _f8cC, cascadeOutF, _f8cX1, _f8cD1, _f8cD2);
+					}
 				}
 				// Q6 conversion: truncating to Q0 here left a ~36 LSB output step
 				// (OutputGain*4) heard as broadband hiss behind voiced speech.
@@ -1004,6 +1187,19 @@ namespace SharpVox {
 						hb += y * h.gain;
 					}
 					cascadeOutF += hb;
+				}
+				if(idProf) {
+					for(int i = 1; i <= kLpcP; ++i) _lpcK[i] += _lpcDk[i];
+					_lpcG += _lpcDg;
+					if(hasSound) {
+						float f = nasalOut * _lpcG;
+						for(int i = kLpcP; i >= 1; --i) {
+							f -= _lpcK[i] * _lpcSt[i - 1];
+							_lpcSt[i] = _lpcK[i] * f + _lpcSt[i - 1];
+						}
+						_lpcSt[0]   = f;
+						cascadeOutF = f * IdentityProfiles::GetGain(IdentityProfile);
+					}
 				}
 				_breathExc = 0.0f;
 				cascadeOut = (int32_t)(cascadeOutF * 64.0f);

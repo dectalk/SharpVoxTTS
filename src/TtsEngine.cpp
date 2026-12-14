@@ -492,6 +492,7 @@ namespace SharpVox {
 		_synth.FryAmount     = _voice.FryAmount;
 		_synth.SubglottalAmt = _voice.SubglottalAmt;
 		_synth.BreathAmt     = _voice.BreathAmt;
+		_synth.IdentityProfile = _voice.IdentityProfile;
 		_synth.OpenQuotient_set(_voice.OpenQuotient);
 		_synth.OQStressLink  = _voice.OQStressLink;
 		_synth.OQF0Link	     = _voice.OQF0Link;

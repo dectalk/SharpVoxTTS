@@ -184,6 +184,7 @@ void SharpVoxSpeaker::SetPreset(VoicePreset value) {
     _fryAmount = v.FryAmount;
     _subglottalAmt = v.SubglottalAmt;
     _breathAmt = v.BreathAmt;
+    _identityProfile = v.IdentityProfile;
     _openQuotient = v.OpenQuotient;
     _oqStressLink = v.OQStressLink;
     _oqF0Link = v.OQF0Link;
@@ -248,6 +249,7 @@ VoiceData SharpVoxSpeaker::BuildVoice() {
             v.FryAmount = static_cast<int16_t>(GetFryAmount());
             v.SubglottalAmt = static_cast<int16_t>(GetSubglottalAmt());
             v.BreathAmt = static_cast<int16_t>(GetBreathAmt());
+            v.IdentityProfile = static_cast<int16_t>(GetIdentityProfile());
             v.OpenQuotient = static_cast<int16_t>(GetOpenQuotient());
             v.OQStressLink = static_cast<int16_t>(GetOQStressLink());
             v.OQF0Link = static_cast<int16_t>(GetOQF0Link());
