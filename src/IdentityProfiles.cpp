@@ -157,10 +157,6 @@ namespace SharpVox {
 		return id == 1 ? kDan : nullptr;
 	}
 
-	float IdentityProfiles::GetEffort(int16_t id) {
-		return id == 1 ? 1.0f : 0.0f;
-	}
-
 	float IdentityProfiles::GetGain(int16_t id) {
 		return id == 1 ? 0.89f : 1.0f;
 	}

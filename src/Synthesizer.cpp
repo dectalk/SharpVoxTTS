@@ -30,7 +30,7 @@ namespace SharpVox {
 		// Fixed sections arrive as precomputed log magnitudes, added after the moving ones.
 		// trig holds rows of cos w, sin w, cos 2w, sin 2w over n bins (w 0 to pi), fixLog nf rows of n, work 3 * (p + 1)
 		void SolveIdentityLpc(const LpcSection* sec, int ns, const float* fixLog, int nf, const float* corrDb, const float* trig,
-				      int n, int p, float* lm, float* work, float* kOut, float& gOut) {
+				      int n, int p, float* lm, float* work, float* kOut, float& gOut, float& gainLog) {
 			const float *c1 = trig, *s1 = trig + n, *c2 = trig + 2 * n, *s2 = trig + 3 * n;
 			float	     mx = -1e9f;
 			for(int j = 0; j < n; ++j) {
@@ -40,6 +40,13 @@ namespace SharpVox {
 				lm[j] = L + corrDb[j] * 0.115129255f;
 				mx    = std::max(mx, lm[j]);
 			}
+			// power the correction adds over the uncorrected response, in nepers of amplitude
+			float ec = 0.0f, eu = 0.0f;
+			for(int j = 0; j < n; ++j) {
+				ec += expf(2.0f * (lm[j] - mx));
+				eu += expf(2.0f * (lm[j] - corrDb[j] * 0.115129255f - mx));
+			}
+			gainLog = 0.5f * logf(ec / std::max(eu, 1e-30f));
 			// floor at -80 dB keeps the fit away from deep notches, levels taken relative to the peak
 			float *r = work, *a = work + p + 1, *tmp = work + 2 * (p + 1);
 			std::fill(work, work + 3 * (p + 1), 0.0f);
@@ -780,8 +787,13 @@ namespace SharpVox {
 					_idTrig[3 * _idN + j] = (float)sin(2 * w);
 				}
 				_idFixInit = false;
+				// the uniform-tube modes stop describing a real tract above 6 kHz, hold the correction there
 				for(int j = 0; j < _idN; ++j) {
 					double f = 0.5 * _sampleRate * j / (_idN - 1), acc = 0.0;
+					if(f > 6000.0 && j > 0) {
+						_idHpc[j] = _idHpc[j - 1];
+						continue;
+					}
 					for(int n = 9; n < 49; ++n) {
 						double fn = (2 * n - 1) * 500.0, re = 1.0 - (f / fn) * (f / fn), im = 0.15 * f / fn;
 						acc -= 10.0 * log10(re * re + im * im);
@@ -811,27 +823,6 @@ namespace SharpVox {
 				int   i = (int)x;
 				corr[j] = i >= kProfS - 1 ? 0.0f : tab[kStep * i] + (x - i) * (tab[kStep * (i + 1)] - tab[kStep * i]);
 			}
-			// Vocal effort, frames louder than the 0.5 s running level get relatively more 1-5 kHz energy
-			const float eff = IdentityProfiles::GetEffort(IdentityProfile);
-			if(frame.Av > 0 && eff > 0.0f) {
-				float lev = 20.0f * log10f((float)frame.Av + 1.0f);
-				if(!_idRefInit) {
-					_idLevRef  = lev;
-					_idRefInit = true;
-				}
-				float ar  = expf(-(float)SampFrameLen / (_sampleRate * 0.5f));
-				_idLevRef = ar * _idLevRef + (1.0f - ar) * lev;
-				float dl  = std::max(-6.0f, std::min(6.0f, lev - _idLevRef));
-				static const float hz[8] = {500, 1500, 2500, 3500, 4500, 6000, 8000, 10500};
-				static const float kl[8] = {0.0f, 1.36f, 1.80f, 2.36f, 1.84f, 1.12f, 0.76f, 1.56f};
-				for(int j = 0; j < n; ++j) {
-					float f = 0.5f * _sampleRate * j / (n - 1);
-					int   q = 0;
-					while(q < 6 && f > hz[q + 1]) ++q;
-					float u = std::max(0.0f, std::min(1.0f, (f - hz[q]) / (hz[q + 1] - hz[q])));
-					corr[j] += eff * (kl[q] + u * (kl[q + 1] - kl[q])) * dl;
-				}
-			}
 			// Higher-pole correction voiced only, unvoiced frames have no table to offset it
 			if(frame.Av > 0)
 				for(int j = 0; j < n; ++j) corr[j] += _idHpc[j];
@@ -854,8 +845,15 @@ namespace SharpVox {
 			if((_idSolveCount++ & 1) == 0) {
 				float* kT = _idWork.data() + 3 * (_idP + 1);
 				std::fill(kT, kT + _idP + 1, 0.0f);
-				float  gT = 0.0f;
-				SolveIdentityLpc(sec, 3, _idFixLog.data(), 5, corr, _idTrig.data(), n, _idP, _idLm.data(), _idWork.data(), kT, gT);
+				float  gT = 0.0f, gainLog = 0.0f;
+				SolveIdentityLpc(sec, 3, _idFixLog.data(), 5, corr, _idTrig.data(), n, _idP, _idLm.data(), _idWork.data(), kT, gT, gainLog);
+				// the profile shapes timbre, its long-term gain over the plain voice is removed over 1.5 s of voicing
+				if(frame.Av > 0) {
+					float ab     = expf(-2.0f * SampFrameLen / (_sampleRate * 1.5f));
+					_idGainBias  = _idBiasInit ? ab * _idGainBias + (1.0f - ab) * gainLog : gainLog;
+					_idBiasInit  = true;
+				}
+				gT *= expf(-_idGainBias);
 				for(int i = 1; i <= _idP; ++i) _lpcDk[i] = (kT[i] - _lpcK[i]) / (2 * SampFrameLen);
 				_lpcDg = (gT - _lpcG) / (2 * SampFrameLen);
 			}
@@ -1255,6 +1253,28 @@ namespace SharpVox {
 						}
 						_lpcSt[0]   = f;
 						cascadeOutF = f * IdentityProfiles::GetGain(IdentityProfile);
+						{
+							// Piriform fossae, one antiresonance per side at c/4D (Dang & Honda 1997), broad pole keeps DC gain at 1
+							if(_pfRate != _sampleRate) {
+								_pfRate = _sampleRate;
+								const float zbw = 450.0f;
+								const float depth[2] = {1.8f, 2.0f};
+								for(int k = 0; k < 2; ++k) {
+									float fz = 35000.0f / (4.0f * depth[k]), w = 2.0f * (float)M_PI * fz / _sampleRate;
+									float rz = expf(-(float)M_PI * zbw / _sampleRate), rp = expf(-(float)M_PI * 1200.0f / _sampleRate);
+									_pfC[k][0] = -2.0f * rz * cosf(w); _pfC[k][1] = rz * rz;
+									_pfC[k][2] = -2.0f * rp * cosf(w); _pfC[k][3] = rp * rp;
+									_pfG[k] = (1.0f + _pfC[k][2] + _pfC[k][3]) / (1.0f + _pfC[k][0] + _pfC[k][1]);
+									_pfS[k][0] = _pfS[k][1] = 0.0f;
+								}
+							}
+							for(int k = 0; k < 2; ++k) {
+								float x = cascadeOutF * _pfG[k], y = x + _pfS[k][0];
+								_pfS[k][0] = _pfC[k][0] * x - _pfC[k][2] * y + _pfS[k][1];
+								_pfS[k][1] = _pfC[k][1] * x - _pfC[k][3] * y;
+								cascadeOutF = y;
+							}
+						}
 					}
 				}
 				_breathExc = 0.0f;

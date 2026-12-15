@@ -36,8 +36,7 @@ namespace SharpVox {
 		// Per-bin upper bound for the summed correction, keeps rare feature combinations in trained range
 		static const int8_t* GetCap(int16_t id);
 
-		// Vocal effort rule strength (0 off) and output trim for headroom
-		static float GetEffort(int16_t id);
+		// Output trim for headroom
 		static float GetGain(int16_t id);
 	};
 

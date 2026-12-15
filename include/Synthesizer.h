@@ -166,6 +166,8 @@ namespace SharpVox {
 		// LPC identity layer, reflection coefficients and gain interpolate per sample
 		std::vector<float> _lpcK, _lpcSt, _lpcDk;
 		float _lpcG				      = 0.0f;
+		float	_pfC[2][4] = {}, _pfG[2] = {}, _pfS[2][2] = {}; // piriform zero and pole coefficients, gains, states
+		int32_t _pfRate	   = 0;
 		float _lpcDg				      = 0.0f;
 		int32_t _idSolveCount			      = 0;
 		float	_idFeat[IdentityProfiles::kNumFeatures] = {};
@@ -176,8 +178,8 @@ namespace SharpVox {
 		int32_t _idHpcRate				= 0;
 		float	_idFixKey[20]				= {};
 		bool	_idFixInit				= false;
-		float	_idLevRef				= 0.0f;
-		bool	_idRefInit				= false;
+		float	_idGainBias				= 0.0f; // running gain the identity correction adds, nepers
+		bool	_idBiasInit				= false;
 		float	_idNoiseZ[2][2]				= {};
 		float	_idNoiseB[5]				= {};
 		// Cascade input taps x[n-1] for the matched one-zero numerators.
