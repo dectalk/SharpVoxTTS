@@ -252,6 +252,7 @@ namespace SharpVox {
 		float	_psDrive, _f0Ref, _instT, _instA, _instMul;
 		// source emphasis shelf, lowpass state, high band gain and level compensation
 		float	_emphLp, _emphG, _emphComp;
+		static constexpr int32_t kKneeLevel = 23197; // -3 dBFS
 
 		//  Modulation oscillator state
 		// Phases in [0, 1<<17) representing [0, 2).

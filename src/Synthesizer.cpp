@@ -1307,8 +1307,12 @@ namespace SharpVox {
 				// Output gain on Q6 sample: product is Q21, rounded >>19 lands at
 				// the old x4 output scale but with 1 LSB steps instead of 4.
 				int32_t out = (int32_t)(((int64_t)sample * _outputGain_q15 + (1 << 18)) >> 19);
-				if(out > INT16_MAX) out = INT16_MAX;
-				if(out < -INT16_MAX) out = -INT16_MAX;
+				// soft knee above -3 dBFS so shouts and loud notes round off instead of clipping
+				if(out > kKneeLevel || out < -kKneeLevel) {
+					float over = (float)(std::abs(out) - kKneeLevel) / (INT16_MAX - kKneeLevel);
+					int32_t lim = kKneeLevel + (int32_t)((INT16_MAX - kKneeLevel) * tanhf(over));
+					out	    = out > 0 ? lim : -lim;
+				}
 				outputBuffer[offset++] = (int16_t)out;
 
 			} else {

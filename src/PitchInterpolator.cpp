@@ -306,6 +306,8 @@ namespace SharpVox {
 	static const VowelRule kDecline		= {-1.94, -1.72}; // pressure decay supplies the rest
 	static const VowelRule kAccentDecline	= {0.37, -0.57};
 	static const VowelRule kFinalFall	= {-0.90, -2.40}; // pressure release supplies the rest of the drop
+	static const VowelRule kEmphatic	= {-0.50, -2.50}; // emphatic syllable starts on its effort peak and glides down
+	static const double    kEffortAccentRange = 2.0;    // accent size gain per unit of effort above conversational
 	// context
 	static const VowelRule kOpening[4]   = {{0.73, 0.76}, {0.82, 0.94}, {0.89, 0.88}, {0.49, 0.49}}; // first unaccented syllables
 	static const VowelRule kLongOpening  = {0.30, 0.42}; // second and third syllable, scaled by syllables past ten per eight, negative when shorter
@@ -418,6 +420,9 @@ namespace SharpVox {
 				if((GetPhonCtrl(v.phon) & kSpanishWord) != 0) {
 					size *= zone == 2 ? (question ? 1.0 : kSpanishNuclearScale) : kSpanishHeadScale;
 				}
+				// effort widens accent range, loud speech swings further and soft speech flattens
+				int32_t eff = v.phon < (int32_t)_plan.EffortBuf.size() && _plan.EffortBuf[v.phon] != 0 ? _plan.EffortBuf[v.phon] : 50;
+				size *= std::max(0.5, 1.0 + kEffortAccentRange * (eff - 50) / 50.0);
 				rule.onset  = kFunction[1].onset + size * (rule.onset - kFunction[1].onset);
 				rule.end    = kFunction[1].end + size * (rule.end - kFunction[1].end);
 				accented   = v.word;
@@ -467,6 +472,11 @@ namespace SharpVox {
 				on -= kPostAccentDrop;
 				end -= kPostAccentDrop;
 			}
+			bool emphatic = accent && (GetPhonCtrl(v.phon) & kStressField) == kEmphaticStress;
+			if(emphatic) {
+				on += kEmphatic.onset;
+				end += kEmphatic.end;
+			}
 			if(accent && !final && n + 1 < vowels.size()) {
 				// fall starts inside accented vowel
 				end -= kAccentFallShare * kPostAccentDrop;
@@ -478,7 +488,15 @@ namespace SharpVox {
 				return (st * kUnitsPerSemitone - standing[frame]) / kPitchUnitsPerNeper;
 			};
 			_commands.push_back({from, level(from, on)});
-			_commands.push_back({mid, level(mid, end)});
+			if(emphatic) {
+				// lengthened emphatic vowel glides down across its length instead of stepping at the middle
+				for(int32_t k = 1; k <= 4; k++) {
+					int32_t f = from + (to - from) * k / 4;
+					_commands.push_back({f, level(f, on + (end - on) * k / 4.0)});
+				}
+			} else {
+				_commands.push_back({mid, level(mid, end)});
+			}
 			int32_t inset = (to - from) / 8; // pulls are quarter averages
 			_pulls.push_back({from + inset, pull.onset});
 			_pulls.push_back({to - inset, pull.end});

@@ -1,5 +1,6 @@
 #include "../include/Phonemizer.h"
 #include "../include/AudioProcessor.h"
+#include "../include/Tables.h"
 #include "../include/LetterToSoundNRL.h"
 #include "../include/LetterToSoundFlite.h"
 #include "../include/DictionaryReader.h"
@@ -2014,8 +2015,8 @@ namespace SharpVox {
 	}
 
 	// Effort is set from text the way speakers raise it, by sentence and word. A caps word is focus,
-	// an all-caps ! sentence is a shout, a short ! sentence is a call, a longer one pushes its content
-	// words, and a parenthetical is an aside.
+	// an all-caps ! sentence is a shout, and a parenthetical is an aside. A ! sentence lifts its content
+	// words, and a last word of several syllables gets emphatic stress on its stressed one (a-MAY-zing).
 	void Phonemizer::SetWordEffort(std::vector<PhonemeToken>& tokens, const std::vector<std::pair<size_t, size_t>>& spans,
 				       const std::vector<bool>& caps) {
 		size_t nCaps = 0;
@@ -2035,11 +2036,24 @@ namespace SharpVox {
 			set(0, tokens.size(), 50, false);
 		} else if(_aside) {
 			for(auto& t : tokens) t.Effort = (uint8_t)std::max(1, BaseEffort - 15);
-		} else if(exclaim && _sentWords <= 2) {
-			set(0, tokens.size(), 35, false);
 		} else if(exclaim) {
-			set(0, tokens.size(), 15, false);
-			set(0, tokens.size(), 30, true);
+			if(_sentWords <= 2) {
+				set(0, tokens.size(), 35, false);
+			} else {
+				set(0, tokens.size(), 15, false);
+				set(0, tokens.size(), 30, true);
+			}
+			size_t last = spans.empty() ? 0 : spans.size() - 1, nVowels = 0;
+			for(size_t i = spans.empty() ? 0 : spans[last].first; !spans.empty() && i < spans[last].second && i < tokens.size(); ++i) {
+				nVowels += (Tables::GetFeatureFlags(tokens[i].Phon) & kVowelF) != 0;
+			}
+			if(LastEndPunct == _Exclam_ && nCaps == 0 && nVowels >= 2) {
+				for(size_t i = spans[last].first; i < spans[last].second && i < tokens.size(); ++i) {
+					if((tokens[i].Ctrl & kStressField) != kPrimaryStress) continue;
+					tokens[i].Ctrl = (tokens[i].Ctrl & ~kStressField) | kEmphaticStress;
+					set(i, i + 1, 45, false);
+				}
+			}
 		}
 		for(size_t w = 0; w < spans.size(); ++w) {
 			if(caps[w] && nCaps < caps.size()) {
