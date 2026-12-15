@@ -495,10 +495,10 @@
   // Open-loop layout (exact engine timing model)
 
   // Samples rendered per 5ms unit: Synthesizer sets SampFrameLen =
-  // max(2, floor(rate * 112/22050 + 0.5)), and one durBuf unit renders one
-  // frame. 244 samples (5.0833ms) at 48kHz, 112 (5.0794ms) at 22050.
+  // max(2, floor(rate * 5/1000 + 0.5)), and one durBuf unit renders one
+  // 5 ms frame, 240 samples at 48kHz, 120 at 24000.
   function unitSamples(sampleRate) {
-    return Math.max(2, Math.floor(sampleRate * 112 / 22050 + 0.5));
+    return Math.max(2, Math.floor(sampleRate * 5 / 1000 + 0.5));
   }
 
   // Emit a unit count as chained pause tokens, each under the int16 limit.

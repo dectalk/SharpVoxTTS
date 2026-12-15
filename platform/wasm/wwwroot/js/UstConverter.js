@@ -300,7 +300,7 @@
   const MAX_PAUSE_UNITS = 6000;
 
   function unitMsFor(sampleRate) {
-    const frameLen = Math.max(2, Math.floor(sampleRate * 112 / 22050 + 0.5));
+    const frameLen = Math.max(2, Math.floor(sampleRate * 5 / 1000 + 0.5));
     return frameLen / sampleRate * 1000.0;
   }
 

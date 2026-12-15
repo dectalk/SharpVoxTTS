@@ -8,7 +8,7 @@
  *
  * SharpVox adaptation: the filters are stepped once per synthesis frame
  * (5 ms) instead of once per audio sample, so all lengths are expressed
- * in frames. The default time constants preserve the 22050 Hz reference
+ * in frames. The default time constants preserve the original sample-based
  * timing (phrase rise to peak ~193 ms, accent attack ~46 ms, accent
  * pulse ~340 ms). The reference returns exp(y1 + y2); this port returns
  * the raw log-domain sum so the caller can convert into its own pitch
@@ -35,8 +35,7 @@ namespace SharpVox {
 	// baseline pitch.
 	class FujisakiPitchModel {
 	    public:
-		// Default time constants in 5 ms frames, derived from the
-		// reference values at 22050 Hz (4250 / 1024 / 7500 samples).
+		// Default time constants in 5 ms frames.
 		static constexpr int32_t kDefaultPhraseLenFrames = 39; // ~193 ms rise to peak
 		static constexpr int32_t kDefaultAccentLenFrames = 9;  // ~46 ms attack
 		static constexpr int32_t kDefaultAccentDurFrames = 68; // ~340 ms pulse

@@ -219,9 +219,7 @@ namespace SharpVox {
 		_internalRate = sampleRate;
 		// White noise PSD in-band falls as 1/fs, so amplitude must rise as
 		// sqrt(fs) to keep noise loudness rate-invariant through fixed-Hz filters.
-		_noiseScale = sqrtf((float)sampleRate / 22050.0f);
-		// Rate-invariant since the preemph stage scales by fs/22050; the constant
-		// is anchored so 48 kHz keeps the level the F0 headroom was tuned at.
+		_noiseScale = sqrtf((float)sampleRate * kNoisePowerPerHz);
 		_outputGain   = 4.10f;
 		_speechVolume = 150.0f;
 		_hfEmph	      = true;
@@ -231,17 +229,17 @@ namespace SharpVox {
 
 		// Pre-emphasis zero, rate-compensated so its corner stays at ~107 Hz.
 		// A fixed 0.97 puts the zero at a fixed fraction of Nyquist, which costs
-		// ~1.5 dB of 2-4 kHz energy per doubling of rate. 22050 is the tuning anchor.
-		_preemphA_q15 = (int32_t)(std::pow(0.97, 22050.0 / (double)sampleRate) * 32768.0 + 0.5);
+		// ~1.5 dB of 2-4 kHz energy per doubling of rate.
+		_preemphA_q15 = (int32_t)(std::exp(-2.0 * M_PI * kPreemphCornerHz / sampleRate) * 32768.0 + 0.5);
 
 		// The differentiator's passband gain falls as 1/fs with the corner fixed
-		// in Hz; scaling by fs/22050 makes the output level rate-invariant.
-		_preemphScale_q12 = (int32_t)(4096.0 * sampleRate / 22050.0 + 0.5);
+		// in Hz, normalising to unity gain at a fixed frequency makes the output level rate-invariant.
+		_preemphScale_q12 = (int32_t)(4096.0 * sampleRate / (2.0 * M_PI * kPreemphUnityHz) + 0.5);
 
 		// (1<<28)/sampleRate in Q4: glotPhaseInc = effF0Hz * _phaseIncPerHz_q4 >> 4
 		_phaseIncPerHz_q4 = (int32_t)((1LL << 28) / sampleRate);
 
-		double	rawLen = sampleRate * (KDefaultSampFrameLen / (double)KDefaultSampleRate);
+		double	rawLen = sampleRate * KFrameMs / 1000.0;
 		int32_t len    = (int32_t)std::floor(rawLen + 0.5);
 		if(len < 2) len = 2;
 		SampFrameLen = len;
@@ -339,22 +337,22 @@ namespace SharpVox {
 		_pink0 = _pink1 = _pink2 = _pink3 = _pink4 = _pink5 = _pink6 = 0;
 
 		{
-			float	    rat	 = 22050.0f / (float)sampleRate;
-			const float po[] = {0.99886f, 0.99332f, 0.96900f, 0.86650f, 0.55000f, 0.76160f};
-			const float go[] = {0.0555179f, 0.0750759f, 0.1538520f, 0.3104856f, 0.5329522f, 0.0168980f};
+			// pink filter poles (Hz) and gains, the gain is scaled by sqrt(1-p^2) to hold each band's power
+			const float fc[] = {4.0030f, 23.5212f, 110.5123f, 502.8682f, 2098.0291f, 955.7191f};
+			const float gc[] = {1.1630260f, 0.6506146f, 0.6227295f, 0.6219949f, 0.6381403f, 0.0260753f};
 			int32_t*    pq[] = {&_pnP0q15, &_pnP1q15, &_pnP2q15, &_pnP3q15, &_pnP4q15, &_pnP5mq15};
 			int32_t*    gq[] = {&_pnG0q15, &_pnG1q15, &_pnG2q15, &_pnG3q15, &_pnG4q15, &_pnG5q15};
 			for(int i = 0; i < 6; i++) {
-				float p = powf(po[i], rat);
-				float g = go[i] * sqrtf((1.0f - p * p) / (1.0f - po[i] * po[i]));
+				float p = expf(-2.0f * (float)M_PI * fc[i] / (float)sampleRate);
+				float g = gc[i] * sqrtf(1.0f - p * p);
 				*pq[i]	= (int32_t)(p * 32768.0f);
 				*gq[i]	= (int32_t)(g * 32768.0f);
 			}
 			// The two white passthrough terms need the same PSD compensation the
-			// poles get above: gain sqrt(fs/22050) keeps the flat tail level fixed.
-			float ws = sqrtf((float)sampleRate / 22050.0f);
-			_pnW0q15 = (int32_t)(17574.0f * ws);
-			_pnW1q15 = (int32_t)(3799.0f * ws);
+			// poles get above, gain sqrt(fs) keeps the flat tail level fixed.
+			float ws = sqrtf((float)sampleRate);
+			_pnW0q15 = (int32_t)(118.349472f * ws);
+			_pnW1q15 = (int32_t)(25.583797f * ws);
 		}
 
 		_noiseSeed = 0x12345;
@@ -422,7 +420,7 @@ namespace SharpVox {
 
 	// White-noise RMS gain of the DC-normalized two-pole resonator, applying
 	// the same near-Nyquist clamp as Calc_Pole_Coefficients. Ratio against the
-	// 22050 reference holds a parallel branch's noise loudness rate-invariant.
+	// analog limit hz*sqrt(pi/bw) holds a branch's loudness rate-invariant.
 	static float ResonatorNoiseGain(float hz, float bw, float fs) {
 		float nyq = fs * 0.5f;
 		if(hz >= nyq * 0.85f) {
@@ -449,21 +447,21 @@ namespace SharpVox {
 		// No amplitude fade near Nyquist: Calc_Pole_Coefficients clamps such
 		// poles to 0.8*nyq with widened BW (S was fully silent at 8 kHz), and
 		// peak normalization keeps each branch's loudness rate-invariant.
-		auto noiseComp = [&](int16_t pitchCode, int16_t bwv) -> float {
+		auto noiseComp = [&](int16_t pitchCode, int16_t bwv, float levelDb) -> float {
 			float hz = (float)PitchToHz(pitchCode);
-			return ResonatorNoiseGain(hz, (float)bwv, 22050.0f) / ResonatorNoiseGain(hz, (float)bwv, (float)_internalRate);
+			return powf(10.0f, levelDb / 20.0f) * hz * sqrtf((float)M_PI / (float)bwv) / ResonatorNoiseGain(hz, (float)bwv, (float)_internalRate);
 		};
 
 		Calc_Pole_Coefficients(A, B, C, _f4pFreq, _f4pBW);
-		A *= (KNoiseGain / 8192.0f) * noiseComp(_f4pFreq, _f4pBW);
+		A *= (KNoiseGain / 8192.0f) * noiseComp(_f4pFreq, _f4pBW, 0.70f);
 		ToQ15(A, B, C, _f4pA, _f4pB, _f4pC);
 
 		Calc_Pole_Coefficients(A, B, C, _f5pFreq, _f5pBW);
-		A *= (KNoiseGain / 8192.0f) * noiseComp(_f5pFreq, _f5pBW);
+		A *= (KNoiseGain / 8192.0f) * noiseComp(_f5pFreq, _f5pBW, 0.95f);
 		ToQ15(A, B, C, _f5pA, _f5pB, _f5pC);
 
 		Calc_Pole_Coefficients(A, B, C, _f6pFreq, _f6pBW);
-		A *= (KNoiseGain / 8192.0f) * noiseComp(_f6pFreq, _f6pBW);
+		A *= (KNoiseGain / 8192.0f) * noiseComp(_f6pFreq, _f6pBW, 2.85f);
 		ToQ15(A, B, C, _f6pA, _f6pB, _f6pC);
 
 		Calc_Pole_Coefficients(A, B, C, _nasalPoleFreq, _nasalPoleBW);
@@ -854,7 +852,7 @@ namespace SharpVox {
 		int32_t tTremDepth = (int32_t)(frame.TremDepth / 100.0f * 32768.0f);
 		int32_t tTremRate  = (int32_t)(frame.TremRate / 10.0f * 256.0f);
 		int32_t tAsp	   = (int32_t)(frame.Aspiration / 100.0f * 32768.0f);
-		int32_t tTilt	   = (int32_t)(((frame.Tilt / 100.0f) * 1.9f - 0.95f) * 32768.0f);
+		int32_t tTilt	   = (int32_t)(((frame.Tilt / 100.0f) * 1.745625f - 0.7915625f) * 32768.0f);
 
 		int32_t dVibDepth  = (tVibDepth - _vibDepth_q8) / SampFrameLen;
 		int32_t dVibRate   = (tVibRate - _vibRate_q8) / SampFrameLen;
@@ -866,15 +864,24 @@ namespace SharpVox {
 		// OQ/tilt bias  computed once in float before the hot loop.
 		float frameTiltBias = _voiceTiltBias;
 		if(OQStressLink != 0 && frame.Effort > 0)
-			frameTiltBias -= (frame.Effort / 100.0f) * (OQStressLink / 100.0f) * 0.3f;
+			frameTiltBias -= (frame.Effort / 100.0f) * (OQStressLink / 100.0f) * 0.275625f;
 		if(OQF0Link != 0 && frame.F0 > 0) {
 			float f0Hz  = (float)PitchToHz(frame.F0) + PitchOffsetHz;
 			float f0Ref = BasePitchHz > 0 ? BasePitchHz : 100.0f;
 			float ratio = std::max(0.0f, std::min(2.0f, (f0Hz - f0Ref) / f0Ref)) * 0.5f;
-			frameTiltBias += ratio * (OQF0Link / 100.0f) * 0.3f;
+			frameTiltBias += ratio * (OQF0Link / 100.0f) * 0.275625f;
 		}
-		frameTiltBias		  = std::max(-0.95f, std::min(0.95f, frameTiltBias));
+		frameTiltBias		  = std::max(-0.8728125f, std::min(0.8728125f, frameTiltBias));
 		int32_t frameTiltBias_q15 = (int32_t)(frameTiltBias * 32768.0f);
+		// tilt values map to the source lowpass corner, fc = -kTiltCornerScaleHz * ln(value),
+		// converted per frame and interpolated per sample
+		auto tiltPole = [&](int32_t q) -> float {
+			q = std::max((int32_t)2662, std::min((int32_t)31263, q));
+			float fc = -kTiltCornerScaleHz * logf((float)q * (1.0f / 32768.0f));
+			return std::min(0.995f, expf(-2.0f * (float)M_PI * fc / (float)_sampleRate));
+		};
+		float tiltD  = tiltPole(_tilt_q15 + frameTiltBias_q15);
+		float dTiltD = (tiltPole(tTilt + frameTiltBias_q15) - tiltD) / SampFrameLen;
 
 		// F0-dependent voicing gain compensation: cascade output climbs with F0,
 		// so attenuate voiced excitation above a reference pitch to avoid clipping.
@@ -962,6 +969,7 @@ namespace SharpVox {
 			_tremRate_q8 += dTremRate;
 			_asp_q15 += dAsp;
 			_tilt_q15 += dTilt;
+			tiltD += dTiltD;
 
 			// Vibrato: accumulate phase; look up sin; compute integer effF0Hz.
 			// Phase increment = vibRate_q8 * 512 / sampleRate
@@ -1083,16 +1091,7 @@ namespace SharpVox {
 						glotSample += GlotPulseBL(phiD, effNe, _glotPhaseInc >> 1) * _voiceGain_f * (Diplophonia * 0.007f);
 					}
 
-					// 1-pole lowpass with corner held at the 22050 anchor
-					// (d = 1 - (1-dBase)*22050/fs), so timbre is rate-invariant.
-					int32_t eTilt = _tilt_q15 + frameTiltBias_q15;
-					if(eTilt > 31130) eTilt = 31130;
-					if(eTilt < 0) eTilt = 0;
-					float dBase = (float)eTilt * (1.0f / 32768.0f);
-					float d	    = 1.0f - (1.0f - dBase) * ((float)KDefaultSampleRate / (float)_sampleRate);
-					if(d < 0.0f) d = 0.0f;
-					if(d > 0.995f) d = 0.995f;
-					float tiltedSample = (1.0f - d) * glotSample + d * _tiltPrev;
+					float tiltedSample = (1.0f - tiltD) * glotSample + tiltD * _tiltPrev;
 					_tiltPrev	   = tiltedSample;
 
 					cascadeInF = tiltedSample * (float)voiceAmpTrem_q8 * (_shimmerScale / (256.0f * 8192.0f)) * voiceF0Comp;

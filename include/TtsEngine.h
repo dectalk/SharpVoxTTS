@@ -47,7 +47,7 @@ namespace SharpVox {
 	// boundaries.
 	class TtsEngine {
 	    public:
-		static const int32_t DefaultSampleRate = 22050;
+		static const int32_t DefaultSampleRate = 24000;
 		int32_t		     SampleRate;
 
 		TtsEngine(const uint8_t* dictData, size_t dictSize,

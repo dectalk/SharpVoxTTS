@@ -35,8 +35,14 @@ namespace SharpVox {
 		static constexpr int32_t KNoiseGain    = 3800;
 		// parallel frication/burst bank gain
 		static constexpr float	 KFricationGain	      = 2.8f;
-		static constexpr int32_t KDefaultSampleRate   = 22050;
-		static constexpr int32_t KDefaultSampFrameLen = 112;
+		static constexpr int32_t KDefaultSampleRate = 24000;
+		static constexpr int32_t KFrameMs	    = 5;
+		// noise power per Hz of bandwidth, so loudness holds at any rate
+		static constexpr float kNoisePowerPerHz = 4.5351474e-05f;
+		// pre-emphasis zero corner, and the frequency its differentiator passes at unity gain
+		static constexpr double kPreemphCornerHz = 106.892522;
+		static constexpr double kPreemphUnityHz	 = 3509.366495;
+		static constexpr float	kTiltCornerScaleHz = 3819.718634f;
 
 		int32_t SampleRate() const {
 			return _sampleRate;
@@ -67,7 +73,7 @@ namespace SharpVox {
 		}
 		void OpenQuotient_set(int16_t value) {
 			_openQuotient  = value;
-			_voiceTiltBias = (50 - value) * 0.012f;
+			_voiceTiltBias = (50 - value) * 0.011025f;
 		}
 
 		explicit Synthesizer(int32_t sampleRate = KDefaultSampleRate);
@@ -187,7 +193,7 @@ namespace SharpVox {
 		int32_t _f6pD1, _f6pD2;
 		int32_t _preemphPrev;	   // pre-emphasis one-sample delay, Q0
 		int32_t _preemphA_q15;	   // pre-emphasis zero, rate-compensated at construction
-		int32_t _preemphScale_q12; // fs/22050 in Q12, flattens differentiator gain across rates
+		int32_t _preemphScale_q12; // grows with fs in Q12, flattens differentiator gain across rates
 		float	_tiltPrev;	   // spectral tilt one-sample delay (float, matches float variant)
 
 		// breath (BreathAmt) shaping
@@ -260,7 +266,7 @@ namespace SharpVox {
 		// Rate-adapted poles (Q15) and gains (Q15); _pnP5mq15 is positive magnitude.
 		int32_t _pnP0q15, _pnP1q15, _pnP2q15, _pnP3q15, _pnP4q15, _pnP5mq15;
 		int32_t _pnG0q15, _pnG1q15, _pnG2q15, _pnG3q15, _pnG4q15, _pnG5q15;
-		// White-tail gains (Q15), scaled sqrt(fs/22050) to keep tail PSD rate-invariant.
+		// White-tail gains (Q15), scaled sqrt(fs) to keep tail PSD rate-invariant.
 		int32_t _pnW0q15, _pnW1q15;
 
 		//  Noise PRNG
