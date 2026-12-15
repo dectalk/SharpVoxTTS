@@ -787,13 +787,8 @@ namespace SharpVox {
 					_idTrig[3 * _idN + j] = (float)sin(2 * w);
 				}
 				_idFixInit = false;
-				// the uniform-tube modes stop describing a real tract above 6 kHz, hold the correction there
 				for(int j = 0; j < _idN; ++j) {
 					double f = 0.5 * _sampleRate * j / (_idN - 1), acc = 0.0;
-					if(f > 6000.0 && j > 0) {
-						_idHpc[j] = _idHpc[j - 1];
-						continue;
-					}
 					for(int n = 9; n < 49; ++n) {
 						double fn = (2 * n - 1) * 500.0, re = 1.0 - (f / fn) * (f / fn), im = 0.15 * f / fn;
 						acc -= 10.0 * log10(re * re + im * im);
