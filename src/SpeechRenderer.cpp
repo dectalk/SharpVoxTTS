@@ -348,6 +348,11 @@ namespace SharpVox {
 			if(rel > (_curPhonDur >> 1) && (_curPhonFlags & kVowelF) != 0) {
 				rel = _curPhonDur >> 1;
 			}
+			if(_prevPhon >= _ES_AA_) {
+				// Spanish voiceless stops are unaspirated, VOT /p/ 4 /t/ 9 /k/ 29 ms [Lisker & Abramson 1964]
+				rel = ((_prevPhonFlags & kLabialF) != 0 ? 4 : (_prevPhonFlags & kVelar) != 0 ? 29 : 9) / kFrameTime;
+				if(rel < 1) rel = 1;
+			}
 			if((_curPhonCtrl & kPlosive_Release) != 0) {
 				rel		   = _curPhonDur;
 				_cb[kAF].onset_VAL = 0;
@@ -1278,7 +1283,7 @@ namespace SharpVox {
 						// IY after N opens at its full F2, a rising start reads as an L or NG release
 						headLevel = cb.curP_START_Targ;
 					}
-					if((_prevPhon == _DX_ || _prevPhon == _PT_DX_) && _curBlockIndex == kF1) {
+					if((_prevPhon == _DX_ || Tables::Analog(_prevPhon) == _PT_DX_) && _curBlockIndex == kF1) {
 						// F1 jumps back as the tap releases
 						headLevel = (last + 2 * cb.curP_START_Targ) / 3;
 						headTime  = 15 / kFrameTime;
@@ -1335,7 +1340,7 @@ namespace SharpVox {
 							int32_t vcMs = (_curBlockIndex == kF1) ? 10 : (_curBlockIndex == kF2) ? 30 : 25;
 							tailTime     = std::min(tailTime, vcMs / kFrameTime);
 						}
-						if((_nextPhon == _DX_ || _nextPhon == _PT_DX_) && _curBlockIndex == kF1) {
+						if((_nextPhon == _DX_ || Tables::Analog(_nextPhon) == _PT_DX_) && _curBlockIndex == kF1) {
 							// a tap barely disturbs the vowel, F1 holds until contact
 							tailLevel = cb.curP_END_Targ;
 						}
@@ -1376,7 +1381,7 @@ namespace SharpVox {
 							tailLevel = cb.curP_END_Targ * 60 / 100;
 							tailTime  = _curPhonDur / 2;
 						}
-						if(f1 && (_nextPhon == _DX_ || _nextPhon == _PT_DX_)) {
+						if(f1 && (_nextPhon == _DX_ || Tables::Analog(_nextPhon) == _PT_DX_)) {
 							// tap barely disturbs vowel, F1 holds until contact
 							tailLevel = cb.curP_END_Targ;
 						}
@@ -1391,7 +1396,7 @@ namespace SharpVox {
 						// the tongue is in place when voicing starts, a glide out of the fricative reads as a schwa
 						headTime = 15 / kFrameTime;
 					}
-					if((_curPhon == _DX_ || _curPhon == _PT_DX_) && _curBlockIndex == kF1 && headTime > 10 / kFrameTime) {
+					if((_curPhon == _DX_ || Tables::Analog(_curPhon) == _PT_DX_) && _curBlockIndex == kF1 && headTime > 10 / kFrameTime) {
 						// F1 drops with the contact
 						headTime = 10 / kFrameTime;
 					}
@@ -1625,6 +1630,11 @@ namespace SharpVox {
 				// Entering a nasal from a voiced segment: velum coupling is immediate
 				_transTime = 0;
 			}
+			if(_curBlockIndex == kAV && _curPhon >= _ES_AA_ && _curPhon <= _ES_UW_ && (_prevPhonFlags & kVoicedF) == 0 && _prevPhon != _SIL_) {
+				// Spanish vowel after a voiceless consonant ramps its voicing in, a full-level onset jumps
+				_transLevel = cb.curP_START_Targ - 24;
+				_transTime  = 30 / kFrameTime;
+			}
 			if(_curBlockIndex == kAV && (_curPhonFlags & kVowelF) != 0 && (_curPhonCtrl & kWord_Start) != 0) {
 				// word-initial vowel: glottal attack at full level, a rising onset reads as DH
 				_transTime = 0;
@@ -1846,7 +1856,7 @@ namespace SharpVox {
 				ampT = cb.curP_END_Targ - 10;
 				if((_curPhonFlags & kPlosiveF) != 0) {
 					_transTime = 15 / kFrameTime;
-					if((_curPhonFlags & kStopF) != 0 || _curPhon == _DX_ || _curPhon == _PT_DX_ || _curPhon == _QX_ || _curPhon == _DD_) {
+					if((_curPhonFlags & kStopF) != 0 || _curPhon == _DX_ || Tables::Analog(_curPhon) == _PT_DX_ || _curPhon == _QX_ || _curPhon == _DD_) {
 						ampT = cb.curP_END_Targ;
 					}
 				}

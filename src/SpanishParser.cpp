@@ -269,7 +269,10 @@ namespace SharpVox {
 					ids.push_back(_ES_F_);
 					break;
 				case U'x':
-					if(i == 0) {
+					if(i == 2 && (w.compare(0, 2, U"me") == 0 || w.compare(0, 2, U"m\u00e9") == 0 || w.compare(0, 2, U"oa") == 0 || w.compare(0, 4, U"texa") == 0)) {
+						// old spelling of the j sound kept in Mexico, Oaxaca and Texas and their derivatives
+						ids.push_back(_ES_X_);
+					} else if(i == 0) {
 						ids.push_back(_ES_S_);
 					} else {
 						ids.push_back(_ES_K_);

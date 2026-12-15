@@ -27,10 +27,10 @@ namespace SharpVox {
 	// Pure vowels take the Portuguese monophthongs, tap and velar fricative the Portuguese ones
 	const int16_t Tables::SpanishAnalogTable[] = {
 	    94, 95, 97, 98, 100,                         // a e i o u
-	    44, 45, 46, 47, 48, 49, 35, 36, 37, 38,      // p b t d k g f v th dh
+	    44, 45, 46, 47, 48, 49, 35, 36, 37, 47,      // p b t d k g f v th dh
 	    39, 40, 41, 42, 50, 51, 112,                 // s z sh zh ch jh x
 	    24, 25, 25, 26, 30, 30, 111, 111,            // m n ny ng l ly r rr
-	    28, 27, 36, 38, 28};                         // y w beta gamma yod
+	    28, 27, 45, 49, 28};                         // y w beta gamma yod
 
 	int32_t Tables::PhonemeLocalIndex(int32_t id) {
 		if(id < kEnglishBlockSize) {
@@ -1280,7 +1280,7 @@ namespace SharpVox {
 		300,
 		300,
 		275,
-		450,
+		250,
 		300,
 		300,
 		320,
@@ -1412,7 +1412,7 @@ namespace SharpVox {
 		1750,
 		2100,
 		1500,
-		1240,
+		1450,
 		2000,
 		1700,
 		1700,
@@ -1548,7 +1548,7 @@ namespace SharpVox {
 		2300,
 		2800,
 		2800,
-		2300,
+		2600,
 		2300,
 		2650,
 		2300,
@@ -2180,7 +2180,7 @@ namespace SharpVox {
 		336,
 		336,
 		308,
-		504,
+		264,
 		336,
 		336,
 		358,
@@ -2312,7 +2312,7 @@ namespace SharpVox {
 		1855,
 		2226,
 		1590,
-		1314,
+		1537,
 		2120,
 		1802,
 		1802,
@@ -2448,7 +2448,7 @@ namespace SharpVox {
 		2392,
 		2912,
 		2912,
-		2392,
+		3000,
 		2392,
 		2756,
 		2392,
