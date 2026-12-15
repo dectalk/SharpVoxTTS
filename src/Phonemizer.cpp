@@ -2028,7 +2028,7 @@ namespace SharpVox {
 			    for(size_t i = a; i < b && i < tokens.size(); ++i) {
 				    if(contentOnly && (tokens[i].Ctrl & kContent_Word) == 0) continue;
 				    int32_t e	     = std::max<int32_t>(tokens[i].Effort, BaseEffort + delta);
-				    tokens[i].Effort = (uint8_t)std::max(1, std::min(100, e));
+				    tokens[i].Effort = (uint8_t)std::max<int32_t>(1, std::min<int32_t>(100, e));
 			    }
 		};
 		set(0, tokens.size(), 0, false);
