@@ -164,16 +164,16 @@ namespace SharpVox {
 		float _f8cD1, _f8cD2;
 
 		// LPC identity layer, reflection coefficients and gain interpolate per sample
-		float _lpcK[IdentityProfiles::kLpcOrder + 1]  = {};
-		float _lpcSt[IdentityProfiles::kLpcOrder + 1] = {};
+		std::vector<float> _lpcK, _lpcSt, _lpcDk;
 		float _lpcG				      = 0.0f;
-		float _lpcDk[IdentityProfiles::kLpcOrder + 1] = {};
 		float _lpcDg				      = 0.0f;
 		int32_t _idSolveCount			      = 0;
 		float	_idFeat[IdentityProfiles::kNumFeatures] = {};
-		float	_idHpc[IdentityProfiles::kSolveBins]	= {};
+		// solve grid size and LPC order follow the rate, buffers sized to match
+		int32_t _idN				= 0;
+		int32_t _idP				= 0;
+		std::vector<float> _idTrig, _idCorr, _idLm, _idHpc, _idFixLog, _idWork;
 		int32_t _idHpcRate				= 0;
-		float	_idFixLog[5][IdentityProfiles::kSolveBins]	= {};
 		float	_idFixKey[20]				= {};
 		bool	_idFixInit				= false;
 		float	_idLevRef				= 0.0f;

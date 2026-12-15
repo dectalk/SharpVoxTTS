@@ -12,33 +12,13 @@
 namespace SharpVox {
 
 	namespace {
-		constexpr int kLpcP = IdentityProfiles::kLpcOrder;
-		constexpr int kLpcN  = IdentityProfiles::kSolveBins;
+		constexpr int kProfS = IdentityProfiles::kSolveBins;
 		constexpr int kProfN = IdentityProfiles::kNumBins;
 		constexpr int kStep  = IdentityProfiles::kSolveStep;
 
 		struct LpcSection {
 			float b0, b1, b2, a1, a2;
 		};
-
-		// cos and sin of w and 2w at each bin, w spanning 0 to pi
-		struct BinTrig {
-			float c1[kLpcN], s1[kLpcN], c2[kLpcN], s2[kLpcN];
-			BinTrig() {
-				for(int j = 0; j < kLpcN; ++j) {
-					double w = M_PI * j / (kLpcN - 1);
-					c1[j]	 = (float)cos(w);
-					s1[j]	 = (float)sin(w);
-					c2[j]	 = (float)cos(2 * w);
-					s2[j]	 = (float)sin(2 * w);
-				}
-			}
-		};
-
-		const BinTrig& Trig() {
-			static const BinTrig t;
-			return t;
-		}
 
 		float SectionLogMag(const LpcSection& z, float c1, float s1, float c2, float s2) {
 			float nr = z.b0 + z.b1 * c1 + z.b2 * c2, ni = -z.b1 * s1 - z.b2 * s2;
@@ -48,24 +28,27 @@ namespace SharpVox {
 
 		// All-pole fit of cascade response times correction, via power spectrum autocorrelation and Levinson.
 		// Fixed sections arrive as precomputed log magnitudes, added after the moving ones.
-		void SolveIdentityLpc(const LpcSection* sec, int ns, const float (*fixLog)[kLpcN], int nf, const float* corrDb, float* kOut, float& gOut) {
-			const BinTrig& t = Trig();
-			float lm[kLpcN], mx = -1e9f;
-			for(int j = 0; j < kLpcN; ++j) {
+		// trig holds rows of cos w, sin w, cos 2w, sin 2w over n bins (w 0 to pi), fixLog nf rows of n, work 3 * (p + 1)
+		void SolveIdentityLpc(const LpcSection* sec, int ns, const float* fixLog, int nf, const float* corrDb, const float* trig,
+				      int n, int p, float* lm, float* work, float* kOut, float& gOut) {
+			const float *c1 = trig, *s1 = trig + n, *c2 = trig + 2 * n, *s2 = trig + 3 * n;
+			float	     mx = -1e9f;
+			for(int j = 0; j < n; ++j) {
 				float L = 0.0f;
-				for(int q = 0; q < ns; ++q) L += SectionLogMag(sec[q], t.c1[j], t.s1[j], t.c2[j], t.s2[j]);
-				for(int q = 0; q < nf; ++q) L += fixLog[q][j];
+				for(int q = 0; q < ns; ++q) L += SectionLogMag(sec[q], c1[j], s1[j], c2[j], s2[j]);
+				for(int q = 0; q < nf; ++q) L += fixLog[q * n + j];
 				lm[j] = L + corrDb[j] * 0.115129255f;
 				mx    = std::max(mx, lm[j]);
 			}
 			// floor at -80 dB keeps the fit away from deep notches, levels taken relative to the peak
-			float r[kLpcP + 1] = {};
-			for(int j = 0; j < kLpcN; ++j) {
-				float pw = expf(2.0f * (std::max(lm[j], mx - 9.2f) - mx)) * ((j == 0 || j == kLpcN - 1) ? 0.5f : 1.0f);
-				float c = t.c1[j], cPrev = 1.0f, cCur = c;
+			float *r = work, *a = work + p + 1, *tmp = work + 2 * (p + 1);
+			std::fill(work, work + 3 * (p + 1), 0.0f);
+			for(int j = 0; j < n; ++j) {
+				float pw = expf(2.0f * (std::max(lm[j], mx - 9.2f) - mx)) * ((j == 0 || j == n - 1) ? 0.5f : 1.0f);
+				float c = c1[j], cPrev = 1.0f, cCur = c;
 				r[0] += pw;
 				r[1] += pw * c;
-				for(int k = 2; k <= kLpcP; ++k) {
+				for(int k = 2; k <= p; ++k) {
 					float cNext = 2.0f * c * cCur - cPrev;
 					r[k] += pw * cNext;
 					cPrev = cCur;
@@ -74,11 +57,12 @@ namespace SharpVox {
 			}
 			// 1e-5 noise floor keeps the float recursion stable
 			r[0] *= 1.0f + 1e-5f;
-			float a[kLpcP + 1] = {1.0f}, e = r[0];
-			for(int i = 1; i <= kLpcP; ++i) {
+			a[0]	= 1.0f;
+			float e = r[0];
+			for(int i = 1; i <= p; ++i) {
 				float acc = r[i];
 				for(int j = 1; j < i; ++j) acc += a[j] * r[i - j];
-				float k = -acc / e, tmp[kLpcP + 1];
+				float k = -acc / e;
 				if(fabsf(k) >= 0.9995f) break;
 				for(int j = 1; j < i; ++j) tmp[j] = a[j] + k * a[i - j];
 				for(int j = 1; j < i; ++j) a[j] = tmp[j];
@@ -86,7 +70,7 @@ namespace SharpVox {
 				kOut[i] = k;
 				e *= 1.0f - k * k;
 			}
-			gOut = expf(mx) * sqrtf(std::max(e / (kLpcN - 1), 1e-30f));
+			gOut = expf(mx) * sqrtf(std::max(e / (n - 1), 1e-30f));
 		}
 	}
 
@@ -749,8 +733,29 @@ namespace SharpVox {
 			// Fant higher-pole correction for neutral tract modes (2n-1)*500 Hz above F8, plus open-phase noise high-pass at 3 kHz
 			if(_idHpcRate != _sampleRate) {
 				_idHpcRate = _sampleRate;
-				for(int j = 0; j < kLpcN; ++j) {
-					double f = 0.5 * _sampleRate * j / (kLpcN - 1), acc = 0.0;
+				// constant bin spacing and pole density in Hz, so the fit resolves the same detail at any rate
+				double span = 0.5 * _sampleRate / IdentityProfiles::kMaxHz;
+				_idN	    = std::max(2, (int)std::lround((kProfS - 1) * span) + 1);
+				_idP	    = std::max(2, (int)std::lround(IdentityProfiles::kLpcOrder * span));
+				_idTrig.assign(4 * _idN, 0.0f);
+				_idCorr.assign(_idN, 0.0f);
+				_idLm.assign(_idN, 0.0f);
+				_idHpc.assign(_idN, 0.0f);
+				_idFixLog.assign(5 * _idN, 0.0f);
+				_idWork.assign(4 * (_idP + 1), 0.0f);
+				_lpcK.assign(_idP + 1, 0.0f);
+				_lpcSt.assign(_idP + 1, 0.0f);
+				_lpcDk.assign(_idP + 1, 0.0f);
+				for(int j = 0; j < _idN; ++j) {
+					double w	       = M_PI * j / (_idN - 1);
+					_idTrig[j]	       = (float)cos(w);
+					_idTrig[_idN + j]     = (float)sin(w);
+					_idTrig[2 * _idN + j] = (float)cos(2 * w);
+					_idTrig[3 * _idN + j] = (float)sin(2 * w);
+				}
+				_idFixInit = false;
+				for(int j = 0; j < _idN; ++j) {
+					double f = 0.5 * _sampleRate * j / (_idN - 1), acc = 0.0;
 					for(int n = 9; n < 49; ++n) {
 						double fn = (2 * n - 1) * 500.0, re = 1.0 - (f / fn) * (f / fn), im = 0.15 * f / fn;
 						acc -= 10.0 * log10(re * re + im * im);
@@ -765,7 +770,9 @@ namespace SharpVox {
 				_idNoiseB[4] = (float)((1.0 - al) / a0);
 			}
 
-			float tab[kProfN], corr[kLpcN];
+			float  tab[kProfN];
+			float* corr = _idCorr.data();
+			const int n = _idN;
 			for(int i = 0; i < kProfN; i += kStep) {
 				float c = idProf[IdentityProfiles::kNumFeatures][i];
 				for(int k = 0; k < IdentityProfiles::kNumFeatures; ++k) c += _idFeat[k] * idProf[k][i];
@@ -773,10 +780,10 @@ namespace SharpVox {
 				tab[i] = frame.Av > 0 ? c : 0.0f;
 			}
 			// profile grid spans 0 to kMaxHz, engine grid spans 0 to Nyquist
-			for(int j = 0; j < kLpcN; ++j) {
-				float x = (0.5f * _sampleRate * j / (kLpcN - 1)) / IdentityProfiles::kMaxHz * (kLpcN - 1);
+			for(int j = 0; j < n; ++j) {
+				float x = (0.5f * _sampleRate * j / (n - 1)) / IdentityProfiles::kMaxHz * (kProfS - 1);
 				int   i = (int)x;
-				corr[j] = i >= kLpcN - 1 ? 0.0f : tab[kStep * i] + (x - i) * (tab[kStep * (i + 1)] - tab[kStep * i]);
+				corr[j] = i >= kProfS - 1 ? 0.0f : tab[kStep * i] + (x - i) * (tab[kStep * (i + 1)] - tab[kStep * i]);
 			}
 			// Vocal effort, frames louder than the 0.5 s running level get relatively more 1-5 kHz energy
 			const float eff = IdentityProfiles::GetEffort(IdentityProfile);
@@ -791,8 +798,8 @@ namespace SharpVox {
 				float dl  = std::max(-6.0f, std::min(6.0f, lev - _idLevRef));
 				static const float hz[8] = {500, 1500, 2500, 3500, 4500, 6000, 8000, 10500};
 				static const float kl[8] = {0.0f, 1.36f, 1.80f, 2.36f, 1.84f, 1.12f, 0.76f, 1.56f};
-				for(int j = 0; j < kLpcN; ++j) {
-					float f = 0.5f * _sampleRate * j / (kLpcN - 1);
+				for(int j = 0; j < n; ++j) {
+					float f = 0.5f * _sampleRate * j / (n - 1);
 					int   q = 0;
 					while(q < 6 && f > hz[q + 1]) ++q;
 					float u = std::max(0.0f, std::min(1.0f, (f - hz[q]) / (hz[q + 1] - hz[q])));
@@ -801,7 +808,7 @@ namespace SharpVox {
 			}
 			// Higher-pole correction voiced only, unvoiced frames have no table to offset it
 			if(frame.Av > 0)
-				for(int j = 0; j < kLpcN; ++j) corr[j] += _idHpc[j];
+				for(int j = 0; j < n; ++j) corr[j] += _idHpc[j];
 
 			LpcSection sec[3] = {{f1T_b0, f1T_b1, 0.0f, -f1TB, -f1TC}, {f2T_b0, f2T_b1, 0.0f, -f2TB, -f2TC}, {f3T_b0, f3T_b1, 0.0f, -f3TB, -f3TC}};
 			// F4-F8 only change with voice or rate, recompute their responses when coefficients move
@@ -812,17 +819,18 @@ namespace SharpVox {
 				_idFixInit = true;
 				for(int q = 0; q < 5; ++q) {
 					LpcSection z = {fixKey[4 * q], fixKey[4 * q + 1], 0.0f, -fixKey[4 * q + 2], -fixKey[4 * q + 3]};
-					const BinTrig& t = Trig();
-					for(int j = 0; j < kLpcN; ++j) _idFixLog[q][j] = SectionLogMag(z, t.c1[j], t.s1[j], t.c2[j], t.s2[j]);
+					for(int j = 0; j < n; ++j) _idFixLog[q * n + j] = SectionLogMag(z, _idTrig[j], _idTrig[n + j], _idTrig[2 * n + j], _idTrig[3 * n + j]);
 				}
 			}
 			// Nasal pole and zero stay outside the fit (all-pole cannot make the zero), they filter the lattice input instead
 
 			// Solved every second frame, coefficients ramp to each target over two frames
 			if((_idSolveCount++ & 1) == 0) {
-				float kT[kLpcP + 1] = {}, gT = 0.0f;
-				SolveIdentityLpc(sec, 3, _idFixLog, 5, corr, kT, gT);
-				for(int i = 1; i <= kLpcP; ++i) _lpcDk[i] = (kT[i] - _lpcK[i]) / (2 * SampFrameLen);
+				float* kT = _idWork.data() + 3 * (_idP + 1);
+				std::fill(kT, kT + _idP + 1, 0.0f);
+				float  gT = 0.0f;
+				SolveIdentityLpc(sec, 3, _idFixLog.data(), 5, corr, _idTrig.data(), n, _idP, _idLm.data(), _idWork.data(), kT, gT);
+				for(int i = 1; i <= _idP; ++i) _lpcDk[i] = (kT[i] - _lpcK[i]) / (2 * SampFrameLen);
 				_lpcDg = (gT - _lpcG) / (2 * SampFrameLen);
 			}
 		}
@@ -1188,11 +1196,11 @@ namespace SharpVox {
 					cascadeOutF += hb;
 				}
 				if(idProf) {
-					for(int i = 1; i <= kLpcP; ++i) _lpcK[i] += _lpcDk[i];
+					for(int i = 1; i <= _idP; ++i) _lpcK[i] += _lpcDk[i];
 					_lpcG += _lpcDg;
 					if(hasSound) {
 						float f = nasalOut * _lpcG;
-						for(int i = kLpcP; i >= 1; --i) {
+						for(int i = _idP; i >= 1; --i) {
 							f -= _lpcK[i] * _lpcSt[i - 1];
 							_lpcSt[i] = _lpcK[i] * f + _lpcSt[i - 1];
 						}
