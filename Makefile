@@ -146,6 +146,7 @@ platform/lib/%.o: platform/lib/%.cpp
 wasm: $(ASSETS_TAR)
 	$(EMCC) $(EMCCFLAGS) $(ASSETS_DEF) $(WASM_SRCS) $(ASSETS_SRC) \
 		-o $(WASM_OUT)
+	cksum platform/wasm/wwwroot/js/sharpvox.wasm | cut -d' ' -f1 > platform/wasm/wwwroot/js/build.txt
 
 wasm-host: wasm
 	python3 -m http.server 8080 --directory platform/wasm/wwwroot
@@ -154,5 +155,5 @@ clean:
 	rm -f $(LIB_OBJS) $(CLI_OBJS) $(SHLIB_OBJS) $(CLI_BIN) $(SHLIB) $(ARCHIVE)
 	rm -f $(LIB_OBJS:.o=.d) $(CLI_OBJS:.o=.d) $(SHLIB_OBJS:.o=.d)
 	rm -rf $(FP_BUILD_DIR)
-	rm -f $(WASM_OUT) platform/wasm/wwwroot/js/sharpvox.wasm
+	rm -f $(WASM_OUT) platform/wasm/wwwroot/js/sharpvox.wasm platform/wasm/wwwroot/js/build.txt
 	rm -f $(TIMING_PROBE_BIN) $(ASSETS_TAR) build/assets.list

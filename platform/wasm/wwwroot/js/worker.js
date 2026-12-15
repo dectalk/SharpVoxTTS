@@ -1,10 +1,13 @@
-import SharpVoxModule from './sharpvox.js';
-
+// Same build tag the page put on this worker's URL, passed on to the engine files
+const buildTag = new URL(self.location.href).searchParams.get('v');
+const withTag = (url) => (buildTag ? `${url}?v=${buildTag}` : url);
 let instance = null;
 const early = [];
 self.onmessage = ({ data }) => { if (instance) handle(data); else early.push(data); };
 
-const Module = await SharpVoxModule();
+const { default: SharpVoxModule } = await import(withTag('./sharpvox.js'));
+
+const Module = await SharpVoxModule({ locateFile: (path, dir) => withTag(dir + path) });
 instance = new Module.SharpVoxInterop();
 instance.Initialize();
 self.postMessage({ type: 'ready' });

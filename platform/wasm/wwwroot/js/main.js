@@ -1,6 +1,10 @@
 import './AudioPlayer.js';
 
-const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+// Build id from make wasm, fetched uncached and put on every engine URL so a new build is never served stale
+const buildId = await fetch(new URL('./build.txt', import.meta.url), { cache: 'no-store' })
+    .then(r => (r.ok ? r.text() : '')).catch(() => '');
+const buildTag = encodeURIComponent(buildId.trim() || String(Date.now()));
+const worker = new Worker(new URL(`./worker.js?v=${buildTag}`, import.meta.url), { type: 'module' });
 
 let _pendingPlayAt = null;
 let _glotMono = null;
