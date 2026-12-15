@@ -319,7 +319,10 @@
                     <option value="44100">44100 Hz</option>
                     <option value="48000">48000 Hz</option>
                 </select>
-                <label title="Render at 11025 Hz and upsample 4x to 44100 Hz by sample repetition"><input type="checkbox" id="moonbase" onchange="moonbaseToggle(this.checked)"> MOONBASE</label>
+                <select id="moonbase" title="Render at 11025 Hz and upsample 4x to 44100 Hz by sample repetition" onchange="moonbaseToggle(this.value === 'on')">
+                    <option value="off">Moonbase off</option>
+                    <option value="on">Moonbase on</option>
+                </select>
                 </div>
                 <div class="ctl-items">
                 <button id="downloadBtn" onclick="ui.downloadWav()">DOWNLOAD WAV</button>
