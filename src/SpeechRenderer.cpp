@@ -500,7 +500,10 @@ namespace SharpVox {
 		}
 		int32_t left	= (_curPhonDur - _durDoneInPhon) * kFrameTime;
 		float	release = (_nextPhon == _SIL_ && left < 150) ? 1.0f - 0.64f * (1.0f - left / 150.0f) : 1.0f;
-		f.Drive		= (uint8_t)(100.0f * _breath * release + 0.5f);
+		// stressed vowels get a 4% pressure pulse, rising and falling over about 30 ms
+		bool stressedVowel = (_curPhonFlags & kVowelF) != 0 && (_curPhonCtrl & kStressField) != 0;
+		_pulse += ((stressedVowel ? 0.04f : 0.0f) - _pulse) * 0.15f;
+		f.Drive		= (uint8_t)std::min(255.0f, 100.0f * _breath * release * (1.0f + _pulse) + 0.5f);
 
 		return f;
 	}
@@ -1076,15 +1079,15 @@ namespace SharpVox {
 		FillPhonTargets();
 
 		// Vowel Av staircase
-		// per-vowel base relative to the mean plus a linea decline across the vowel, larger for unstressed vowels and schwa
+		// per-vowel base relative to the mean plus a linear decline across the vowel, larger for schwa
+		// stress needs no level rule, longer and higher stressed vowels already come out louder
 		_avOffs = 0;
 		_avDrop = 0;
 		if((_curPhonFlags & kVowelF) != 0) {
 			static const int8_t kVowelAvBase[23] = {1, 3, 0, -5, 0, 0, 0, 0, -4, -2, 3, 5, 1, -4, -2, -4, 2, 5, 0, 0, -4, -2, 3};
-			bool		    stressed	     = (_curPhonCtrl & kStressField) != 0;
 			bool		    schwa	     = (_curPhon == _AX_ || _curPhon == _IX_);
-			_avOffs				     = schwa ? -3 : (stressed ? 0 : -3);
-			_avDrop				     = schwa ? 3 : (stressed ? 2 : 4);
+			_avOffs				     = schwa ? -3 : 0;
+			_avDrop				     = schwa ? 3 : 2;
 			if(_curPhon >= 0 && _curPhon < 23) _avOffs += kVowelAvBase[_curPhon];
 		}
 
