@@ -42,7 +42,7 @@ public class App extends Application {
     public static final String[] LANG_CODES = {"en", "es", "pt", "ja"};
 
     public static String withLang(String text) {
-        return current_lang.equals("en") ? text : "[:lang " + current_lang + "] " + text;
+        return "[:lang " + current_lang + "] " + text;
     }
 
     public static int getPitchHz() {

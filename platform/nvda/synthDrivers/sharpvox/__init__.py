@@ -204,8 +204,7 @@ class SynthDriver(synthDriverHandler.SynthDriver):
 				text_parts.append(" [:pitch %d] " % self._pitchToHz(item.newValue))
 		text = "".join(text_parts)
 		if text:
-			if self._lang != "en":
-				text = "[:lang %s] %s" % (self._lang, text)
+			text = "[:lang %s] %s" % (self._lang, text)
 			self._queue.put(text)
 		for idx in indexes:
 			synthDriverHandler.synthIndexReached.notify(synth=self, index=idx)

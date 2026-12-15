@@ -65,8 +65,18 @@ window.ui = {
         document.getElementById('activeDesc').innerText = desc;
     },
 
+    // Prefix every utterance, since an inline [:lang] persists across calls
+    withLang: (text) => {
+        const lang = document.getElementById('speechLang')?.value || 'en';
+        return `[:lang ${lang}] ${text}`;
+    },
+
+    onSpeechLangChanged: () => {
+        try { localStorage.setItem('speechLang', document.getElementById('speechLang').value); } catch (e) {}
+    },
+
     speak: () => {
-        const text = document.getElementById('inputText').value;
+        const text = window.ui.withLang(document.getElementById('inputText').value);
         if (!window.svReady) window.ui.updateStatus('loading voice engine, will speak when ready…');
         window.sharpVox?.Speak(text);
     },
@@ -536,7 +546,7 @@ window.ui = {
     },
 
     downloadWav: () => {
-        const text = document.getElementById('inputText').value;
+        const text = window.ui.withLang(document.getElementById('inputText').value);
         window.sharpVox?.DownloadWav(text);
     },
 
@@ -545,7 +555,7 @@ window.ui = {
     },
 
     renderVideo: () => {
-        const text = document.getElementById('inputText').value;
+        const text = window.ui.withLang(document.getElementById('inputText').value);
         window.sharpVox?.ExportVideo(text);
     },
 

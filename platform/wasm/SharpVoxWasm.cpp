@@ -140,10 +140,8 @@ static std::string jsonStr(const char* s) {
     return r + '"';
 }
 
-static constexpr int kPhonemeTableSize = 69;
-
 static const char* phonemeName(int16_t id) {
-    if (id < 0 || id >= kPhonemeTableSize) return nullptr;
+    if (id < 0 || id >= AudioProcessor::PhonemeNamesCount) return nullptr;
     return AudioProcessor::PhonemeNamesTable[id];
 }
 

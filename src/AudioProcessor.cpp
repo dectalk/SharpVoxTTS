@@ -157,6 +157,7 @@ namespace SharpVox {
 	    /* 146 */ "ES_GAMMA",
 	    /* 147 */ "ES_YOD",
 	};
+	const int32_t AudioProcessor::PhonemeNamesCount = sizeof(PhonemeNamesTable) / sizeof(PhonemeNamesTable[0]);
 
 	// Constructor
 

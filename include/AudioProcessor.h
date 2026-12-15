@@ -38,6 +38,7 @@ namespace SharpVox {
 		// PhonemeNamesTable: maps phoneme ID to a short name string.
 		// Indexed by phoneme ID; returns nullptr for unmapped IDs.
 		static const char* const PhonemeNamesTable[];
+		static const int32_t	 PhonemeNamesCount;
 
 		// Constructor
 		explicit AudioProcessor(const VoiceData& voice);

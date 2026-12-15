@@ -91,7 +91,8 @@
         .speak-btn { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 700; padding: 5px 18px; font-size: 0.88rem; }
         .speak-btn:hover { background: #60a5fa; border-color: #60a5fa; color: #000; }
         select { background: #262626; color: var(--fg); border: 1px solid var(--line); border-radius: 2px; padding: 4px 8px; font: inherit; font-size: 0.82rem; }
-        .controls-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .controls-row { display: flex; flex-direction: column; gap: 6px; }
+        .ctl-items { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
         .status { font-size: 0.72rem; color: var(--dim); min-height: 1em; }
         fieldset { border: 1px solid var(--line); background: var(--panel); margin: 0; padding: 8px 10px 10px; border-radius: 2px; }
         legend { padding: 0 5px; color: var(--dim); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
@@ -296,8 +297,17 @@
             </details>
 
             <div class="controls-row">
+                <div class="ctl-items">
                 <button class="speak-btn" onclick="ui.speak()">SPEAK</button>
                 <button onclick="ui.stop()">STOP</button>
+                </div>
+                <div class="ctl-items">
+                <select id="speechLang" title="Speech language" onchange="ui.onSpeechLangChanged()">
+                    <option value="en">English</option>
+                    <option value="es">Spanish (Mexico)</option>
+                    <option value="pt">Portuguese (Brazil)</option>
+                    <option value="ja">Japanese</option>
+                </select>
                 <select id="sampleRate" onchange="ui.onParamInput('sampleRate', this.value)">
                     <option value="8000">8000 Hz</option>
                     <option value="10000">10000 Hz</option>
@@ -309,8 +319,12 @@
                     <option value="48000">48000 Hz</option>
                 </select>
                 <label title="Render at 11025 Hz and upsample 4x to 44100 Hz by sample repetition"><input type="checkbox" id="moonbase" onchange="moonbaseToggle(this.checked)"> MOONBASE</label>
+                </div>
+                <div class="ctl-items">
                 <button id="downloadBtn" onclick="ui.downloadWav()">DOWNLOAD WAV</button>
                 <button onclick="ui.copyLink()">COPY LINK</button>
+                </div>
+                <div class="ctl-items">
                 <select id="lipsyncMode" title="Lipsync style for video export">
                     <option value="ziofox">zioFox</option>
                     <option value="ziowolf">zioWolf</option>
@@ -321,6 +335,7 @@
                     <option value="ziocat">zioCat</option>
                 </select>
                 <button id="videoBtn" onclick="ui.renderVideo()">VIDEO</button>
+                </div>
             </div>
 
             <div id="status" class="status">loading voice engine…</div>
@@ -732,5 +747,6 @@
     <script src="js/KlattschHighlight.js"></script>
     <script src="js/ui.js"></script>
     <script type="module" src="js/main.js"></script>
+    <script>try { const l = localStorage.getItem('speechLang'); if (l) document.getElementById('speechLang').value = l; } catch (e) {}</script>
 </body>
 </html>
