@@ -492,14 +492,15 @@ namespace SharpVox {
 		f.TremRate   = (uint8_t)(_curKlattsch[kTremRIdx] >> 16);
 
 		// Pressure decays 0.3 dB/s of level while speaking. A pause long enough to inhale refills it, a shorter one
-		// lets the speaker rebuild it to 97%. It is released over the last 150 ms before any pause, down to 36% (Strik and Boves 1995).
+		// lets the speaker rebuild it to 97%. It is released over the last 150 ms before any pause, down to 36% (Strik and Boves 1995),
+		// and stays released through the pause so the voicing tail does not jump back up.
 		if(_curPhon == _SIL_) {
 			_breath = _curPhonDur * kFrameTime >= 250 ? 1.0f : std::max(_breath, 0.97f);
 		} else {
 			_breath *= 0.99990f;
 		}
 		int32_t left	= (_curPhonDur - _durDoneInPhon) * kFrameTime;
-		float	release = (_nextPhon == _SIL_ && left < 150) ? 1.0f - 0.64f * (1.0f - left / 150.0f) : 1.0f;
+		float	release = _curPhon == _SIL_ ? 0.36f : (_nextPhon == _SIL_ && left < 150) ? 1.0f - 0.64f * (1.0f - left / 150.0f) : 1.0f;
 		// stressed vowels get a 4% pressure pulse, rising and falling over about 30 ms
 		bool stressedVowel = (_curPhonFlags & kVowelF) != 0 && (_curPhonCtrl & kStressField) != 0;
 		_pulse += ((stressedVowel ? 0.04f : 0.0f) - _pulse) * 0.15f;
