@@ -34,6 +34,7 @@ LIB_SRCS := \
     src/JapaneseTokenizer.cpp \
     src/JapaneseAccent.cpp \
     src/PortugueseParser.cpp \
+    src/SpanishParser.cpp \
     src/JapaneseDict.cpp
 
 ASSETS_SRC := data/assets.S

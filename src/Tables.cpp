@@ -17,6 +17,21 @@ namespace SharpVox {
 		}
 		return -1;
 	}
+	int32_t Tables::Analog(int32_t id) {
+		if(id >= kSpanishBase && id < kSpanishBase + kSpanishBlockSize) {
+			return SpanishAnalogTable[id - kSpanishBase];
+		}
+		return id;
+	}
+
+	// Pure vowels take the Portuguese monophthongs, tap and velar fricative the Portuguese ones
+	const int16_t Tables::SpanishAnalogTable[] = {
+	    94, 95, 97, 98, 100,                         // a e i o u
+	    44, 45, 46, 47, 48, 49, 35, 36, 37, 38,      // p b t d k g f v th dh
+	    39, 40, 41, 42, 50, 51, 112,                 // s z sh zh ch jh x
+	    24, 25, 25, 26, 30, 30, 111, 111,            // m n ny ng l ly r rr
+	    28, 27, 36, 38, 28};                         // y w beta gamma yod
+
 	int32_t Tables::PhonemeLocalIndex(int32_t id) {
 		if(id < kEnglishBlockSize) {
 			return id;
@@ -32,6 +47,7 @@ namespace SharpVox {
 
 	// Per-language table dispatch helpers (do not index arrays directly in engine code).
 	uint32_t Tables::GetFeatureFlags(int32_t id) {
+		id = Analog(id);
 		if(id >= 0 && id < PhonemeFeatureFlagsLength) {
 			return PhonemeFeatureFlags[id];
 		}
@@ -51,6 +67,7 @@ namespace SharpVox {
 	}
 
 	int16_t Tables::GetMinimumDuration(int32_t id) {
+		id = Analog(id);
 		if(id >= 0 && id < MinimumDurationTableLength) {
 			return MinimumDurationTable[id];
 		}
@@ -70,6 +87,7 @@ namespace SharpVox {
 	}
 
 	int16_t Tables::GetMaximumDuration(int32_t id) {
+		id = Analog(id);
 		if(id >= 0 && id < MaximumDurationTableLength) {
 			return MaximumDurationTable[id];
 		}
@@ -89,6 +107,7 @@ namespace SharpVox {
 	}
 
 	int16_t Tables::GetForwardRank(int32_t id) {
+		id = Analog(id);
 		if(id >= 0 && id < ForwardRankTableLength) {
 			return ForwardRankTable[id];
 		}
@@ -108,6 +127,7 @@ namespace SharpVox {
 	}
 
 	int16_t Tables::GetBackwardRank(int32_t id) {
+		id = Analog(id);
 		if(id >= 0 && id < BackwardRankTableLength) {
 			return BackwardRankTable[id];
 		}
@@ -127,6 +147,7 @@ namespace SharpVox {
 	}
 
 	int16_t Tables::GetPitch(int32_t id) {
+		id = Analog(id);
 		if(id >= 0 && id < PhonemePitchTableLength) {
 			return PhonemePitchTable[id];
 		}
@@ -146,6 +167,7 @@ namespace SharpVox {
 	}
 
 	int16_t Tables::GetAmplitudeVoicing(bool male, int32_t id) {
+		id = Analog(id);
 		if(male) {
 			if(id >= 0 && id < MaleAmplitudeVoicingVolumeTableLength) {
 				return MaleAmplitudeVoicingVolumeTable[id];
@@ -170,6 +192,7 @@ namespace SharpVox {
 	}
 
 	int16_t Tables::GetNoiseIndex(int32_t id) {
+		id = Analog(id);
 		if(id >= kPortugueseBase) {
 			int32_t local = id - kPortugueseBase;
 			return (local >= 0 && local < PortugueseNoiseIndexTableLength) ? PortugueseNoiseIndexTable[local] : (int16_t)-1;
@@ -221,9 +244,7 @@ namespace SharpVox {
 		return (local >= 0 && local < JapaneseMaleFormant3FrequencyTableLength) ? JapaneseMaleFormant3FrequencyTable[local] : (int16_t)-1;
 	}
 	int16_t Tables::GetMaleBandwidth1(int32_t id) {
-		if(id >= kSpanishBase && id < kSpanishBase + SpanishMaleBandwidth1FrequencyTableLength) {
-			return SpanishMaleBandwidth1FrequencyTable[id - kSpanishBase];
-		}
+		id = Analog(id);
 		if(id >= 0 && id < MaleBandwidth1FrequencyTableLength) {
 			return MaleBandwidth1FrequencyTable[id];
 		}
@@ -235,9 +256,7 @@ namespace SharpVox {
 		return (local >= 0 && local < JapaneseMaleBandwidth1FrequencyTableLength) ? JapaneseMaleBandwidth1FrequencyTable[local] : (int16_t)-1;
 	}
 	int16_t Tables::GetMaleBandwidth2(int32_t id) {
-		if(id >= kSpanishBase && id < kSpanishBase + SpanishMaleBandwidth2FrequencyTableLength) {
-			return SpanishMaleBandwidth2FrequencyTable[id - kSpanishBase];
-		}
+		id = Analog(id);
 		if(id >= 0 && id < MaleBandwidth2FrequencyTableLength) {
 			return MaleBandwidth2FrequencyTable[id];
 		}
@@ -249,9 +268,7 @@ namespace SharpVox {
 		return (local >= 0 && local < JapaneseMaleBandwidth2FrequencyTableLength) ? JapaneseMaleBandwidth2FrequencyTable[local] : (int16_t)-1;
 	}
 	int16_t Tables::GetMaleBandwidth3(int32_t id) {
-		if(id >= kSpanishBase && id < kSpanishBase + SpanishMaleBandwidth3FrequencyTableLength) {
-			return SpanishMaleBandwidth3FrequencyTable[id - kSpanishBase];
-		}
+		id = Analog(id);
 		if(id >= 0 && id < MaleBandwidth3FrequencyTableLength) {
 			return MaleBandwidth3FrequencyTable[id];
 		}
@@ -305,9 +322,7 @@ namespace SharpVox {
 		return (local >= 0 && local < JapaneseFemaleFormant3FrequencyTableLength) ? JapaneseFemaleFormant3FrequencyTable[local] : (int16_t)-1;
 	}
 	int16_t Tables::GetFemaleBandwidth1(int32_t id) {
-		if(id >= kSpanishBase && id < kSpanishBase + SpanishFemaleBandwidth1FrequencyTableLength) {
-			return SpanishFemaleBandwidth1FrequencyTable[id - kSpanishBase];
-		}
+		id = Analog(id);
 		if(id >= 0 && id < FemaleBandwidth1FrequencyTableLength) {
 			return FemaleBandwidth1FrequencyTable[id];
 		}
@@ -319,9 +334,7 @@ namespace SharpVox {
 		return (local >= 0 && local < JapaneseFemaleBandwidth1FrequencyTableLength) ? JapaneseFemaleBandwidth1FrequencyTable[local] : (int16_t)-1;
 	}
 	int16_t Tables::GetFemaleBandwidth2(int32_t id) {
-		if(id >= kSpanishBase && id < kSpanishBase + SpanishFemaleBandwidth2FrequencyTableLength) {
-			return SpanishFemaleBandwidth2FrequencyTable[id - kSpanishBase];
-		}
+		id = Analog(id);
 		if(id >= 0 && id < FemaleBandwidth2FrequencyTableLength) {
 			return FemaleBandwidth2FrequencyTable[id];
 		}
@@ -333,9 +346,7 @@ namespace SharpVox {
 		return (local >= 0 && local < JapaneseFemaleBandwidth2FrequencyTableLength) ? JapaneseFemaleBandwidth2FrequencyTable[local] : (int16_t)-1;
 	}
 	int16_t Tables::GetFemaleBandwidth3(int32_t id) {
-		if(id >= kSpanishBase && id < kSpanishBase + SpanishFemaleBandwidth3FrequencyTableLength) {
-			return SpanishFemaleBandwidth3FrequencyTable[id - kSpanishBase];
-		}
+		id = Analog(id);
 		if(id >= 0 && id < FemaleBandwidth3FrequencyTableLength) {
 			return FemaleBandwidth3FrequencyTable[id];
 		}
@@ -1388,7 +1399,7 @@ namespace SharpVox {
 		1500,
 		800,
 		800,
-		650,
+		1275,
 		1275,
 		1600,
 		1600,
@@ -1398,7 +1409,7 @@ namespace SharpVox {
 		1750,
 		1300,
 		1000,
-		1600,
+		1750,
 		2100,
 		1500,
 		1240,
@@ -1532,11 +1543,11 @@ namespace SharpVox {
 		2900,
 		2300,
 		2365,
-		2350,
+		2550,
 		2625,
 		2300,
-		2325,
-		2300,
+		2800,
+		2800,
 		2300,
 		2300,
 		2650,
@@ -2288,7 +2299,7 @@ namespace SharpVox {
 		1590,
 		848,
 		848,
-		689,
+		1352,
 		1352,
 		1696,
 		1696,
@@ -2298,7 +2309,7 @@ namespace SharpVox {
 		1855,
 		1378,
 		1060,
-		1696,
+		1855,
 		2226,
 		1590,
 		1314,
@@ -2432,11 +2443,11 @@ namespace SharpVox {
 		3016,
 		2392,
 		2460,
-		2444,
+		2652,
 		2730,
 		2392,
-		2418,
-		2392,
+		2912,
+		2912,
 		2392,
 		2392,
 		2756,

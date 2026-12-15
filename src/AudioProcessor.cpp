@@ -121,6 +121,41 @@ namespace SharpVox {
 	    /* 110 */ "PT_WN",
 	    /* 111 */ "PT_DX",
 	    /* 112 */ "PT_KH",
+	    /* 113 */ "ES_AA",
+	    /* 114 */ "ES_EY",
+	    /* 115 */ "ES_IY",
+	    /* 116 */ "ES_OW",
+	    /* 117 */ "ES_UW",
+	    /* 118 */ "ES_P",
+	    /* 119 */ "ES_B",
+	    /* 120 */ "ES_T",
+	    /* 121 */ "ES_D",
+	    /* 122 */ "ES_K",
+	    /* 123 */ "ES_G",
+	    /* 124 */ "ES_F",
+	    /* 125 */ "ES_V",
+	    /* 126 */ "ES_TH",
+	    /* 127 */ "ES_DH",
+	    /* 128 */ "ES_S",
+	    /* 129 */ "ES_Z",
+	    /* 130 */ "ES_SH",
+	    /* 131 */ "ES_ZH",
+	    /* 132 */ "ES_CH",
+	    /* 133 */ "ES_JH",
+	    /* 134 */ "ES_X",
+	    /* 135 */ "ES_M",
+	    /* 136 */ "ES_N",
+	    /* 137 */ "ES_NY",
+	    /* 138 */ "ES_NG",
+	    /* 139 */ "ES_L",
+	    /* 140 */ "ES_LY",
+	    /* 141 */ "ES_R",
+	    /* 142 */ "ES_RR",
+	    /* 143 */ "ES_Y",
+	    /* 144 */ "ES_W",
+	    /* 145 */ "ES_BETA",
+	    /* 146 */ "ES_GAMMA",
+	    /* 147 */ "ES_YOD",
 	};
 
 	// Constructor
@@ -989,7 +1024,7 @@ namespace SharpVox {
 			// These modes give the user direct phoneme control; any substitution would
 			// override intended phoneme identity, pitch boundaries, and durations.
 			bool isSinging = (curCtrl & kSingingPhon) != 0 || (prevCtrl & kSingingPhon) != 0;
-			if(isSinging || (curCtrl & kPortugueseWord) != 0) {
+			if(isSinging || (curCtrl & (kPortugueseWord | kSpanishWord)) != 0) {
 				goto STUFF_BUFF;
 			}
 
@@ -1268,6 +1303,7 @@ namespace SharpVox {
 	enum Manner { kVoicedStop, kVoicelessStop, kVoicedFric, kVoicelessFric, kFlap, kVoicedAffricate, kVoicelessAffricate, kNasal, kLiquid, kGlide, kNoManner };
 
 	static Manner MannerOf(int16_t p) {
+		p = (int16_t)Tables::Analog(p);
 		if(p == _DX_) return kFlap;
 		if(p >= _F_ && p <= _HH_) return (Tables::GetFeatureFlags(p) & kVoicedF) != 0 ? kVoicedFric : kVoicelessFric;
 		if(p == _CH_) return kVoicelessAffricate;
@@ -1289,7 +1325,7 @@ namespace SharpVox {
 	}
 
 	bool AudioProcessor::VowelAt(int32_t i) {
-		int16_t p = GetPhon2(i);
+		int16_t p = (int16_t)Tables::Analog(GetPhon2(i));
 		return (p >= _IY_ && p <= _UR_) || p == _EL_ || p == _EN_ || (p >= _PT_AA_ && p <= _PT_UWN_);
 	}
 
@@ -1404,15 +1440,18 @@ namespace SharpVox {
 	// intrinsic length times stress, nasality and nearness to pause
 	double AudioProcessor::PortugueseVowelMs(int16_t phon, bool stressed, int32_t phrase, int32_t toPause) {
 		constexpr double kUn = 57.2, kSt = 72.6, kFin = 1.6, kFinU = 1.3, kNas = 1.2;
-		double intrinsic = 1.0;
-		if(phon == _PT_AA_ || phon == _PT_AXN_) {
+		// Spanish is syllable timed, stress adds only about 11 ms (Ortega-Llebaria and Prieto 2011)
+		constexpr double kUnEs = 62.0, kStEs = 70.0;
+		const bool	 es	   = phon >= _ES_AA_;
+		double		 intrinsic = 1.0;
+		if(phon == _PT_AA_ || phon == _PT_AXN_ || phon == _ES_AA_) {
 			intrinsic = 1.1;
-		} else if(phon == _PT_IY_ || phon == _PT_UW_ || phon == _PT_IYN_ || phon == _PT_UWN_) {
+		} else if(phon == _PT_IY_ || phon == _PT_UW_ || phon == _PT_IYN_ || phon == _PT_UWN_ || phon == _ES_IY_ || phon == _ES_UW_) {
 			intrinsic = 0.95;
 		} else if(phon == _PT_AX_ || phon == _PT_IH_ || phon == _PT_UH_) {
 			intrinsic = 0.85;
 		}
-		double ms = (stressed ? kSt : kUn) * intrinsic;
+		double ms = (stressed ? (es ? kStEs : kSt) : (es ? kUnEs : kUn)) * intrinsic;
 		if(phon >= _PT_AXN_ && phon <= _PT_UWN_) {
 			ms *= kNas;
 		}
@@ -1484,6 +1523,10 @@ namespace SharpVox {
 						      ? Tables::BoundaryDurationTable[std::min(tempS, (int32_t)Tables::BoundaryDurationTableLength - 1)]
 						      : 200;
 
+				if(tempS == kBND_Pause && (_phonCtrlBuf2[i - 1] & kSpanishWord) != 0) {
+					// Spanish comma pause runs about half the English one
+					durHold = durHold / 2;
+				}
 				durHold = (int32_t)((durHold * _rateRatio) >> 16);
 
 				if(!_singing && (curCtrl & kSilenceDuration) != 0) {
@@ -1537,6 +1580,12 @@ namespace SharpVox {
 					// Portuguese consonant scale per manner, in Manner order
 					static const int16_t kPct[] = {100, 87, 108, 85, 100, 100, 100, 88, 65, 80, 100};
 					ms = ms * kPct[MannerOf(curPhon)] / 100.0;
+				}
+				// trill holds about three tap closures, affricate needs room for its closure
+				if(curPhon == _ES_RR_) {
+					ms *= 3.0;
+				} else if(curPhon == _ES_CH_) {
+					ms *= 1.6;
 				}
 				if(_speechRate != kNormal_Speech_Rate) {
 					ms	 = ms * _rateRatioLowGain / 65536.0;

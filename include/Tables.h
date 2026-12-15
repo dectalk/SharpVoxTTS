@@ -54,6 +54,9 @@ namespace SharpVox {
 		static constexpr int32_t kSpanishBlockSize    = 35; // 113-147
 
 		static int32_t PhonemeLanguage(int32_t id);
+		// Spanish IDs resolve to their English or Portuguese counterpart for everything but F1-F3 and B1-B3
+		static int32_t Analog(int32_t id);
+		static const int16_t SpanishAnalogTable[];
 		static int32_t PhonemeLocalIndex(int32_t id);
 
 		// Per-language table dispatch helpers (do not index arrays directly in engine code).

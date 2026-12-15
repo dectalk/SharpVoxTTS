@@ -174,6 +174,9 @@ namespace SharpVox {
 
 		// yes/no question nuclear accent scale
 		static constexpr double kQuestionNuclearScale = 0.4;
+		// Spanish marks stress mostly by pitch, prenuclear peaks are larger and the nuclear accent is low
+		static constexpr double kSpanishHeadScale    = 1.8;
+		static constexpr double kSpanishNuclearScale = 0.3;
 
 		// level drop per continuation clause (after a comma), pitch units ~1.1 semitones at the default range, capped at two clauses.
 		static constexpr int32_t kContinuationClauseLevel = -24;

@@ -200,7 +200,7 @@ namespace SharpVox {
 	// bandwidths are the passive correlate of this source change.
 	void SpeechRenderer::InsertBurst() {
 		if((_curPhonFlags & kPlosiveF) != 0) {
-			int32_t burstDur = Tables::BurstDurationTable[_curPhon] / kFrameTime;
+			int32_t burstDur = Tables::BurstDurationTable[Tables::Analog(_curPhon)] / kFrameTime;
 			if(_curPhon == _G_) {
 				// a weak burst loses the place cue, G reads as B or D
 				for(int32_t i = kAp2; i <= kAB; i++) {
@@ -551,7 +551,11 @@ namespace SharpVox {
 			return;
 		}
 
-		// Portuguese consonants share the transitions of the English ones at the same place
+		// Portuguese and Spanish consonants share the transitions of the English ones at the same place
+		if(cons == _ES_GAMMA_) {
+			cons = _G_;
+		}
+		cons = Tables::Analog(cons);
 		if(cons == _PT_DX_) {
 			cons = _DX_;
 		} else if(cons == _PT_KH_) {
@@ -1293,10 +1297,10 @@ namespace SharpVox {
 						headTime = 100 / kFrameTime;
 					}
 					bool flatVowel = _curPhon >= Tables::kJapaneseBase && _curPhon < Tables::kJapaneseBase + Tables::kJapaneseCoreSize;
-					// Portuguese vowels are flat too, the nasal glides PT_YN and PT_WN keep their movement
-					flatVowel = flatVowel || (_curPhon >= _PT_AA_ && _curPhon <= _PT_UWN_);
+					// Portuguese and Spanish vowels are flat too, the nasal glides PT_YN and PT_WN keep their movement
+					flatVowel = flatVowel || (_curPhon >= _PT_AA_ && _curPhon <= _PT_UWN_) || (_curPhon >= _ES_AA_ && _curPhon <= _ES_UW_);
 					// Portuguese vowels still glide fully into and out of j and w, flattening hides glide
-					auto isGlide  = [](int16_t ph) { return ph == _Y_ || ph == _W_ || ph == _PT_YN_ || ph == _PT_WN_; };
+					auto isGlide  = [](int16_t ph) { return ph == _Y_ || ph == _W_ || ph == _PT_YN_ || ph == _PT_WN_ || ph == _ES_YOD_ || ph == _ES_W_; };
 					bool flatHead = flatVowel && !(_curPhon >= _PT_AA_ && isGlide(_prevPhon));
 					bool flatTail = flatVowel && !(_curPhon >= _PT_AA_ && isGlide(_nextPhon));
 					if(flatHead) {

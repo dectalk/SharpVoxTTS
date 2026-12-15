@@ -415,6 +415,9 @@ namespace SharpVox {
 				add(kFarAccent, lastAccent < n && n - lastAccent >= 4 ? 1.0 : 0.0);
 				// accent size follows voice, yes/no questions get low nuclear accent
 				double size = zone == 2 ? _nuclearScale * (question ? kQuestionNuclearScale : 1.0) : _headScale;
+				if((GetPhonCtrl(v.phon) & kSpanishWord) != 0) {
+					size *= zone == 2 ? (question ? 1.0 : kSpanishNuclearScale) : kSpanishHeadScale;
+				}
 				rule.onset  = kFunction[1].onset + size * (rule.onset - kFunction[1].onset);
 				rule.end    = kFunction[1].end + size * (rule.end - kFunction[1].end);
 				accented   = v.word;

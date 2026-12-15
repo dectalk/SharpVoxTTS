@@ -194,6 +194,8 @@ namespace SharpVox {
 	// content word that is usually left unaccented or weakly accented like light verbs, quantifiers, degree adverbs, set on every phoneme
 	// Portuguese word, english allophone rules are skipped
 	constexpr int64_t kPortugueseWord = 0x400000000LL;
+	// Spanish word, english allophone rules are skipped
+	constexpr int64_t kSpanishWord = 0x800000000LL;
 	// word kinds with their own pitch level, set on every phoneme
 	constexpr int64_t kPitchWordField  = 0x3000000000LL;
 	constexpr int64_t kPitchObject	   = 0x1000000000LL;

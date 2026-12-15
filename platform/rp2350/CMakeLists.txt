@@ -60,6 +60,7 @@ add_executable(sharptalk_demo
     ${ROOT}/src/JapaneseTokenizer.cpp
     ${ROOT}/src/JapaneseAccent.cpp
     ${ROOT}/src/PortugueseParser.cpp
+    ${ROOT}/src/SpanishParser.cpp
     ${ROOT}/src/JapaneseDict.cpp
     ${SHARPVOX_ASSETS_SOURCE}
     ${ROOT}/src/LibraryDataSymbols.cpp

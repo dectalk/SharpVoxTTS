@@ -8,6 +8,7 @@
 #include "../include/TextCommands.h"
 #include "../include/JapaneseParser.h"
 #include "../include/PortugueseParser.h"
+#include "../include/SpanishParser.h"
 #include "../include/JapaneseTokenizer.h"
 #include <sstream>
 #include <algorithm>
@@ -1751,7 +1752,7 @@ namespace SharpVox {
 
 			// Split at sentence boundaries (.!?) and clause boundaries (,;:).
 			// Each clause gets its own BackEnd.Process call so pitch resets cleanly.
-			const bool  pt		    = Lang == Language::Portuguese;
+			const bool  pt		    = Lang == Language::Portuguese || Lang == Language::Spanish;
 			std::string plain	    = pt ? seg.plainText : Normalizer::Normalize(seg.plainText);
 			size_t	    start	    = 0;
 			int32_t	    wordsSinceStart = 0;
@@ -1798,7 +1799,7 @@ namespace SharpVox {
 		LastEndPunct = 0;
 
 		// eng normalizer would turn numbers and abbreviations to english words
-		const bool  pt	       = Lang == Language::Portuguese;
+		const bool  pt	       = Lang == Language::Portuguese || Lang == Language::Spanish;
 		std::string normalized = pt ? text : Normalizer::Normalize(text);
 		auto	    toks       = TokenizeText(normalized, pt);
 
@@ -1818,7 +1819,11 @@ namespace SharpVox {
 			if(pt && t.kind == TokKind::Digits) {
 				continue; // portuguese numbers are not read yet
 			} else if(pt && t.kind == TokKind::Word) {
-				PortugueseParser::AppendWord(tokens, normalized.substr(t.pos, t.len));
+				if(Lang == Language::Spanish) {
+					SpanishParser::AppendWord(tokens, normalized.substr(t.pos, t.len));
+				} else {
+					PortugueseParser::AppendWord(tokens, normalized.substr(t.pos, t.len));
+				}
 				wordIdx++;
 			} else if(t.kind == TokKind::Digits) {
 				// too long for a cardinal, read digit by digit
@@ -1886,7 +1891,7 @@ namespace SharpVox {
 				continue;
 			}
 
-			const bool  pt	       = Lang == Language::Portuguese;
+			const bool  pt	       = Lang == Language::Portuguese || Lang == Language::Spanish;
 			std::string normalized = pt ? seg.plainText : Normalizer::Normalize(seg.plainText);
 			auto	    toks       = TokenizeText(normalized, pt);
 
@@ -1907,7 +1912,11 @@ namespace SharpVox {
 				if(pt && t.kind == TokKind::Digits) {
 					continue; // portuguese numbers are not read yet
 				} else if(pt && t.kind == TokKind::Word) {
-					PortugueseParser::AppendWord(tokens, normalized.substr(t.pos, t.len));
+					if(Lang == Language::Spanish) {
+						SpanishParser::AppendWord(tokens, normalized.substr(t.pos, t.len));
+					} else {
+						PortugueseParser::AppendWord(tokens, normalized.substr(t.pos, t.len));
+					}
 					wordIdx++;
 				} else if(t.kind == TokKind::Digits) {
 					// too long for a cardinal, read digit by digit
