@@ -566,9 +566,9 @@ window.ui = {
         const lipsyncTimes = JSON.parse(lipsyncTimesJson);
         const lipsyncV1 = JSON.parse(lipsyncV1Json);
         const lipsyncV2 = JSON.parse(lipsyncV2Json);
-        
+
         window.ui.updateStatus("starting video export...");
-        
+
         const W = 1280, H = 720;
         const FPS = 30;
 
@@ -585,67 +585,17 @@ window.ui = {
         document.body.appendChild(canvas);
         const cctx = canvas.getContext('2d');
 
-        const specCanvas = document.createElement('canvas');
-        specCanvas.width = W; specCanvas.height = H;
-        const sctx = specCanvas.getContext('2d');
-        sctx.fillStyle = '#050510';
-        sctx.fillRect(0, 0, W, H);
-
-        const actx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate });
-        const analyser = actx.createAnalyser();
-        analyser.fftSize = 2048;
-        analyser.smoothingTimeConstant = 0.2;
-        analyser.minDecibels = -90;
-        analyser.maxDecibels = -20;
-
-        const dest = actx.createMediaStreamDestination();
-        analyser.connect(dest);
-
         const pcmData = new Int16Array(pcmBytes.buffer, pcmBytes.byteOffset, pcmBytes.byteLength >> 1);
         const floatData = new Float32Array(pcmData.length);
         for (let i = 0; i < pcmData.length; i++) floatData[i] = pcmData[i] / 32768.0;
 
-        const audioBuffer = actx.createBuffer(1, floatData.length, sampleRate);
-        audioBuffer.copyToChannel(floatData, 0);
-
-        const stream = new MediaStream([
-            ...canvas.captureStream(FPS).getVideoTracks(),
-            ...dest.stream.getAudioTracks(),
-        ]);
-
-        const mimeType = ['video/mp4', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) || 'video/webm';
-        const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-        const recorder = new MediaRecorder(stream, { 
-            mimeType, 
-            videoBitsPerSecond: 2_000_000,
-            audioBitsPerSecond: 128_000
-        });
-        const chunks = [];
-        recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-
-        const freq = new Float32Array(analyser.frequencyBinCount);
-        const fMin = 40, fMax = 10000;
-        const lnMin = Math.log(fMin), lnRange = Math.log(fMax) - lnMin;
-        const yToBinF = new Float32Array(H);
-        for (let y = 0; y < H; y++) {
-            const t = 1 - y / H;
-            const f = Math.exp(lnMin + lnRange * t);
-            yToBinF[y] = Math.min(freq.length - 1.001, f * analyser.fftSize / sampleRate);
-        }
-
-        const blueStops = [[0, 2, 20], [0, 20, 80], [0, 80, 200], [0, 150, 255], [180, 240, 255]];
-        const colorLUT = new Uint8Array(256 * 3);
-        for (let i = 0; i < 256; i++) {
-            const t = Math.pow(i / 255, 0.8);
-            const f = t * (blueStops.length - 1);
-            const ii = Math.min(blueStops.length - 2, Math.floor(f));
-            const fr = f - ii;
-            const a = blueStops[ii], b = blueStops[ii + 1];
-            colorLUT[i * 3]     = a[0] + (b[0] - a[0]) * fr;
-            colorLUT[i * 3 + 1] = a[1] + (b[1] - a[1]) * fr;
-            colorLUT[i * 3 + 2] = a[2] + (b[2] - a[2]) * fr;
-        }
-
+        // Whole spectrogram up front, revealed left to right as time passes
+        window.ui.updateStatus("computing spectrogram...");
+        const specRgba = await window.MidiVideo.renderSpectrogramTile(
+            pcmData, sampleRate, duration * 1000, W, H, window.MidiVideo.buildColorLUT());
+        const specCanvas = document.createElement('canvas');
+        specCanvas.width = W; specCanvas.height = H;
+        specCanvas.getContext('2d').putImageData(new ImageData(specRgba, W, H), 0, 0);
 
         const lipsyncMode = document.getElementById('lipsyncMode')?.value ?? 'ziofox';
         const modelUrls = { ziofox: 'FoxHead.glb', ziowolf: 'WolfHead.glb', ziokitsune: 'KitsuneHead.glb', ziogoat: 'GoatHead.glb', zioredpanda: 'RedPandaHead.glb', ziodeer: 'ZioDeer.glb', ziocat: 'ZioCat.glb' };
@@ -653,11 +603,6 @@ window.ui = {
             if (!window.lipsyncRenderer) await import('./LipsyncRenderer.js');
             await window.lipsyncRenderer?.loadModel(modelUrls[lipsyncMode]);
         }
-
-        const MAX_CW = 24;
-        const colImg = sctx.createImageData(MAX_CW, H);
-        const colPx = colImg.data;
-        for (let i = 3; i < colPx.length; i += 4) colPx[i] = 255;
 
         // Display logic for word-wrapped subtitle pixel positions and karaoke highlighting.
         const pad = 60, lh = 52;
@@ -668,14 +613,15 @@ window.ui = {
         const displayLines = [];
         const allLineWords = [];
 
-        sourceText.split('\n').forEach(block => {
+        // Drop the language prefix added by withLang so it never shows as a subtitle
+        sourceText.replace(/^\[:lang [a-z-]+\] /, '').split('\n').forEach(block => {
             // text without spaces like Japanese is split by character so it can wrap
             const rawWords = [];
             block.trim().split(/\s+/).filter(w => w).forEach(word => {
                 if (cctx.measureText(word).width <= maxW) { rawWords.push(word); return; }
                 let piece = "";
                 for (const ch of word) {
-                    const noBreak = /[\u3001\u3002\uFF0C\uFF0E\u300D\u300F\uFF09\uFF01\uFF1F\u30FC\u2026\u3063\u30C3\u3083\u3085\u3087\u30E3\u30E5\u30E7]/.test(ch);
+                    const noBreak = /[、。，．」』）！？ー…っッゃゅょャュョ]/.test(ch);
                     if (piece && !noBreak && cctx.measureText(piece + ch).width > maxW) {
                         rawWords.push(piece);
                         piece = "";
@@ -709,9 +655,6 @@ window.ui = {
             }
         });
 
-        // Clamp wordTimes length to allLineWords so we never over-index
-        const wordCount = Math.min(wordTimes.length, allLineWords.length);
-
         // Binary search: largest index in arr where arr[i] <= val
         const bisect = (arr, val, len) => {
             let lo = 0, hi = len - 1, result = -1;
@@ -722,49 +665,20 @@ window.ui = {
             return result;
         };
 
-        const source = actx.createBufferSource();
-        source.buffer = audioBuffer;
-        source.connect(analyser);
-
-        recorder.start();
-        source.start();
-        const t0 = performance.now();
-        let xLast = 0;
         let scrollY = H - 150;
-        let scrollTargetY = H - 150;
+        let lastT = 0;
 
-        const renderLoop = () => {
-            const elapsed = (performance.now() - t0) / 1000;
-            const xNow = Math.min(W, (elapsed / duration) * W);
-
-            if (xNow > xLast) {
-                analyser.getFloatFrequencyData(freq);
-                const cw = Math.min(MAX_CW, Math.max(1, Math.ceil(xNow - xLast)));
-                for (let y = 0; y < H; y++) {
-                    const bf = yToBinF[y];
-                    const i = bf | 0;
-                    const frac = bf - i;
-                    const dB = freq[i] * (1 - frac) + freq[i + 1] * frac;
-                    const norm = Math.max(0, Math.min(1, (dB + 90) / 70));
-                    const ci = (norm * 255) | 0;
-                    const r = colorLUT[ci * 3], g = colorLUT[ci * 3 + 1], b = colorLUT[ci * 3 + 2];
-                    const rowBase = y * MAX_CW * 4;
-                    for (let x = 0; x < cw; x++) {
-                        const off = rowBase + x * 4;
-                        colPx[off] = r; colPx[off + 1] = g; colPx[off + 2] = b;
-                    }
-                }
-                sctx.putImageData(colImg, Math.floor(xLast), 0, 0, 0, cw, H);
-                xLast = xNow;
-            }
-
-            cctx.drawImage(specCanvas, 0, 0);
+        const drawFrame = (elapsed) => {
+            cctx.fillStyle = '#050510';
+            cctx.fillRect(0, 0, W, H);
+            const xNow = Math.min(W, Math.ceil((elapsed / duration) * W));
+            if (xNow > 0) cctx.drawImage(specCanvas, 0, 0, xNow, H, 0, 0, xNow, H);
 
             // Current active phoneme (binary search on times array)
             const phonIdx = bisect(times, elapsed, times.length);
             const activePhoneme = phonIdx >= 0 ? events[phonIdx] : '';
 
-            // Scroll by phoneme index ratio — works correctly for TTS, Klattsch, and mixed content
+            // Scroll by phoneme index ratio, works for TTS, Klattsch, and mixed content
             let activeLineIdx = 0;
             if (times.length > 1) {
                 const phonProgress = phonIdx >= 0 ? phonIdx / (times.length - 1) : 0;
@@ -782,8 +696,11 @@ window.ui = {
             cctx.fillStyle = grad;
             cctx.fillRect(0, H - 300, W, 300);
 
-            scrollTargetY = (H - 150) - (activeLineIdx * lh);
-            scrollY += (scrollTargetY - scrollY) * 0.1;
+            // Eases 10% per 60 Hz tick, independent of frame rate
+            const dt = Math.max(0, elapsed - lastT);
+            lastT = elapsed;
+            const scrollTargetY = (H - 150) - (activeLineIdx * lh);
+            scrollY += (scrollTargetY - scrollY) * (1 - Math.pow(0.9, dt * 60));
 
             cctx.save();
             cctx.font = 'bold 36px ui-monospace, monospace';
@@ -803,7 +720,7 @@ window.ui = {
             });
             cctx.restore();
 
-            // Active phoneme overlay — top-left corner
+            // Active phoneme overlay, top-left corner
             if (activePhoneme) {
                 cctx.save();
                 cctx.font = 'bold 52px ui-monospace, monospace';
@@ -816,7 +733,7 @@ window.ui = {
                 cctx.restore();
             }
 
-            // Lipsync viseme — bottom-right corner
+            // Lipsync viseme, bottom-right corner
             if (window.lipsyncRenderer?.ready) {
                 let v1 = '', v2 = '', progress = 0;
                 if (lipsyncTimes.length > 0) {
@@ -844,26 +761,22 @@ window.ui = {
             cctx.textAlign = 'right';
             cctx.fillText('bytesizedfox.dev/sharpvox/', W - 40, 40);
             cctx.restore();
-
-            if (elapsed < duration + 0.3) {
-                requestAnimationFrame(renderLoop);
-            } else {
-                recorder.stop();
-                recorder.onstop = () => {
-                    const blob = new Blob(chunks, { type: mimeType });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `sharpvox_${Date.now()}.${ext}`;
-                    a.click();
-                    canvas.remove();
-                    actx.close();
-                    window.ui.updateStatus("video export complete");
-                };
-            }
         };
 
-        renderLoop();
+        try {
+            const { blob, ext } = await window.Mp4Export.render({
+                canvas, fps: FPS, durationSec: duration + 0.3, drawFrame,
+                pcm: floatData, sampleRate, videoBitrate: 2_000_000,
+                status: (msg) => window.ui.updateStatus(msg),
+            });
+            window.Mp4Export.download(blob, `sharpvox_${Date.now()}.${ext}`);
+            window.ui.updateStatus("video export complete");
+        } catch (e) {
+            console.error(e);
+            window.ui.updateStatus("video export failed: " + (e?.message || e));
+        } finally {
+            canvas.remove();
+        }
     },
 
     triggerFileInput: (id) => {

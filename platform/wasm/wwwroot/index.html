@@ -91,7 +91,8 @@
         .speak-btn { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 700; padding: 5px 18px; font-size: 0.88rem; }
         .speak-btn:hover { background: #60a5fa; border-color: #60a5fa; color: #000; }
         select { background: #262626; color: var(--fg); border: 1px solid var(--line); border-radius: 2px; padding: 4px 8px; font: inherit; font-size: 0.82rem; }
-        .controls-row { display: flex; flex-direction: column; gap: 6px; }
+        .controls-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .controls-stack { display: flex; flex-direction: column; gap: 6px; }
         .ctl-items { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
         .status { font-size: 0.72rem; color: var(--dim); min-height: 1em; }
         fieldset { border: 1px solid var(--line); background: var(--panel); margin: 0; padding: 8px 10px 10px; border-radius: 2px; }
@@ -296,7 +297,7 @@
   # rest of line       comment</pre>
             </details>
 
-            <div class="controls-row">
+            <div class="controls-stack">
                 <div class="ctl-items">
                 <button class="speak-btn" onclick="ui.speak()">SPEAK</button>
                 <button onclick="ui.stop()">STOP</button>
@@ -742,6 +743,7 @@
     <script src="js/UstConverter.js"></script>
     <script src="js/MidiInstruments.js"></script>
     <script src="js/MidiConverter.js"></script>
+    <script src="js/Mp4Export.js"></script>
     <script src="js/MidiVideo.js"></script>
     <script src="js/AudioPlayer.js"></script>
     <script src="js/KlattschHighlight.js"></script>

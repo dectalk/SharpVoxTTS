@@ -1,7 +1,6 @@
-// Grid spectrogram video export for the MIDI converter: per-channel tiles
-// are precomputed from the mixed per-channel PCM, then recorded in realtime
-// through canvas.captureStream plus MediaRecorder with the mix as the
-// audio track. Spectrogram math matches the AnalyserNode-based main export.
+// Grid spectrogram video for the MIDI converter. Per-channel tiles are precomputed,
+// then frames go through Mp4Export with the mix as audio. Spectrogram math matches
+// an AnalyserNode, and the main export reuses it.
 (function (global) {
   'use strict';
 
@@ -241,99 +240,52 @@
     document.body.appendChild(canvas);
     const ctx = canvas.getContext('2d');
 
-    const actx = new (global.AudioContext || global.webkitAudioContext)({ sampleRate });
-    const dest = actx.createMediaStreamDestination();
-
     const floatData = new Float32Array(samples.length);
     for (let i = 0; i < samples.length; i++) floatData[i] = samples[i] / 32768.0;
-    const audioBuffer = actx.createBuffer(1, floatData.length, sampleRate);
-    audioBuffer.copyToChannel(floatData, 0);
-    const source = actx.createBufferSource();
-    source.buffer = audioBuffer;
-    source.connect(dest);
 
-    const stream = new MediaStream([
-      ...canvas.captureStream(FPS).getVideoTracks(),
-      ...dest.stream.getAudioTracks(),
-    ]);
+    const drawFrame = (elapsed) => {
+      const tMs = Math.min(durationMs, elapsed * 1000);
+      const fillX = Math.min(cellW, Math.ceil((tMs / durationMs) * cellW));
 
-    const mimeType = ['video/mp4', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) || 'video/webm';
-    const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-    const recorder = new MediaRecorder(stream, {
-      mimeType,
-      videoBitsPerSecond: 6_000_000,
-      audioBitsPerSecond: 128_000,
-    });
-    const chunks = [];
-    recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+      ctx.fillStyle = BG_COLOR;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    status('recording video...', 0.3);
+      for (let i = 0; i < n; i++) {
+        const ch = channels[i];
+        const cx = (i % cols) * cellW;
+        const cy = Math.floor(i / cols) * cellH;
 
-    await new Promise((resolve, reject) => {
-      recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: mimeType });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `sharpvox_midi_${Date.now()}.${ext}`;
-        a.click();
-        canvas.remove();
-        actx.close();
-        resolve();
-      };
-      recorder.onerror = e => {
-        canvas.remove();
-        actx.close();
-        reject(e.error || new Error('MediaRecorder error'));
-      };
-
-      recorder.start();
-      source.start();
-      const t0 = performance.now();
-      const durSec = durationMs / 1000;
-
-      const renderLoop = () => {
-        const elapsed = (performance.now() - t0) / 1000;
-        const tMs = Math.min(durationMs, elapsed * 1000);
-        const fillX = Math.min(cellW, Math.ceil((tMs / durationMs) * cellW));
-        status('recording video...', 0.3 + (tMs / durationMs) * 0.7);
-
-        ctx.fillStyle = BG_COLOR;
-        ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-        for (let i = 0; i < n; i++) {
-          const ch = channels[i];
-          const cx = (i % cols) * cellW;
-          const cy = Math.floor(i / cols) * cellH;
-
-          if (fillX > 0) {
-            ctx.drawImage(tiles.get(ch), 0, 0, fillX, cellH, cx, cy, fillX, cellH);
-          }
-
-          const times = phonemeTimes.get(ch);
-          const idx = bisect(times, tMs);
-          const code = idx >= 0 ? chPhonemes.get(ch)[idx].code : '';
-          if (code && code !== 'SIL') {
-            ctx.drawImage(phonemeGlyph(code),
-              cx + Math.round(cellW * 0.03) - glyphPad,
-              cy + Math.round(cellH * 0.06) - glyphPad);
-          }
+        if (fillX > 0) {
+          ctx.drawImage(tiles.get(ch), 0, 0, fillX, cellH, cx, cy, fillX, cellH);
         }
 
-        ctx.drawImage(overlay, 0, 0);
-
-        if (elapsed < durSec + 0.3) {
-          requestAnimationFrame(renderLoop);
-        } else {
-          recorder.stop();
+        const times = phonemeTimes.get(ch);
+        const idx = bisect(times, tMs);
+        const code = idx >= 0 ? chPhonemes.get(ch)[idx].code : '';
+        if (code && code !== 'SIL') {
+          ctx.drawImage(phonemeGlyph(code),
+            cx + Math.round(cellW * 0.03) - glyphPad,
+            cy + Math.round(cellH * 0.06) - glyphPad);
         }
-      };
-      renderLoop();
-    });
+      }
+
+      ctx.drawImage(overlay, 0, 0);
+    };
+
+    try {
+      const { blob, ext } = await global.Mp4Export.render({
+        canvas, fps: FPS, durationSec: durationMs / 1000 + 0.3, drawFrame,
+        pcm: floatData, sampleRate, videoBitrate: 6_000_000,
+        status: (msg, frac) => status(msg, 0.3 + (frac ?? 0) * 0.7),
+      });
+      global.Mp4Export.download(blob, `sharpvox_midi_${Date.now()}.${ext}`);
+    } finally {
+      canvas.remove();
+    }
 
     status('video export complete', 1);
   }
 
-  global.MidiVideo = { exportVideo };
+  global.MidiVideo = { exportVideo, renderSpectrogramTile, buildColorLUT };
 
 })(window);
