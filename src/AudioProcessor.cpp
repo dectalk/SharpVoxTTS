@@ -307,9 +307,8 @@ namespace SharpVox {
 
 	void AudioProcessor::InitPitchParams() {
 		_vpBaselinePitch      = _voiceNaturalPitch;
-		int16_t baselineBoost = (_endPunctuation == _Exclam_) ? kHZ_20 : 0;
-		_baselineFallStart    = (int16_t)(kHZ_7 + _vpBaselineFall + baselineBoost);
-		_baselineFallEnd      = (int16_t)(kHZ_7 - _vpBaselineFall + baselineBoost);
+		_baselineFallStart    = (int16_t)(kHZ_7 + _vpBaselineFall);
+		_baselineFallEnd      = (int16_t)(kHZ_7 - _vpBaselineFall);
 		_pitchClauseStartTime = (int16_t)(10 / kFrameTime);
 	}
 
@@ -2059,9 +2058,8 @@ namespace SharpVox {
 							    ? (int16_t)((-60) / kFrameTime)
 							    : (int16_t)0;
 
-					int32_t stressGain = (_endPunctuation == _Exclam_)
-								 ? _vpStressGain * 3 / 2
-								 : _vpStressGain;
+					// exclamations widen accents, intonation not pressure
+					int32_t stressGain = (_endPunctuation == _Exclam_) ? _vpStressGain * 3 / 2 : _vpStressGain;
 					pitchT		   = (int16_t)((stressGain * pitchT) >> 16);
 
 					// Stress accent: brief rise-fall, amplitude pitchT

@@ -18,6 +18,7 @@ namespace SharpVox {
 				Rate,
 				Pitch,
 				Volume,
+				Effort,
 				Voice,
 				Custom,
 				Tone,

@@ -528,6 +528,8 @@ namespace SharpVox {
 								kind = VoiceCommand::Kind::Pitch;
 							} else if(cmd == "volume") {
 								kind = VoiceCommand::Kind::Volume;
+							} else if(cmd == "effort") {
+								kind = VoiceCommand::Kind::Effort;
 							} else {
 								hasKind = false;
 							}

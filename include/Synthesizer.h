@@ -250,6 +250,8 @@ namespace SharpVox {
 		int32_t _diploPhase;
 		// subglottal drive and fold instability, period and level deviations carry over cycle to cycle
 		float	_psDrive, _f0Ref, _instT, _instA, _instMul;
+		// source emphasis shelf, lowpass state, high band gain and level compensation
+		float	_emphLp, _emphG, _emphComp;
 
 		//  Modulation oscillator state
 		// Phases in [0, 1<<17) representing [0, 2).

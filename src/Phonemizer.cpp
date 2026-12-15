@@ -1526,7 +1526,10 @@ namespace SharpVox {
 		}
 	}
 
-	// Replace (content) with ", content, ", consuming any trailing space before '('.
+	static const char kAsideMark = '\x01';
+
+	// Replace (content) with ", content~ ", consuming any trailing space before '('.
+	// kAsideMark (skipped by the tokenizer) marks where the aside starts.
 	static std::string ReplaceParentheses(const std::string& s) {
 		std::string out;
 		out.reserve(s.size() + 4);
@@ -1536,6 +1539,7 @@ namespace SharpVox {
 				if(close != std::string::npos) {
 					while(!out.empty() && out.back() == ' ') out.pop_back();
 					out += ", ";
+					out += kAsideMark;
 					out.append(s, i + 1, close - i - 1);
 					out += "~ ";
 					i = close + 1;
@@ -1757,11 +1761,35 @@ namespace SharpVox {
 			size_t	    start	    = 0;
 			int32_t	    wordsSinceStart = 0;
 			auto	    toks	    = TokenizeText(plain, pt);
-			for(const auto& t : toks) {
+			// clauses take the punctuation and length of the sentence they belong to
+			auto findSentence = [&](size_t k) {
+				_sentEnd	 = 0;
+				_sentWords	 = 0;
+				size_t sentStart = 0;
+				for(size_t j = k; j-- > 0;) {
+					if(toks[j].kind == TokKind::SentPunct) {
+						sentStart = toks[j].pos + toks[j].len;
+						break;
+					}
+					_sentWords += toks[j].kind == TokKind::Word;
+				}
+				size_t clauseEnd = k < toks.size() ? toks[k].pos + toks[k].len : plain.size();
+				_aside		 = plain.find(kAsideMark, sentStart) < clauseEnd;
+				for(; k < toks.size(); ++k) {
+					if(toks[k].kind == TokKind::SentPunct) {
+						_sentEnd = SentPunctToEndPunct(plain, toks[k].pos, toks[k].len);
+						return;
+					}
+					_sentWords += toks[k].kind == TokKind::Word;
+				}
+			};
+			for(size_t k = 0; k < toks.size(); ++k) {
+				const auto& t = toks[k];
 				if(t.kind == TokKind::Word || t.kind == TokKind::Digits) wordsSinceStart++;
 				// set a cap on clause length to limit how much memory is used at once
 				if(t.kind == TokKind::Space && wordsSinceStart >= kMaxClauseWords) {
 					std::string sentence = plain.substr(start, t.pos - start);
+					findSentence(k);
 					auto	    tokens   = TextSegmentToPhonemes(sentence);
 					emit(std::move(tokens), LastEndPunct);
 					start		= t.pos + t.len;
@@ -1770,6 +1798,7 @@ namespace SharpVox {
 				}
 				if(t.kind != TokKind::SentPunct && t.kind != TokKind::ClausePunct) continue;
 				std::string sentence = plain.substr(start, (t.pos + t.len) - start);
+				findSentence(k);
 				auto	    tokens   = TextSegmentToPhonemes(sentence);
 				emit(std::move(tokens), LastEndPunct);
 				start		= t.pos + t.len;
@@ -1778,6 +1807,7 @@ namespace SharpVox {
 			if(start < plain.size()) {
 				std::string remaining = plain.substr(start);
 				if(remaining.find_first_not_of(" \t\r\n") != std::string::npos) {
+					findSentence(toks.size());
 					auto tokens = TextSegmentToPhonemes(remaining);
 					emit(std::move(tokens), LastEndPunct);
 				}
@@ -1787,6 +1817,9 @@ namespace SharpVox {
 		if(!havePending) {
 			emit(TextToPhonemes(text), LastEndPunct);
 		}
+		_sentEnd   = 0;
+		_sentWords = 0;
+		_aside	   = false;
 
 		if(havePending) {
 			sink(pending, pendingPunct, true);
@@ -1815,7 +1848,22 @@ namespace SharpVox {
 		}
 		int32_t wordIdx = 0;
 
+		// token span of each word and whether it is a caps word read as a word, for effort
+		std::vector<std::pair<size_t, size_t>> spans;
+		std::vector<bool>		       caps;
+		bool				       open = false;
+
 		for(const auto& t : toks) {
+			if(open) {
+				spans.back().second = tokens.size();
+				open		    = false;
+			}
+			if(t.kind == TokKind::Word) {
+				std::string upper = normalized.substr(t.pos, t.len);
+				spans.push_back({tokens.size(), tokens.size()});
+				caps.push_back(IsAllCaps(upper) && !_dict.Search(upper).empty());
+				open = true;
+			}
 			if(pt && t.kind == TokKind::Digits) {
 				continue; // portuguese numbers are not read yet
 			} else if(pt && t.kind == TokKind::Word) {
@@ -1868,6 +1916,11 @@ namespace SharpVox {
 				LastEndPunct = SentPunctToEndPunct(normalized, t.pos, t.len);
 			}
 		}
+
+		if(open) {
+			spans.back().second = tokens.size();
+		}
+		SetWordEffort(tokens, spans, caps);
 
 		return tokens;
 	}
@@ -1957,8 +2010,45 @@ namespace SharpVox {
 				}
 			}
 		}
-
 		return tokens;
+	}
+
+	// Effort is set from text the way speakers raise it, by sentence and word. A caps word is focus,
+	// an all-caps ! sentence is a shout, a short ! sentence is a call, a longer one pushes its content
+	// words, and a parenthetical is an aside.
+	void Phonemizer::SetWordEffort(std::vector<PhonemeToken>& tokens, const std::vector<std::pair<size_t, size_t>>& spans,
+				       const std::vector<bool>& caps) {
+		size_t nCaps = 0;
+		for(bool c : caps) nCaps += c ? 1 : 0;
+		int16_t end	= _sentEnd != 0 ? _sentEnd : LastEndPunct;
+		bool	exclaim = end == _Exclam_;
+		bool	shout	= exclaim && !caps.empty() && nCaps == caps.size();
+		auto set     = [&](size_t a, size_t b, int32_t delta, bool contentOnly) {
+			    for(size_t i = a; i < b && i < tokens.size(); ++i) {
+				    if(contentOnly && (tokens[i].Ctrl & kContent_Word) == 0) continue;
+				    int32_t e	     = std::max<int32_t>(tokens[i].Effort, BaseEffort + delta);
+				    tokens[i].Effort = (uint8_t)std::max(1, std::min(100, e));
+			    }
+		};
+		set(0, tokens.size(), 0, false);
+		if(shout) {
+			set(0, tokens.size(), 50, false);
+		} else if(_aside) {
+			for(auto& t : tokens) t.Effort = (uint8_t)std::max(1, BaseEffort - 15);
+		} else if(exclaim && _sentWords <= 2) {
+			set(0, tokens.size(), 35, false);
+		} else if(exclaim) {
+			set(0, tokens.size(), 15, false);
+			set(0, tokens.size(), 30, true);
+		}
+		for(size_t w = 0; w < spans.size(); ++w) {
+			if(caps[w] && nCaps < caps.size()) {
+				set(spans[w].first, spans[w].second, 40, false);
+				for(size_t i = spans[w].first; i < spans[w].second && i < tokens.size(); ++i) {
+					if((tokens[i].Ctrl & kStressField) == kPrimaryStress) tokens[i].Ctrl = (tokens[i].Ctrl & ~kStressField) | kEmphaticStress;
+				}
+			}
+		}
 	}
 
 	// things made of entirely capital letters should be said as an acronym, like TTS to T IY T IY EH S

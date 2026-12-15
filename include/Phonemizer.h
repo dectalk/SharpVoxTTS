@@ -29,6 +29,7 @@ namespace SharpVox {
 			   std::function<const uint8_t*(const std::string&, size_t&)> symbolsTable);
 
 		int16_t LastEndPunct;
+		uint8_t BaseEffort = 50; // vocal effort for plain text, set by [:effort]
 		Language Lang = Language::English;
 
 		// Split text into sentence/clause chunks, invoking sink(tokens, endPunct, isLast) per chunk.
@@ -78,6 +79,11 @@ namespace SharpVox {
 		// no dict lookup, no LTS. Each letter becomes its own word-boundary token.
 		std::vector<uint8_t> SpellOutAcronym(const std::string& upper);
 
+		int16_t	    _sentEnd   = 0; // end punctuation and word count of the sentence being tokenized
+		int32_t	    _sentWords = 0;
+		bool	    _aside     = false;
+		void	    SetWordEffort(std::vector<PhonemeToken>& tokens, const std::vector<std::pair<size_t, size_t>>& spans,
+				  const std::vector<bool>& caps);
 		static bool IsAllCaps(const std::string& word);
 
 		std::vector<uint8_t> WordToPhonStream(const std::string& upperWord);

@@ -309,6 +309,7 @@ namespace SharpVox {
 		_fryStallSamples = 0;
 		_diploPhase	 = 0;
 		_psDrive = 1.0f, _f0Ref = 0.0f, _instT = 0.0f, _instA = 0.0f, _instMul = 1.0f;
+		_emphLp = 0.0f, _emphG = 1.0f, _emphComp = 1.0f;
 
 		_vibratoPhase_fp = 0;
 		_tremoloPhase_fp = 0;
@@ -635,7 +636,27 @@ namespace SharpVox {
 		// Threshold is 0.2 kPa at speaking pitch against 0.96 kPa phrase-initial lung pressure.
 		_psDrive	  = frame.Drive / 100.0f;
 		float excess	  = std::max(0.0f, (_psDrive - 0.208f) / 0.792f);
-		int32_t tVoiceAmp = (int32_t)(frame.Av * _speechVolume * 256.0f * std::pow(excess, 1.45f));
+		float levelExcess = excess;
+		// Effort scales pressure above threshold, 50 conversational and 0 unset. Loud adds 10 dB,
+		// soft takes 4.5 dB off (Holmberg et al. 1988, Traunmuller and Eriksson 2000). Listeners judge
+		// effort by spectrum and F0 more than level, so output level takes a third of it for headroom.
+		if(frame.Effort != 0) {
+			float e = frame.Effort / 50.0f - 1.0f;
+			float m	 = exp2f((e > 0.0f ? 7.6f : 3.6f) * e / 8.7f);
+			excess *= m;
+			levelExcess *= powf(m, 0.35f);
+			_psDrive = 0.208f + 0.792f * excess;
+		}
+		// Faster closure at higher pressure lifts partials above 2 F0 against the fundamental. Shelf gain is 3x
+		// the target since a third of it reaches the 1-5 kHz balance, 0.33 dB per dB of level, 0.44 for high
+		// voices (Sundberg and Nordenberg 2006). Level is compensated so the shelf only redistributes energy.
+		float emphK	  = 1.0f + 0.33f * std::max(0.0f, std::min(1.0f, (BasePitchHz - 110.0f) / 110.0f));
+		float emphDb	  = std::max(-12.0f, std::min(12.0f, emphK * 29.0f * log10f(std::max(excess, 0.01f))));
+		float dEmphG	  = (powf(10.0f, emphDb / 20.0f) - _emphG) / SampFrameLen;
+		float dEmphComp	  = (powf(10.0f, -0.7f * emphDb / 20.0f) - _emphComp) / SampFrameLen;
+		float emphHz	  = frame.F0 > 0 ? std::max(150.0f, std::min(600.0f, 2.0f * (float)PitchToHz(frame.F0))) : 300.0f;
+		float emphA	  = 1.0f - expf(-2.0f * (float)M_PI * emphHz / (float)_sampleRate);
+		int32_t tVoiceAmp = (int32_t)(frame.Av * _speechVolume * 256.0f * std::pow(levelExcess, 1.45f));
 		int32_t tFricAmp  = (int32_t)(frame.Af * _speechVolume * 4.0f * 256.0f);
 		int32_t tAbAmp	  = (int32_t)(frame.AB * _speechVolume * 256.0f);
 		int32_t tPAmp2	  = (int32_t)(frame.A2 / 32.0f * 256.0f);
@@ -983,6 +1004,8 @@ namespace SharpVox {
 			_asp_q15 += dAsp;
 			_tilt_q15 += dTilt;
 			tiltD += dTiltD;
+			_emphG += dEmphG;
+			_emphComp += dEmphComp;
 
 			// Vibrato: accumulate phase; look up sin; compute integer effF0Hz.
 			// Phase increment = vibRate_q8 * 512 / sampleRate
@@ -1121,6 +1144,9 @@ namespace SharpVox {
 						int32_t phiD = _diploPhase;
 						glotSample += GlotPulseBL(phiD, effNe, _glotPhaseInc >> 1) * _voiceGain_f * (Diplophonia * 0.007f);
 					}
+
+					_emphLp += emphA * (glotSample - _emphLp);
+					glotSample = (_emphLp + _emphG * (glotSample - _emphLp)) * _emphComp;
 
 					float tiltedSample = (1.0f - tiltD) * glotSample + tiltD * _tiltPrev;
 					_tiltPrev	   = tiltedSample;

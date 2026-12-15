@@ -416,6 +416,9 @@ namespace SharpVox {
 				_voice.VGain = (int16_t)clamp11<int32_t>(cmd.Value, 0, 100);
 				_synth.ComputeGlotWave((int16_t)_voice.VGain);
 				break;
+			case EmbeddedCmd::VoiceCommand::Kind::Effort:
+				_fe.BaseEffort = (uint8_t)clamp11<int32_t>(cmd.Value, 1, 100);
+				break;
 			case EmbeddedCmd::VoiceCommand::Kind::Voice:
 				if(VoicePresets::TryGet(cmd.VoiceName, _voice)) {
 					RebuildPipeline();

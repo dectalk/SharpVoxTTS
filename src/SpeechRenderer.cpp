@@ -1111,7 +1111,7 @@ namespace SharpVox {
 			}
 			SetKStep(kAspIdx, aspTarg);
 			SetKStep(kTiltIdx, _plan->TiltBuf[_curPhonBufIndex]);
-			SetKStep(kEffIdx, _plan->EffortBuf[_curPhonBufIndex]);
+			SetKStep(kEffIdx, _plan->EffortBuf[_curPhonBufIndex] != 0 ? _plan->EffortBuf[_curPhonBufIndex] : 50); // unset is conversational
 			SetKStep(kVibDIdx, _plan->VibDepthBuf[_curPhonBufIndex]);
 			SetKStep(kVibRIdx, _plan->VibRateBuf[_curPhonBufIndex]);
 			// Tremolo falls back to voice-level baseline when no explicit value is set

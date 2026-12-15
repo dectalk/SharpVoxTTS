@@ -768,7 +768,7 @@ namespace SharpVox {
 		tok.UserDur    = static_cast<int32_t>(std::max(5.0f, durationMs));
 		tok.Aspiration = clampByte(_curAsp * 100.0f, 0.0f, 100.0f);
 		tok.Tilt       = clampByte(_curTilt * 100.0f, 0.0f, 100.0f);
-		tok.Effort     = clampByte(_curEffort * 100.0f, 0.0f, 100.0f);
+		tok.Effort     = clampByte(_curEffort * 100.0f, 1.0f, 100.0f);
 		tok.VibDepth   = clampByte(_curVibDepth, 0.0f, 255.0f);
 		tok.VibRate    = clampByte(_curVibRate * 10.0f, 0.0f, 255.0f);
 		tok.TremDepth  = clampByte(_curTremDepth * 100.0f, 0.0f, 100.0f);
