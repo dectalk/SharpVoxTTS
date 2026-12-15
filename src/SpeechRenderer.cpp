@@ -491,12 +491,12 @@ namespace SharpVox {
 		f.TremDepth  = (uint8_t)(_curKlattsch[kTremDIdx] >> 16);
 		f.TremRate   = (uint8_t)(_curKlattsch[kTremRIdx] >> 16);
 
-		// Pressure decays 0.3 dB/s of level while speaking, a pause long enough to inhale refills it.
-		// It is released over the last 150 ms before any pause, down to 36% (Strik and Boves 1995).
+		// Pressure decays 0.3 dB/s of level while speaking. A pause long enough to inhale refills it, a shorter one
+		// lets the speaker rebuild it to 97%. It is released over the last 150 ms before any pause, down to 36% (Strik and Boves 1995).
 		if(_curPhon == _SIL_) {
-			if(_curPhonDur * kFrameTime >= 250) _breath = 1.0f;
+			_breath = _curPhonDur * kFrameTime >= 250 ? 1.0f : std::max(_breath, 0.97f);
 		} else {
-			_breath *= 0.99977f;
+			_breath *= 0.99990f;
 		}
 		int32_t left	= (_curPhonDur - _durDoneInPhon) * kFrameTime;
 		float	release = (_nextPhon == _SIL_ && left < 150) ? 1.0f - 0.64f * (1.0f - left / 150.0f) : 1.0f;
