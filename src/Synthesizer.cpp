@@ -1292,6 +1292,11 @@ namespace SharpVox {
 		_f2b1	       = f2T_b1;
 		_f3b0	       = f3T_b0;
 		_f3b1	       = f3T_b1;
+		// integer steps leave a remainder, unsnapped the zero drifts off the pole it cancels
+		_nzA	       = nzTA_q;
+		_nzB	       = nzTB_q;
+		_nzC	       = nzTC_q;
+		_nasalNorm_q15 = tNasalNorm_q15;
 		// Keep F2/F3 Q15 in sync with snapped r/cos.
 		_f2B = (int32_t)(2.0f * _f2r * _f2cosw * 32768.0f);
 		_f2C = -(int32_t)(_f2r * _f2r * 32768.0f);

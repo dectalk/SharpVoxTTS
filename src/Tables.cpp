@@ -167,6 +167,10 @@ namespace SharpVox {
 	}
 
 	int16_t Tables::GetAmplitudeVoicing(bool male, int32_t id) {
+		if(id == kSpanishBase + 21) {
+			// Mexican j is voiceless, voicing reads as an r or g
+			return 0;
+		}
 		id = Analog(id);
 		if(male) {
 			if(id >= 0 && id < MaleAmplitudeVoicingVolumeTableLength) {
@@ -192,6 +196,10 @@ namespace SharpVox {
 	}
 
 	int16_t Tables::GetNoiseIndex(int32_t id) {
+		if(id == kSpanishBase + 21) {
+			// j takes the velar noise shape, energy centred 1-3 kHz
+			return NoiseIndexTable[48];
+		}
 		id = Analog(id);
 		if(id >= kPortugueseBase) {
 			int32_t local = id - kPortugueseBase;
