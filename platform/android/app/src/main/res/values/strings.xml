@@ -2,6 +2,12 @@
     <string name="app_name">SharpVox</string>
     <string name="tts_settings_label">tts_settings</string>
     <string name="enter_text_to_speak">Enter text to speak</string>
+    <string-array name="lang_names">
+        <item>English</item>
+        <item>Spanish (Mexico)</item>
+        <item>Portuguese (Brazil)</item>
+        <item>Japanese</item>
+    </string-array>
     <string-array name="voice_names">
         <item>Baseline</item>
         <item>Dan</item>

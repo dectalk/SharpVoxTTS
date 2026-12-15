@@ -125,7 +125,7 @@ public class TtsService extends TextToSpeechService {
             App.nativeSetPitch(App.getPitchHz());
             App.nativeSetVoice(App.current_voice);
 
-            App.nativeSpeak(text, true);
+            App.nativeSpeak(App.withLang(text), true);
 
             callback.done();
 

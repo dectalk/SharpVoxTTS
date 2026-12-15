@@ -43,6 +43,19 @@
             android:scrollbars="vertical" />
 
         <TextView
+            android:id="@+id/langLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Select Language" />
+
+        <Spinner
+            android:id="@+id/LanguageSpinner"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:background="@drawable/bg_outline" />
+
+        <TextView
             android:id="@+id/textView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

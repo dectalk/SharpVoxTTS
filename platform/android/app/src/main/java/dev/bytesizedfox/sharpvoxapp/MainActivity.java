@@ -136,7 +136,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
             App.nativeSetRate(100 + (App.rate * 5));
             App.nativeSetPitch(App.getPitchHz());
             App.nativeSetVoice(App.current_voice);
-            samples = App.nativeSpeak(text, false);
+            samples = App.nativeSpeak(App.withLang(text), false);
         }
         if (id == R.id.share) {
             try {
@@ -198,7 +198,31 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
             "whisper"
     );
     boolean initSelection = true;
+    boolean initLangSelection = true;
     private void initSettings() {
+        Spinner langSpinner = findViewById(R.id.LanguageSpinner);
+        ArrayAdapter<CharSequence> langAdapter = ArrayAdapter.createFromResource(
+                this,
+                R.array.lang_names,
+                android.R.layout.simple_spinner_item
+        );
+        langAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        langSpinner.setAdapter(langAdapter);
+        langSpinner.setSelection(Math.max(0, Arrays.asList(App.LANG_CODES).indexOf(App.current_lang)));
+        langSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (initLangSelection) {
+                    initLangSelection = false;
+                    return;
+                }
+                App.current_lang = App.LANG_CODES[position];
+                getSharedPreferences("settings", MODE_PRIVATE).edit().putString("lang", App.current_lang).apply();
+            }
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+
         voiceSpinner = findViewById(R.id.VoiceSpinner);
         ArrayAdapter<CharSequence> adapter = ArrayAdapter.createFromResource(
                 this,

@@ -8,7 +8,8 @@ import addonHandler
 import config
 import nvwave
 import synthDriverHandler
-from autoSettingsUtils.driverSetting import NumericDriverSetting
+from autoSettingsUtils.driverSetting import DriverSetting, NumericDriverSetting
+from autoSettingsUtils.utils import StringParameterInfo
 from logHandler import log
 from synthDriverHandler import VoiceInfo
 from speech.commands import IndexCommand, PitchCommand
@@ -27,6 +28,14 @@ _MAX_PITCH = 800
 _VOICES = (
 	"paul", "dan", "beth", "chris", "deborah", "jack", "jess",
 	"john", "matt", "pirate", "tommy", "whisper",
+)
+
+# code passed to [:lang], display name
+_LANGS = (
+	("en", "English"),
+	("es", "Spanish (Mexico)"),
+	("pt", "Portuguese (Brazil)"),
+	("ja", "Japanese"),
 )
 
 # setting id -> (engine param, value at slider 0, value at slider 100)
@@ -60,6 +69,7 @@ class SynthDriver(synthDriverHandler.SynthDriver):
 		synthDriverHandler.synthDoneSpeaking,
 	}
 	supportedSettings = (
+		DriverSetting("lang", _("&Language"), availableInSettingsRing=True),
 		synthDriverHandler.SynthDriver.VoiceSetting(),
 		synthDriverHandler.SynthDriver.RateSetting(),
 		synthDriverHandler.SynthDriver.PitchSetting(),
@@ -131,6 +141,7 @@ class SynthDriver(synthDriverHandler.SynthDriver):
 			outputDevice=_get_output_device())
 
 		self._voice = _VOICES[0]
+		self._lang = _LANGS[0][0]
 		self._rate = 50
 		self._pitch = 50
 		self._volume = 100
@@ -193,6 +204,8 @@ class SynthDriver(synthDriverHandler.SynthDriver):
 				text_parts.append(" [:pitch %d] " % self._pitchToHz(item.newValue))
 		text = "".join(text_parts)
 		if text:
+			if self._lang != "en":
+				text = "[:lang %s] %s" % (self._lang, text)
 			self._queue.put(text)
 		for idx in indexes:
 			synthDriverHandler.synthIndexReached.notify(synth=self, index=idx)
@@ -225,6 +238,17 @@ class SynthDriver(synthDriverHandler.SynthDriver):
 	def _getAvailableVoices(self):
 		return OrderedDict(
 			(v, VoiceInfo(v, v.capitalize(), "en")) for v in _VOICES)
+
+	def _get_availableLangs(self):
+		return OrderedDict(
+			(code, StringParameterInfo(code, name)) for code, name in _LANGS)
+
+	def _get_lang(self):
+		return self._lang
+
+	def _set_lang(self, code):
+		if code in dict(_LANGS):
+			self._lang = code
 
 	def _get_voice(self):
 		return self._voice

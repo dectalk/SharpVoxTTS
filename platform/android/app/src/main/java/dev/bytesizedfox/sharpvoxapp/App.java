@@ -19,6 +19,7 @@ import java.io.IOException;
 
 public class App extends Application {
     public static String current_voice = "john";
+    public static String current_lang = "en";
     public static float current_volume = 0.0f;
     public static int rate = 50;
     public static int pitch = 50;
@@ -36,6 +37,13 @@ public class App extends Application {
     public static native int nativeGetVoicePitchHz();
     public static native short[] nativeSpeak(String text, boolean enableCallback);
     public static native void nativeSync(int what);
+
+    // Language codes in the order of R.array.lang_names
+    public static final String[] LANG_CODES = {"en", "es", "pt", "ja"};
+
+    public static String withLang(String text) {
+        return current_lang.equals("en") ? text : "[:lang " + current_lang + "] " + text;
+    }
 
     public static int getPitchHz() {
         return (int) (nativeGetVoicePitchHz() * (0.5f + pitch / 100.0f));
@@ -64,6 +72,7 @@ public class App extends Application {
 
         try {
             App.current_voice = pref.getString("voice", "john");
+            App.current_lang = pref.getString("lang", "en");
             App.current_volume = pref.getFloat("volume", 50.0f);
             App.pitch = pref.getInt("pitch", 50);
             App.rate = pref.getInt("rate", 50);
