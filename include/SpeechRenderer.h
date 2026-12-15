@@ -103,6 +103,7 @@ namespace SharpVox {
 
 		// Current-phoneme context
 		int32_t	 _curPhon = 0, _prevPhon = 0, _nextPhon = 0, _prev2Phon = 0;
+		float	 _breath  = 1.0f; // lung pressure, runs down while speaking and refills on a breath
 		uint32_t _curPhonFlags = 0, _prevPhonFlags = 0, _nextPhonFlags = 0, _prev2PhonFlags = 0;
 		int32_t	 _curPhonCtrl = 0, _prevPhonCtrl = 0, _nextPhonCtrl = 0, _prev2PhonCtrl = 0;
 		int32_t	 _curPhonDur	      = 0;

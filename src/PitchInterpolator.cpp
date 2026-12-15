@@ -303,9 +303,9 @@ namespace SharpVox {
 	static const VowelRule kAfterAccent[3]	= {{2.50, 1.63}, {1.68, 0.56}, {-0.06, -0.05}};
 	static const VowelRule kBeforeAccent[3] = {{0.87, 0.28}, {1.25, 0.76}, {1.12, 0.66}};
 	static const VowelRule kFunction[3]	= {{0.82, 0.34}, {0.97, 0.30}, {0.14, 0.30}}; // before, between, after content words
-	static const VowelRule kDecline		= {-2.58, -2.29};
+	static const VowelRule kDecline		= {-1.94, -1.72}; // pressure decay supplies the rest
 	static const VowelRule kAccentDecline	= {0.37, -0.57};
-	static const VowelRule kFinalFall	= {-0.90, -3.58};
+	static const VowelRule kFinalFall	= {-0.90, -2.40}; // pressure release supplies the rest of the drop
 	// context
 	static const VowelRule kOpening[4]   = {{0.73, 0.76}, {0.82, 0.94}, {0.89, 0.88}, {0.49, 0.49}}; // first unaccented syllables
 	static const VowelRule kLongOpening  = {0.30, 0.42}; // second and third syllable, scaled by syllables past ten per eight, negative when shorter

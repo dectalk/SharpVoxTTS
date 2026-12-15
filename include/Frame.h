@@ -40,6 +40,7 @@ namespace SharpVox {
 		uint8_t VibRate;
 		uint8_t TremDepth;
 		uint8_t TremRate;
+		uint8_t Drive = 100; // subglottal pressure, percent of a full breath
 	};
 
 	// Converts Hz to log-domain pitch code to allow integer formant arithmetic.

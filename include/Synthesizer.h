@@ -248,6 +248,8 @@ namespace SharpVox {
 		int32_t _cycleCount;
 		int32_t _fryStallSamples;
 		int32_t _diploPhase;
+		// subglottal drive and fold instability, period and level deviations carry over cycle to cycle
+		float	_psDrive, _f0Ref, _instT, _instA, _instMul;
 
 		//  Modulation oscillator state
 		// Phases in [0, 1<<17) representing [0, 2).

@@ -308,6 +308,7 @@ namespace SharpVox {
 		_cycleCount	 = 0;
 		_fryStallSamples = 0;
 		_diploPhase	 = 0;
+		_psDrive = 1.0f, _f0Ref = 0.0f, _instT = 0.0f, _instA = 0.0f, _instMul = 1.0f;
 
 		_vibratoPhase_fp = 0;
 		_tremoloPhase_fp = 0;
@@ -630,7 +631,11 @@ namespace SharpVox {
 	void Synthesizer::SynthesizeFrame(Frame frame, int16_t* outputBuffer, int32_t offset) {
 
 		//  Frame-boundary target amplitudes (Q8 = float * 256)
-		int32_t tVoiceAmp = (int32_t)(frame.Av * _speechVolume * 256.0f);
+		// Level rises 8.7 dB per doubling of pressure above phonation threshold (Titze and Sundberg 1992).
+		// Threshold is 0.2 kPa at speaking pitch against 0.96 kPa phrase-initial lung pressure.
+		_psDrive	  = frame.Drive / 100.0f;
+		float excess	  = std::max(0.0f, (_psDrive - 0.208f) / 0.792f);
+		int32_t tVoiceAmp = (int32_t)(frame.Av * _speechVolume * 256.0f * std::pow(excess, 1.45f));
 		int32_t tFricAmp  = (int32_t)(frame.Af * _speechVolume * 4.0f * 256.0f);
 		int32_t tAbAmp	  = (int32_t)(frame.AB * _speechVolume * 256.0f);
 		int32_t tPAmp2	  = (int32_t)(frame.A2 / 32.0f * 256.0f);
@@ -998,6 +1003,8 @@ namespace SharpVox {
 				_f0FrameHz = frame.F0 > 0
 						 ? 25.0f * (float)(1 << ((frame.F0 & 0xF00) >> 8)) * std::pow(2.0f, (frame.F0 & 0xFF) / 256.0f)
 						 : 0.0f;
+				// lower drive lowers pitch
+				_f0FrameHz *= 1.0f - 0.35f * (1.0f - _psDrive);
 			}
 			float f0Hz = _f0FrameHz;
 			if(_f0PrevHz > 0.0f && _f0FrameHz > 0.0f) {
@@ -1040,12 +1047,28 @@ namespace SharpVox {
 
 					if(_fryStallSamples > 0) _fryStallSamples--;
 					int32_t prevPhase = _glotPhase;
-					_glotPhase	  = (_fryStallSamples > 0 ? 0 : (_glotPhaseInc + _glotPhase)) & 0xFFFFFF;
+					_glotPhase	  = (_fryStallSamples > 0 ? 0 : ((int32_t)(_glotPhaseInc * _instMul) + _glotPhase)) & 0xFFFFFF;
 
 					if(_glotPhase < prevPhase) { // glottal cycle boundary
+						_shimmerScale = 1.0f;
 						if(Shimmer > 0) {
 							float sd      = Shimmer * 0.002f;
 							_shimmerScale = 1.0f + ((NextNoise() - 128) / 128.0f) * sd;
+						}
+						// Folds go irregular as drive nears phonation threshold, 0.14 + 0.06 (F0/F0 speaking)^2 kPa (Titze 1992).
+						// Deviations correlate negatively cycle to cycle (Schoentgen 1995), so weak voice alternates into creak.
+						{
+							float f0Now = _glotPhaseInc * (float)_sampleRate / (float)(1 << 24);
+							_f0Ref	    = _f0Ref <= 0.0f ? f0Now : 0.995f * _f0Ref + 0.005f * f0Now;
+							float r	    = f0Now / std::max(1.0f, _f0Ref);
+							float ratio = (0.14f + 0.06f * r * r) / 0.96f / std::max(0.05f, _psDrive);
+							float st    = std::max(0.0f, std::min(1.0f, (ratio - 0.40f) / 0.35f));
+							float c	    = 0.3f + 0.4f * st;
+							float e1 = (NextNoise() - 128) / 74.0f, e2 = (NextNoise() - 128) / 74.0f;
+							_instT	 = std::max(-0.4f, std::min(0.4f, -c * _instT + 0.15f * st * e1));
+							_instA	 = std::max(-0.6f, std::min(0.6f, -c * _instA + 0.15f * st * e2));
+							_instMul = 1.0f / (1.0f + _instT);
+							_shimmerScale *= 1.0f + _instA;
 						}
 						if(Jitter > 0) {
 							int32_t jr = (int32_t)(Jitter * 0.0005f * (1 << 24));
