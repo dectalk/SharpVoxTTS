@@ -209,7 +209,6 @@
 
   // Baseline, main, then high profile, all level 3.1 (enough for 1280x720 at 30 fps)
   const VIDEO_CODECS = ['avc1.42001f', 'avc1.4d001f', 'avc1.64001f'];
-  const AUDIO_RATE = 48000;
 
   async function pickVideoConfig(width, height, fps, bitrate) {
     if (typeof VideoEncoder === 'undefined') return null;
@@ -222,10 +221,12 @@
     return null;
   }
 
-  async function pickAudioConfig() {
+  // AAC at the source rate when the browser allows it, else 48 kHz, Opus always runs at 48 kHz
+  async function pickAudioConfig(rate) {
     if (typeof AudioEncoder === 'undefined') return null;
-    for (const codec of ['mp4a.40.2', 'opus']) {
-      const cfg = { codec, sampleRate: AUDIO_RATE, numberOfChannels: 1, bitrate: 128000 };
+    const tries = [['mp4a.40.2', rate], ['mp4a.40.2', 48000], ['opus', 48000]];
+    for (const [codec, sampleRate] of tries) {
+      const cfg = { codec, sampleRate, numberOfChannels: 1, bitrate: Math.min(128000, sampleRate * 4) };
       try {
         if ((await AudioEncoder.isConfigSupported(cfg)).supported) return cfg;
       } catch (e) { }
@@ -235,14 +236,14 @@
 
   // True when this browser can export MP4 through WebCodecs
   async function supported(width, height, fps) {
-    return !!(await pickVideoConfig(width, height, fps, 2_000_000)) && !!(await pickAudioConfig());
+    return !!(await pickVideoConfig(width, height, fps, 2_000_000)) && !!(await pickAudioConfig(48000));
   }
 
-  // Resample mono float PCM to the AAC rate through the browser's resampler
-  async function resample(pcm, fromRate) {
-    if (fromRate === AUDIO_RATE) return pcm;
-    const len = Math.ceil(pcm.length * AUDIO_RATE / fromRate);
-    const octx = new OfflineAudioContext(1, len, AUDIO_RATE);
+  // Resample mono float PCM through the browser's resampler
+  async function resample(pcm, fromRate, toRate) {
+    if (fromRate === toRate) return pcm;
+    const len = Math.ceil(pcm.length * toRate / fromRate);
+    const octx = new OfflineAudioContext(1, len, toRate);
     const buf = octx.createBuffer(1, pcm.length, fromRate);
     buf.copyToChannel(pcm, 0);
     const src = octx.createBufferSource();
@@ -256,8 +257,9 @@
   // Resolves to an MP4 Blob, or null when WebCodecs cannot do H.264 + AAC here.
   async function encode({ canvas, fps, durationSec, drawFrame, pcm, sampleRate, videoBitrate, status }) {
     const vcfg = await pickVideoConfig(canvas.width, canvas.height, fps, videoBitrate);
-    const acfg = await pickAudioConfig();
+    const acfg = await pickAudioConfig(sampleRate);
     if (!vcfg || !acfg) return null;
+    const rate = acfg.sampleRate;
 
     const mux = new Mp4Muxer();
     let failure = null;
@@ -276,8 +278,8 @@
       output: (chunk, meta) => {
         if (!mux.audio) {
           const desc = meta?.decoderConfig?.description;
-          if (acfg.codec === 'opus') mux.setAudio('opus', AUDIO_RATE, 1, desc || null);
-          else mux.setAudio('aac', AUDIO_RATE, 1, desc || aacConfig(AUDIO_RATE, 1));
+          if (acfg.codec === 'opus') mux.setAudio('opus', rate, 1, desc || null);
+          else mux.setAudio('aac', rate, 1, desc || aacConfig(rate, 1));
         }
         mux.addAudio(chunkBytes(chunk), chunk.timestamp, chunk.duration);
       },
@@ -286,13 +288,13 @@
     aenc.configure(acfg);
 
     status?.('encoding audio...', 0);
-    const audio = await resample(pcm, sampleRate);
+    const audio = await resample(pcm, sampleRate, rate);
     const block = 4096;
     for (let i = 0; i < audio.length; i += block) {
       const part = audio.subarray(i, Math.min(audio.length, i + block));
       const data = new AudioData({
-        format: 'f32-planar', sampleRate: AUDIO_RATE, numberOfFrames: part.length,
-        numberOfChannels: 1, timestamp: Math.round(i * 1e6 / AUDIO_RATE), data: part,
+        format: 'f32-planar', sampleRate: rate, numberOfFrames: part.length,
+        numberOfChannels: 1, timestamp: Math.round(i * 1e6 / rate), data: part,
       });
       aenc.encode(data);
       data.close();

@@ -355,10 +355,8 @@ public:
 
     void ExportVideo(const std::string& text) {
         if (text.empty()) return;
-        // WebM audio is 48 kHz, other rates play back at the wrong speed
-        const int videoRate = 48000;
         try {
-            _speaker.SampleRate = videoRate;
+            _speaker.SampleRate = _sampleRate;
             _speaker.ApplyVoiceInPlace();
             _speaker.KlattschMode = false;
 
@@ -418,12 +416,12 @@ public:
             lsTimesJson += ']'; lsV1Json += ']'; lsV2Json += ']';
 
             applyVolume(samples, _outputVolume);
-            float duration = (float)samples.size() / (float)videoRate;
+            float duration = (float)samples.size() / (float)_sampleRate;
 
             js_start_video_export(
                 reinterpret_cast<const uint8_t*>(samples.data()),
                 (int)(samples.size() * 2),
-                videoRate,
+                _sampleRate,
                 codesJson.c_str(), timesJson.c_str(),
                 wordTimesJson.c_str(), duration, text.c_str(),
                 lsTimesJson.c_str(), lsV1Json.c_str(), lsV2Json.c_str());
