@@ -196,7 +196,7 @@ jobs:
     - name: Disable man-db update
       run: sudo rm -f /var/lib/man-db/auto-update
     - name: Install packages
-      run: sudo apt-get update && sudo apt-get install libglfw3-dev libfreetype-dev libgl1-mesa-dev libglvnd-dev squashfs-tools
+      run: sudo apt-get update && sudo apt-get install libwxgtk3.2-dev squashfs-tools
     - name: Build
       run: make -C platform/gui -j"$(nproc)"
     - name: Create AppImage
