@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SharpVox WebUI</title>
+    <title>SharpVox (KonTalk)</title>
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
 
     <!-- Link preview / Discord embed (Open Graph + Twitter card). -->
@@ -11,7 +11,7 @@
     <meta name="theme-color" content="#3b82f6" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="SharpVox" />
-    <meta property="og:title" content="SharpVox TTS" />
+    <meta property="og:title" content="SharpVox (KonTalk) TTS" />
     <meta property="og:description" content="A fast experimental Text To Speech and singing engine" />
     <meta property="og:image" content="favicon.png" />
     <meta name="twitter:card" content="summary" />
@@ -169,7 +169,7 @@
     <div class="app-wrap">
         <div class="left">
             <div>
-                <h1>SharpVox</h1>
+                <h1>SharpVox (KonTalk)</h1>
             </div>
 
             <div class="tabs">
@@ -180,7 +180,7 @@
 
             <div class="editor-shell" id="editorShell">
                 <div id="inputHighlight" class="editor-backdrop" aria-hidden="true"></div>
-                <textarea id="inputText" spellcheck="false" placeholder="Enter text to speak...">Hello, my name is SharpVox.</textarea>
+                <textarea id="inputText" spellcheck="false" placeholder="Enter text to speak...">Hello, my name is KonTalk.</textarea>
             </div>
 
             <div id="tools-panel" class="tools-only" style="display:none">
@@ -752,6 +752,6 @@
     <script src="js/KlattschHighlight.js"></script>
     <script src="js/ui.js"></script>
     <script type="module" src="js/main.js"></script>
-    <script>try { const l = localStorage.getItem('speechLang'); if (l) document.getElementById('speechLang').value = l; } catch (e) {}</script>
+    <script>try { const l = localStorage.getItem('speechLang'); if (l) document.getElementById('speechLang').value = l; } catch (e) {} window.ui?.applyGreeting();</script>
 </body>
 </html>

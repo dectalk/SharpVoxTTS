@@ -71,8 +71,25 @@ window.ui = {
         return `[:lang ${lang}] ${text}`;
     },
 
+    _greetings: {
+        en: 'Hello, my name is KonTalk.',
+        es: 'Hola, me llamo KonTalk.',
+        pt: 'Olá, meu nome é KonTalk.',
+        ja: 'こんにちは、私の名前はコントークです。',
+    },
+
+    applyGreeting: () => {
+        const input = document.getElementById('inputText');
+        const lang = document.getElementById('speechLang')?.value || 'en';
+        const g = window.ui._greetings;
+        if (!input || !g[lang] || !Object.values(g).includes(input.value.trim())) return;
+        input.value = g[lang];
+        window.ui.refreshHighlight?.();
+    },
+
     onSpeechLangChanged: () => {
         try { localStorage.setItem('speechLang', document.getElementById('speechLang').value); } catch (e) {}
+        window.ui.applyGreeting();
     },
 
     speak: () => {
