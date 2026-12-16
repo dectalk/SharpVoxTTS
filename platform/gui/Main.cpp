@@ -378,6 +378,10 @@ const char* Viseme(int16_t id) {
 	return "sil";
 }
 
+// accent colours
+static const wxColour kAccentBlue(0x3f, 0x35, 0xb3);
+static const wxColour kStopAccent(kAccentBlue.Blue(), kAccentBlue.Green(), kAccentBlue.Red());
+
 // wx widgets
 wxTextCtrl*	inputBox    = nullptr;
 wxStaticText*	statusText  = nullptr;
@@ -610,6 +614,10 @@ public:
 		auto* bottomSizer = new wxBoxSizer(wxHORIZONTAL);
 		auto* speak	  = new wxButton(bottom, wxID_ANY, wxString::FromUTF8("▶"));
 		auto* stop	  = new wxButton(bottom, wxID_ANY, wxString::FromUTF8("■"));
+		speak->SetBackgroundColour(kAccentBlue);
+		speak->SetForegroundColour(*wxWHITE);
+		stop->SetBackgroundColour(kStopAccent);
+		stop->SetForegroundColour(*wxWHITE);
 		speak->SetName("Speak");
 		speak->SetHelpText("Speak text (Ctrl+Enter)");
 		stop->SetName("Stop");
