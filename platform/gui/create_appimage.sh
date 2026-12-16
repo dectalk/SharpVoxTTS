@@ -1,5 +1,5 @@
 #!/bin/sh
-# GTK and system libs come from the host, only wxWidgets is bundled
+# GTK and system libs come from the host, wxWidgets and its non-system deps are bundled
 set -e
 cd "$(dirname "$0")"
 
@@ -30,7 +30,9 @@ chmod +x "$APPDIR/AppRun"
 
 ldd "$APPDIR/usr/bin/$BIN" | awk '/=>/ { print $3 }' | while read -r lib; do
 	case "$(basename "$lib")" in
-	libwx_*) cp "$lib" "$APPDIR/usr/lib/" ;;
+	libwx_*|libjpeg.so.*|libnotify.so.*|libpcre2-32.so.*)
+		cp "$lib" "$APPDIR/usr/lib/"
+		;;
 	esac
 done
 
