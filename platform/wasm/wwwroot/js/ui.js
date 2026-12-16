@@ -82,7 +82,8 @@ window.ui = {
         const input = document.getElementById('inputText');
         const lang = document.getElementById('speechLang')?.value || 'en';
         const g = window.ui._greetings;
-        if (!input || !g[lang] || !Object.values(g).includes(input.value.trim())) return;
+        const text = input?.value.trim();
+        if (!input || !g[lang] || (text && !Object.values(g).includes(text))) return;
         input.value = g[lang];
         window.ui.refreshHighlight?.();
     },
