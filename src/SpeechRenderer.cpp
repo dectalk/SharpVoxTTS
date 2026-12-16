@@ -1381,6 +1381,13 @@ namespace SharpVox {
 							int32_t vcMs = (_curBlockIndex == kF1) ? 10 : (_curBlockIndex == kF2) ? 30 : 25;
 							tailTime     = std::min(tailTime, vcMs / kFrameTime);
 						}
+						if((_nextPhon == _N_ || _nextPhon == _NG_) && rawTarg >= kNoValue &&
+						   _curPhon >= _IY_ && _curPhon <= _UR_) {
+							// shorten the vowel tail and hold the target so the F1-nasal/F2-rise glide does not read as a schwa offglide
+							int32_t vcMs = (_curBlockIndex == kF1) ? 10 : (_curBlockIndex == kF2) ? 30 : 25;
+							tailTime     = std::min(tailTime, vcMs / kFrameTime);
+							tailLevel    = cb.curP_END_Targ + (tailLevel - cb.curP_END_Targ) / 2;
+						}
 						if((_nextPhon == _DX_ || Tables::Analog(_nextPhon) == _PT_DX_) && _curBlockIndex == kF1) {
 							// a tap barely disturbs the vowel, F1 holds until contact
 							tailLevel = cb.curP_END_Targ;
