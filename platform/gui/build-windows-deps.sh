@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")"
 
-WX_VERSION=${WX_VERSION:-3.2.6}
+WX_VERSION=${WX_VERSION:-3.4.0}
 WIN_DEPS=${WIN_DEPS:-build/win-deps}
 HOST=x86_64-w64-mingw32
 
@@ -22,7 +22,7 @@ mkdir -p "$SRC/build-wx"
 cd "$SRC/build-wx"
 ../wxWidgets-$WX_VERSION/configure --host=$HOST --build="$(../wxWidgets-$WX_VERSION/config.guess)" \
 	--prefix="$PREFIX" --disable-shared --disable-debug \
-	--with-msw --with-zlib=builtin --with-libpng=builtin --with-libjpeg=builtin --without-libtiff \
+	--with-msw --with-zlib=builtin --with-libpng=builtin --with-libjpeg=builtin --without-libtiff --without-libwebp \
 	--disable-webview --disable-mediactrl
 make -j"$(nproc)"
 make install

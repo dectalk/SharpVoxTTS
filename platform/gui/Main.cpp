@@ -382,6 +382,40 @@ const char* Viseme(int16_t id) {
 static const wxColour kAccentBlue(0x3f, 0x35, 0xb3);
 static const wxColour kStopAccent(kAccentBlue.Blue(), kAccentBlue.Green(), kAccentBlue.Red());
 
+// bundled fonts
+static const char* kPrimaryFontFace  = "JetBrains Mono";
+static const char* kJapaneseFontFace = "Droid Sans Japanese";
+
+static wxFont FontWithFace(const wxFont& base, const char* face) {
+	wxFont font = base;
+	if(font.SetFaceName(face)) {
+		return font;
+	}
+	return base;
+}
+
+static bool IsJapanese(wxUniChar ch) {
+	wxUint32 c = ch.GetValue();
+	return (c >= 0x3000 && c <= 0x30FF) || (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) ||
+	       (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFF66 && c <= 0xFF9F);
+}
+
+static bool ContainsJapanese(const wxString& text) {
+	for(size_t i = 0; i < text.length(); ++i) {
+		if(IsJapanese(text[i])) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static void SetFontRecursive(wxWindow* window, const wxFont& font) {
+	window->SetFont(font);
+	for(wxWindow* child : window->GetChildren()) {
+		SetFontRecursive(child, font);
+	}
+}
+
 // wx widgets
 wxTextCtrl*	inputBox    = nullptr;
 wxStaticText*	statusText  = nullptr;
@@ -542,12 +576,16 @@ class MainFrame : public wxFrame {
 public:
 	MainFrame() : wxFrame(nullptr, wxID_ANY, "SharpVox (KonTalk)", wxDefaultPosition, wxSize(1280, 720)) {
 		SetMinSize(wxSize(1000, 600));
+		wxFont baseFont = GetFont();
+		_primaryFont	= FontWithFace(baseFont, kPrimaryFontFace);
+		_japaneseFont	= FontWithFace(baseFont, kJapaneseFontFace);
 		auto* main	= new wxPanel(this);
 		auto* mainSizer = new wxBoxSizer(wxVERTICAL);
 		inputBox	= new wxTextCtrl(main, wxID_ANY, wxString::FromUTF8(GreetingFor("en")), wxDefaultPosition, wxDefaultSize, wxTE_MULTILINE);
 		inputBox->SetName("Text to speak");
 		inputBox->SetHelpText("Type the text to speak");
 		inputBox->Bind(wxEVT_TEXT, [this](wxCommandEvent& ev) {
+			UpdateInputFont();
 			if(!_loading) {
 				_modified = true;
 				UpdateTitle();
@@ -769,6 +807,9 @@ public:
 		_timer.Start(16);
 		ShowPhoneme(_SIL_);
 		UpdateTitle();
+		SetFontRecursive(this, _primaryFont);
+		UpdateInputFont();
+		Layout();
 	}
 
 	~MainFrame() override {
@@ -785,6 +826,8 @@ private:
 	wxCheckBox* _follow = nullptr;
 	wxCheckBox* _scroll = nullptr;
 	wxSlider*   _rate   = nullptr;
+	wxFont	    _primaryFont;
+	wxFont	    _japaneseFont;
 	wxTimer     _timer;
 	wxString    _currentFile;
 	bool	    _modified = false;
@@ -798,10 +841,21 @@ private:
 		SetTitle(name + " - SharpVox (KonTalk)");
 	}
 
+	void UpdateInputFont() {
+		if(!inputBox) {
+			return;
+		}
+		const wxFont& font = ContainsJapanese(inputBox->GetValue()) ? _japaneseFont : _primaryFont;
+		if(inputBox->GetFont().GetFaceName() != font.GetFaceName()) {
+			inputBox->SetFont(font);
+		}
+	}
+
 	void SetDocumentText(const wxString& text) {
 		_loading = true;
 		inputBox->ChangeValue(text);
 		_loading = false;
+		UpdateInputFont();
 		_modified = false;
 	}
 
@@ -826,6 +880,7 @@ private:
 			return;
 		}
 		inputBox->ChangeValue(wxString::FromUTF8(greeting));
+		UpdateInputFont();
 		_modified = true;
 		UpdateTitle();
 	}
@@ -964,6 +1019,8 @@ class App : public wxApp {
 public:
 	bool OnInit() override {
 		UseExecutableDirectory();
+		wxFont::AddPrivateFont("assets/JetBrainsMono-Regular.ttf");
+		wxFont::AddPrivateFont("assets/DroidSansJapanese.ttf");
 #if wxUSE_TGA
 		wxImage::AddHandler(new wxTGAHandler);
 #endif

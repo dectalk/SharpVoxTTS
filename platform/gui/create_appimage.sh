@@ -26,6 +26,8 @@ cp sharpvox.desktop "$APPDIR/"
 cp icon.png "$APPDIR/sharpvox.png"
 cp icon.png "$APPDIR/usr/share/icons/hicolor/256x256/apps/sharpvox.png"
 cp AppRun "$APPDIR/"
+mkdir -p "$APPDIR/usr/share/licenses/sharpvox"
+cp licenses/* "$APPDIR/usr/share/licenses/sharpvox/"
 chmod +x "$APPDIR/AppRun"
 
 ldd "$APPDIR/usr/bin/$BIN" | awk '/=>/ { print $3 }' | while read -r lib; do
