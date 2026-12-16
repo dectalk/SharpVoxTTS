@@ -32,9 +32,14 @@
         :root { --bg:#141414; --panel:#1d1d1d; --line:#333; --fg:#d6d6d6; --dim:#888; --accent:#3b82f6; }
         * { box-sizing: border-box; }
         html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); line-height: 1.4; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-        .app-wrap { display: flex; gap: 24px; padding: 20px; max-width: 1300px; margin: 0 auto; align-items: flex-start; }
-        .left { width: 640px; min-width: 640px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; }
-        .right { flex: 1 1 auto; min-width: 360px; max-height: calc(100vh - 40px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+        .app-wrap { display: flex; justify-content: center; gap: 0; padding: 20px 48px 20px 20px; margin: 0 auto; align-items: flex-start; }
+        .left { flex: 0 1 760px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+        .right { flex: 0 0 0; width: 0; opacity: 0; overflow: hidden; position: sticky; top: 20px; max-height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 8px; transition: flex-basis 0.3s ease, opacity 0.2s ease, margin 0.3s ease; }
+        .right { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+        body.settings-open .right { flex-basis: 440px; opacity: 1; overflow-y: auto; margin-left: 24px; padding-right: 4px; }
+        @media (max-width: 1100px) {
+            body.settings-open .right { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); max-height: none; margin: 0; padding: 16px 40px 16px 16px; background: var(--bg, #111); z-index: 15; }
+        }
         h1 { font-size: 2rem; margin: 0 0 2px; font-weight: 700; letter-spacing: -0.03em; color: var(--fg); }
         .subtitle { color: var(--dim); font-size: 0.82rem; margin: 0; }
         .tabs { display: flex; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
@@ -87,6 +92,12 @@
         button { background: #262626; color: var(--fg); border: 1px solid var(--line); border-radius: 2px; padding: 4px 10px; font: inherit; font-size: 0.82rem; cursor: pointer; }
         button:hover { border-color: var(--accent); color: #fff; }
         button:active { background: #1a1a1a; }
+        .speak-export { position: relative; align-self: flex-start; }
+        .speak-export > summary { list-style: none; background: #262626; color: var(--fg); border: 1px solid var(--line); border-radius: 2px; padding: 4px 10px; font-size: 0.82rem; cursor: pointer; user-select: none; }
+        .speak-export > summary::-webkit-details-marker { display: none; }
+        .speak-export > summary::after { content: " \25BE"; }
+        .speak-export > summary:hover, .speak-export[open] > summary { border-color: var(--accent); color: #fff; }
+        .export-items { position: absolute; top: calc(100% + 4px); left: 0; z-index: 10; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 2px; min-width: 220px; }
         button:disabled { opacity: 0.4; cursor: not-allowed; }
         .speak-btn { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 700; padding: 5px 18px; font-size: 0.88rem; }
         .speak-btn:hover { background: #60a5fa; border-color: #60a5fa; color: #000; }
@@ -101,7 +112,7 @@
         .right fieldset > legend::before { content: "\25BE"; display: inline-block; margin-right: 4px; font-size: 0.85em; transition: transform 0.12s; }
         .right fieldset.collapsed > legend::before { transform: rotate(-90deg); }
         .right fieldset.collapsed { padding-bottom: 4px; }
-        .right fieldset.collapsed > *:not(legend) { display: none; }
+        .right fieldset.collapsed > *:not(legend) { display: none !important; }
         .slider-group { display: flex; align-items: center; font-size: 0.8rem; margin-bottom: 4px; }
         .slider-group label { width: 126px; flex-shrink: 0; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .slider-group input[type=range] { flex: 1; margin: 0 8px; min-width: 50px; accent-color: var(--accent); }
@@ -181,6 +192,38 @@
             <div class="editor-shell" id="editorShell">
                 <div id="inputHighlight" class="editor-backdrop" aria-hidden="true"></div>
                 <textarea id="inputText" spellcheck="false" placeholder="Enter text to speak...">Hello, my name is KonTalk.</textarea>
+            </div>
+
+            <div class="preset-row">
+                <button class="speak-btn" onclick="ui.speak()">SPEAK</button>
+                <button onclick="ui.stop()">STOP</button>
+                <button id="settingsTab" onclick="ui.toggleSettings()" title="Show or hide all voice settings" style="margin-left:auto;">ADVANCED</button>
+            </div>
+
+            <div class="preset-row">
+                <select id="presetSelect" onchange="ui.onPresetChange(this.value)" style="width:160px;">
+                    <option value="baseline">Baseline</option>
+                    <option value="dan">Dan</option>
+                    <option value="beth">Beth</option>
+                    <option value="chris">Chris</option>
+                    <option value="deborah">Deborah</option>
+                    <option value="jack">Jack</option>
+                    <option value="jess">Jess</option>
+                    <option value="john">John</option>
+                    <option value="matt">Matt</option>
+                    <option value="Tommy">Tommy</option>
+                    <option value="whisper">Whisper</option>
+                    <option value="pirate">Pirate</option>
+                    <option value="custom" style="color:var(--dim)">Custom</option>
+                </select>
+                <label>
+                    <input type="checkbox" id="voice-female" onchange="ui.toggleFemale(this.checked)" />
+                    Female
+                </label>
+                <button onclick="ui.exportPreset()">Export</button>
+                <button onclick="ui.importPreset()">Import</button>
+                <button onclick="ui.copyCustomString()" title="Copy [:custom ...] command to clipboard">[:custom]</button>
+                <input type="file" id="importFile" style="display:none" onchange="ui.handleImport()" accept=".json" />
             </div>
 
             <div id="tools-panel" class="tools-only" style="display:none">
@@ -299,10 +342,6 @@
 
             <div class="controls-stack">
                 <div class="ctl-items">
-                <button class="speak-btn" onclick="ui.speak()">SPEAK</button>
-                <button onclick="ui.stop()">STOP</button>
-                </div>
-                <div class="ctl-items">
                 <select id="speechLang" title="Speech language" onchange="ui.onSpeechLangChanged()">
                     <option value="en">English</option>
                     <option value="es">Spanish (Mexico)</option>
@@ -324,22 +363,25 @@
                     <option value="on">Moonbase on</option>
                 </select>
                 </div>
-                <div class="ctl-items">
+                <details class="speak-export">
+                <summary>EXPORT</summary>
+                <div class="export-items">
                 <button id="downloadBtn" onclick="ui.downloadWav()">DOWNLOAD WAV</button>
                 <button onclick="ui.copyLink()">COPY LINK</button>
-                </div>
                 <div class="ctl-items">
-                <select id="lipsyncMode" title="Lipsync style for video export">
-                    <option value="ziofox">zioFox</option>
-                    <option value="ziowolf">zioWolf</option>
-                    <option value="ziokitsune">zioKitsune</option>
-                    <option value="ziogoat">zioGoat</option>
-                    <option value="zioredpanda">zioRedPanda</option>
-                    <option value="ziodeer">zioDeer</option>
-                    <option value="ziocat">zioCat</option>
-                </select>
-                <button id="videoBtn" onclick="ui.renderVideo()">VIDEO</button>
+                    <select id="lipsyncMode" title="Lipsync style for video export">
+                        <option value="ziofox">zioFox</option>
+                        <option value="ziowolf">zioWolf</option>
+                        <option value="ziokitsune">zioKitsune</option>
+                        <option value="ziogoat">zioGoat</option>
+                        <option value="zioredpanda">zioRedPanda</option>
+                        <option value="ziodeer">zioDeer</option>
+                        <option value="ziocat">zioCat</option>
+                    </select>
+                    <button id="videoBtn" onclick="ui.renderVideo()">VIDEO</button>
                 </div>
+                </div>
+                </details>
             </div>
 
             <div id="status" class="status">loading voice engine…</div>
@@ -391,41 +433,13 @@
                 </div>
             </fieldset>
 
+        </div>
+
+        <div class="right" id="settingsPanel">
             <div class="description-box">
                 <strong id="activeTitle"></strong>
                 <span id="activeDesc">hover a parameter for details</span>
             </div>
-        </div>
-
-        <div class="right">
-            <fieldset>
-                <legend>preset</legend>
-                <div class="preset-row">
-                    <select id="presetSelect" onchange="ui.onPresetChange(this.value)" style="flex:1; min-width:100px;">
-                        <option value="baseline">Baseline</option>
-                        <option value="dan">Dan</option>
-                        <option value="beth">Beth</option>
-                        <option value="chris">Chris</option>
-                        <option value="deborah">Deborah</option>
-                        <option value="jack">Jack</option>
-                        <option value="jess">Jess</option>
-                        <option value="john">John</option>
-                        <option value="matt">Matt</option>
-                        <option value="Tommy">Tommy</option>
-                        <option value="whisper">Whisper</option>
-                        <option value="pirate">Pirate</option>
-                        <option value="custom" style="color:var(--dim)">Custom</option>
-                    </select>
-                    <label>
-                        <input type="checkbox" id="voice-female" onchange="ui.toggleFemale(this.checked)" />
-                        Female
-                    </label>
-                    <button onclick="ui.exportPreset()">Export</button>
-                    <button onclick="ui.importPreset()">Import</button>
-                    <button onclick="ui.copyCustomString()" title="Copy [:custom ...] command to clipboard">[:custom]</button>
-                    <input type="file" id="importFile" style="display:none" onchange="ui.handleImport()" accept=".json" />
-                </div>
-            </fieldset>
 
             <fieldset class="kl-only" style="display:none">
                 <legend>klattsch defaults</legend>
@@ -594,7 +608,7 @@
                 </div>
             </fieldset>
 
-            <fieldset>
+            <fieldset class="collapsed">
                 <legend>glottal source</legend>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
                     <button onclick="document.getElementById('glotFile').click()">Load WAV</button>
@@ -614,7 +628,7 @@
                 </div>
             </fieldset>
 
-            <fieldset>
+            <fieldset class="collapsed">
                 <legend>formants (F4–F6)</legend>
                 <div class="slider-group" onmouseover="ui.updateDesc('F4Freq', '4th formant frequency (Hz) — adds brightness')">
                     <label>F4Freq</label>
@@ -638,7 +652,7 @@
                 </div>
             </fieldset>
 
-            <fieldset>
+            <fieldset class="collapsed">
                 <legend>bandwidth</legend>
                 <div class="slider-group" onmouseover="ui.updateDesc('BwGain1', 'F1 bandwidth gain')">
                     <label>BwGain1</label>
@@ -657,7 +671,7 @@
                 </div>
             </fieldset>
 
-            <fieldset>
+            <fieldset class="collapsed">
                 <legend>nasal</legend>
                 <div class="slider-group" onmouseover="ui.updateDesc('NasalBase', 'Nasal pole base frequency (Hz)')">
                     <label>NasalBase</label>
@@ -676,7 +690,7 @@
                 </div>
             </fieldset>
 
-            <fieldset>
+            <fieldset class="collapsed">
                 <legend>intonation</legend>
                 <div class="slider-group" onmouseover="ui.updateDesc('PitchRange', 'Pitch excursion range (% of baseline)')">
                     <label>PitchRange</label>

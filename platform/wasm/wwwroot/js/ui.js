@@ -88,6 +88,12 @@ window.ui = {
         window.ui.refreshHighlight?.();
     },
 
+    toggleSettings: (open) => {
+        const on = document.body.classList.toggle('settings-open', open);
+        document.getElementById('settingsTab').textContent = on ? 'BASIC' : 'ADVANCED';
+        try { localStorage.setItem('settingsOpen', on ? '1' : '0'); } catch (e) {}
+    },
+
     onSpeechLangChanged: () => {
         try { localStorage.setItem('speechLang', document.getElementById('speechLang').value); } catch (e) {}
         window.ui.applyGreeting();
@@ -977,6 +983,15 @@ window.ui = {
     // Collapse/expand a right-panel section by clicking its legend.
     document.querySelectorAll('.right fieldset > legend').forEach((lg) => {
         lg.addEventListener('click', () => lg.parentElement.classList.toggle('collapsed'));
+    });
+
+    try { if (localStorage.getItem('settingsOpen') === '1') window.ui.toggleSettings(true); } catch (e) {}
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.body.classList.contains('settings-open')) window.ui.toggleSettings(false);
+    });
+    document.addEventListener('click', (e) => {
+        const m = document.querySelector('.speak-export');
+        if (m && m.open && !m.contains(e.target)) m.open = false;
     });
 
     window.addEventListener('hashchange', fromHash);
