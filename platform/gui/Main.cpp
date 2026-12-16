@@ -353,6 +353,17 @@ const char* const kPortugueseVisemes[] = {
 };
 static_assert(sizeof(kVisemes) / sizeof(kVisemes[0]) == 67, "one viseme per phoneme 0-66");
 static_assert(sizeof(kPortugueseVisemes) / sizeof(kPortugueseVisemes[0]) == _PT_KH_ - _PT_AA_ + 1, "PT block");
+// Spanish block ES_AA..ES_YOD
+const char* const kSpanishVisemes[] = {
+    "a_aa_uh", "e", "ax_i_ii", "o", "w_oo_uu_u",                                                   // AA EY IY OW UW
+    "p_b_m", "p_b_m", "t_d_s_z", "t_d_s_z", "n_k_g_ng_y_r", "n_k_g_ng_y_r",                       // P B T D K G
+    "f_v", "f_v", "th_dh", "th_dh", "t_d_s_z", "t_d_s_z",                                         // F V TH DH S Z
+    "sh_zh_ch_jh", "sh_zh_ch_jh", "sh_zh_ch_jh", "sh_zh_ch_jh", "n_k_g_ng_y_r",                   // SH ZH CH JH X
+    "p_b_m", "n_k_g_ng_y_r", "n_k_g_ng_y_r", "n_k_g_ng_y_r",                                       // M N NY NG
+    "l", "l", "n_k_g_ng_y_r", "n_k_g_ng_y_r",                                                     // L LY R RR
+    "n_k_g_ng_y_r", "w_oo_uu_u", "p_b_m", "n_k_g_ng_y_r", "n_k_g_ng_y_r",                        // Y W BETA GAMMA YOD
+};
+static_assert(sizeof(kSpanishVisemes) / sizeof(kSpanishVisemes[0]) == _ES_YOD_ - _ES_AA_ + 1, "ES block");
 
 const char* Viseme(int16_t id) {
 	if(id >= 0 && id < 67) {
@@ -360,6 +371,9 @@ const char* Viseme(int16_t id) {
 	}
 	if(id >= _PT_AA_ && id <= _PT_KH_) {
 		return kPortugueseVisemes[id - _PT_AA_];
+	}
+	if(id >= _ES_AA_ && id <= _ES_YOD_) {
+		return kSpanishVisemes[id - _ES_AA_];
 	}
 	return "sil";
 }
@@ -522,7 +536,7 @@ enum {
 
 class MainFrame : public wxFrame {
 public:
-	MainFrame() : wxFrame(nullptr, wxID_ANY, "SharpVox", wxDefaultPosition, wxSize(1280, 720)) {
+	MainFrame() : wxFrame(nullptr, wxID_ANY, "SharpVox (KonTalk)", wxDefaultPosition, wxSize(1280, 720)) {
 		SetMinSize(wxSize(1000, 600));
 		auto* main	= new wxPanel(this);
 		auto* mainSizer = new wxBoxSizer(wxVERTICAL);
@@ -737,7 +751,7 @@ public:
 		Bind(wxEVT_MENU, [this](wxCommandEvent&) { SelectLanguage("es"); }, ID_LangSpanish);
 		Bind(wxEVT_MENU, [this](wxCommandEvent&) {
 			wxAboutDialogInfo info;
-			info.SetName("SharpVox");
+			info.SetName("SharpVox (KonTalk)");
 			info.SetDescription("Text-to-speech synthesizer");
 			wxAboutBox(info, this);
 		}, wxID_ABOUT);
@@ -773,7 +787,7 @@ private:
 		if(_modified) {
 			name += " *";
 		}
-		SetTitle(name + " - SharpVox");
+		SetTitle(name + " - SharpVox (KonTalk)");
 	}
 
 	void SetDocumentText(const wxString& text) {
@@ -815,7 +829,7 @@ private:
 		if(!_modified || (_currentFile.empty() && inputBox->GetValue().empty())) {
 			return true;
 		}
-		wxMessageDialog dlg(this, "Save changes to the current document?", "SharpVox",
+		wxMessageDialog dlg(this, "Save changes to the current document?", "SharpVox (KonTalk)",
 				    wxYES_NO | wxCANCEL | wxICON_QUESTION);
 		int		  result = dlg.ShowModal();
 		if(result == wxID_CANCEL) {
