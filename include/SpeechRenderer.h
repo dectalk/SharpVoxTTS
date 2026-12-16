@@ -126,6 +126,7 @@ namespace SharpVox {
 		int32_t _vowCoreFrames = 0;
 
 		int32_t _durDoneInPhon = 0;
+		int16_t _tapOpenAv = 0, _tapOpenF1 = 0;
 		int32_t _avOffs = 0, _avDrop = 0;
 		int32_t _curPhonBufIndex = 0;
 		bool	_startingNewPhon = true;

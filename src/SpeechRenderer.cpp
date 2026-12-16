@@ -80,6 +80,9 @@ namespace SharpVox {
 				_startingNewPhon = true;
 			}
 			if(_startingNewPhon) {
+				// voicing and F1 of the preceding sound, used by tap and trill
+				_tapOpenAv = _controlData[kAV];
+				_tapOpenF1 = _controlData[kF1];
 				InitCtrlsForNewPhon();
 				pitchInterp.DoNote(_curPhonBufIndex);
 				_startingNewPhon = false;
@@ -87,6 +90,15 @@ namespace SharpVox {
 
 			int16_t f0 = pitchInterp.Step();
 			InterpolateControls();
+			if(_curPhon == _ES_R_ && _tapOpenAv - 10 > _controlData[kAV]) {
+				// tap is a partial contact, voicing dips about 10 dB but never stops
+				_controlData[kAV] = _tapOpenAv - 10;
+			}
+			if(_curPhon == _ES_RR_ && _durDoneInPhon * kFrameTime % 40 >= 20 && _tapOpenAv > _controlData[kAV]) {
+				// trill alternates 20 ms contacts with 20 ms voiced openings
+				_controlData[kAV] = _tapOpenAv - 2;
+				_controlData[kF1] = _tapOpenF1;
+			}
 			callback(SaveFrame(f0));
 
 			_durDoneInPhon++;
@@ -1302,6 +1314,11 @@ namespace SharpVox {
 						// F1 jumps back as the tap releases
 						headLevel = (last + 2 * cb.curP_START_Targ) / 3;
 						headTime  = 15 / kFrameTime;
+					}
+					if(_prevPhon == _ES_R_ && (_curBlockIndex == kF1 || _curBlockIndex == kAV)) {
+						// Spanish tap releases over 20 ms, a snap back leaves it inaudible
+						headLevel = last;
+						headTime  = 20 / kFrameTime;
 					}
 					if(_prevPhon == _SIL_ && _curPhon == _AX_ && _curBlockIndex == kF1) {
 						// a glottal onset opens with a high F1, a low one reads as DH
