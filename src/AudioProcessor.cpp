@@ -1581,8 +1581,10 @@ namespace SharpVox {
 					static const int16_t kPct[] = {100, 87, 108, 85, 100, 100, 100, 88, 65, 80, 100};
 					ms = ms * kPct[MannerOf(curPhon)] / 100.0;
 				}
-				// trill holds about three tap closures, affricate needs room for its closure
-				if(curPhon == _ES_RR_) {
+				// tap before a consonant holds a contact and release, trill about three closures, affricate room for its closure
+				if(curPhon == _ES_R_ && !VowelAt(i + 1)) {
+					ms += 20.0;
+				} else if(curPhon == _ES_RR_) {
 					ms *= 3.0;
 				} else if(curPhon == _ES_CH_) {
 					ms *= 1.6;

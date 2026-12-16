@@ -94,6 +94,15 @@ namespace SharpVox {
 				// tap is a partial contact, voicing dips about 10 dB but never stops
 				_controlData[kAV] = _tapOpenAv - 10;
 			}
+			if(_curPhon == _ES_R_ && (_nextPhonFlags & kVowelF) == 0) {
+				// tap before a consonant is a firm 15 ms contact then a brief voiced release
+				if(_durDoneInPhon * kFrameTime < 15) {
+					_controlData[kAV] = _tapOpenAv - 18;
+				} else {
+					_controlData[kAV] = _tapOpenAv - 6;
+					_controlData[kF1] = (_controlData[kF1] + _tapOpenF1) / 2;
+				}
+			}
 			if(_curPhon == _ES_RR_ && _durDoneInPhon * kFrameTime % 40 >= 20 && _tapOpenAv > _controlData[kAV]) {
 				// trill alternates 20 ms contacts with 20 ms voiced openings
 				_controlData[kAV] = _tapOpenAv - 2;
