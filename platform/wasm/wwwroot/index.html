@@ -194,13 +194,13 @@
                 <textarea id="inputText" spellcheck="false" placeholder="Enter text to speak...">Hello, my name is KonTalk.</textarea>
             </div>
 
-            <div class="preset-row">
+            <div class="preset-row not-tools">
                 <button class="speak-btn" onclick="ui.speak()">SPEAK</button>
                 <button onclick="ui.stop()">STOP</button>
                 <button id="settingsTab" onclick="ui.toggleSettings()" title="Show or hide all voice settings" style="margin-left:auto;">ADVANCED</button>
             </div>
 
-            <div class="preset-row">
+            <div class="preset-row not-tools">
                 <select id="presetSelect" onchange="ui.onPresetChange(this.value)" style="width:160px;">
                     <option value="baseline">Baseline</option>
                     <option value="dan">Dan</option>

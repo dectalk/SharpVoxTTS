@@ -138,6 +138,8 @@ window.ui = {
 
         document.querySelectorAll('.kl-only').forEach(el => el.style.display = klattsch ? 'block' : 'none');
         document.querySelectorAll('.tools-only').forEach(el => el.style.display = tools ? 'block' : 'none');
+        document.querySelectorAll('.not-tools').forEach(el => el.style.display = tools ? 'none' : '');
+        if (tools) window.ui.toggleSettings(false);
 
         const inputTextArea = document.getElementById('inputText');
         const editorShell = document.getElementById('editorShell');
