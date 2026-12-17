@@ -5,8 +5,8 @@ cd "$(dirname "$0")"
 # Architecture to build: "32" or "64" (defaults to 64)
 ARCH="${1:-64}"
 case "$ARCH" in
-  32|32bit|i686)    BIT=32; CXX="${CXX:-i686-w64-mingw32-g++}" ;;
-  64|64bit|x86_64)  BIT=64; CXX="${CXX:-x86_64-w64-mingw32-g++}" ;;
+  32|32bit|i686)    BIT=32; CC="${CC:-i686-w64-mingw32-gcc}"; CXX="${CXX:-i686-w64-mingw32-g++}" ;;
+  64|64bit|x86_64)  BIT=64; CC="${CC:-x86_64-w64-mingw32-gcc}"; CXX="${CXX:-x86_64-w64-mingw32-g++}" ;;
   *)
     echo "error: unknown architecture '$ARCH' (use '32' or '64')" >&2
     exit 1
@@ -22,7 +22,7 @@ STAGE="${BDIR}/stage"
 SHORT_HASH="${SHORT_HASH:-$(git rev-parse --short HEAD 2>/dev/null || echo local)}"
 
 # build the dll with the requested cross-compiler
-make -j"$(nproc)" CXX="$CXX" BDIR="$BDIR" DLL="$DLL"
+make -j"$(nproc)" CC="$CC" CXX="$CXX" BDIR="$BDIR" DLL="$DLL"
 
 rm -rf "$STAGE"
 mkdir -p "$STAGE/synthDrivers/sharpvox"

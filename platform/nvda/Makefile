@@ -1,5 +1,9 @@
-CC       ?= x86_64-w64-mingw32-gcc
-CXX      ?= x86_64-w64-mingw32-g++
+ifeq ($(origin CC),default)
+CC := x86_64-w64-mingw32-gcc
+endif
+ifeq ($(origin CXX),default)
+CXX := x86_64-w64-mingw32-g++
+endif
 CFLAGS   := -std=c11 -O2 -Wall -I../../include -MMD -MP
 CXXFLAGS := -std=c++11 -O2 -Wall -I../../include \
             -DSHARPVOX_CAPI_EXPORTS -MMD -MP

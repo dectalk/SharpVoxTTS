@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22.0)
 project("sharpvox")
 
 set(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../")
-file(GLOB ENGINE_SOURCES "${REPO_ROOT}/src/*.cpp")
+file(GLOB ENGINE_SOURCES "${REPO_ROOT}/src/*.cpp" "${REPO_ROOT}/src/*.c")
 file(GLOB LIB_SOURCES "${REPO_ROOT}/platform/lib/*.cpp")
 
 include("${REPO_ROOT}/cmake/SharpVoxAssets.cmake")
