@@ -303,12 +303,6 @@ namespace SharpVox {
 		_chorusPhase = _chorusPhaseInc = 0;
 		_Ne_fp = _chorusNe_fp = 655360;
 		_voiceGain_f	      = 0.0f;
-#ifdef SHARPVOX_SAMPLED_GLOT
-		_useSampledGlot = false;
-		_sgNatPitchHz	= 1.0f;
-		_sgPhase	= 0.0f;
-		_sgBufSize	= 0;
-#endif
 
 		_shimmerScale	 = 1.0f;
 		_diploScale	 = 1.0f;
@@ -470,48 +464,7 @@ namespace SharpVox {
 		_voiceGain_f = (vGain > 0) ? (vGain * 1140.0f) : 0.0f;
 	}
 
-#ifdef SHARPVOX_SAMPLED_GLOT
-
-	void Synthesizer::SetGlottalSample(const float* pcm, int32_t length,
-						  int32_t srcRate, float naturalPitchHz) {
-		float	ratio  = (float)_sampleRate / (float)srcRate;
-		int32_t outLen = std::max((int32_t)2, (int32_t)roundf((float)length * ratio));
-		_sgBuf.resize(outLen);
-		float invRatio = 1.0f / ratio;
-		for(int32_t i = 0; i < outLen; i++) {
-			float	srcPos = (float)i * invRatio;
-			int32_t s0     = (int32_t)srcPos;
-			int32_t s1     = std::min(s0 + 1, length - 1);
-			float	frac   = srcPos - (float)s0;
-			_sgBuf[i]      = pcm[s0] + frac * (pcm[s1] - pcm[s0]);
-		}
-		float maxAbs = 0.0f;
-		for(float v : _sgBuf) {
-			float a = v < 0 ? -v : v;
-			if(a > maxAbs) maxAbs = a;
-		}
-		if(maxAbs > 0.0f) {
-			float inv = 0.5f / maxAbs;
-			for(float& v : _sgBuf) v *= inv;
-		}
-		_sgNatPitchHz	= (naturalPitchHz > 0.0f) ? naturalPitchHz : 1.0f;
-		_sgBufSize	= outLen;
-		_sgPhase	= 0.0f;
-		_useSampledGlot = true;
-	}
-
-	void Synthesizer::ClearGlottalSample() {
-		_useSampledGlot = false;
-		_sgBuf.clear();
-		_sgBuf.shrink_to_fit();
-		_sgBufSize = 0;
-		_sgPhase   = 0.0f;
-	}
-
-#endif // SHARPVOX_SAMPLED_GLOT
-
 	//  AdjFormant / NextNoise
-
 	int16_t Synthesizer::AdjFormant(int16_t pitch, int32_t formant) {
 		if(LarynxOffset == 0 && PharyngealAmt == 0 && LipRounding == 0) return pitch;
 		int32_t hz = PitchToHz(pitch) + LarynxOffset;
@@ -681,9 +634,6 @@ namespace SharpVox {
 			_cycleCount	 = 0;
 			_fryStallSamples = 0;
 			_diploPhase	 = 0;
-#ifdef SHARPVOX_SAMPLED_GLOT
-			_sgPhase = 0.0f;
-#endif
 			_sgD1 = _sgD2 = 0;
 			_f1D1 = _f1D2 = _f2D1 = _f2D2 = _f3D1 = _f3D2 = _f4D1 = _f4D2 = _f5cD1 = _f5cD2 = _f6cD1 = _f6cD2 = 0;
 			_f7cD1 = _f7cD2 = _f8cD1 = _f8cD2 = 0;
@@ -1102,37 +1052,17 @@ namespace SharpVox {
 					float	fryFactor = (FryAmount > 0) ? std::max(0.05f, 1.0f - FryAmount * 0.003f) : 1.0f;
 					int32_t effNe	  = (int32_t)(_Ne_fp * fryFactor);
 
-#ifdef SHARPVOX_SAMPLED_GLOT
-					if(_useSampledGlot && _sgBufSize > 0) {
-						_sgPhase += SgPitchShift ? (float)effF0Hz / _sgNatPitchHz : 1.0f;
-						if(_sgPhase >= (float)_sgBufSize) _sgPhase -= (float)_sgBufSize;
-						int32_t idx  = (int32_t)_sgPhase;
-						float	frac = _sgPhase - (float)idx;
-						int32_t idx1 = idx + 1 < _sgBufSize ? idx + 1 : 0;
-						float	s    = _sgBuf[idx] + frac * (_sgBuf[idx1] - _sgBuf[idx]);
-						glotSample   = s * _voiceGain_f;
-					} else
-#endif
-					{
-						int32_t phi = (int32_t)_glotPhase;
-						glotSample  = GlotPulseBL(phi, effNe, _glotPhaseInc) * _voiceGain_f;
-					}
-#ifdef SHARPVOX_SAMPLED_GLOT
-					if(VoiceChorus != 0 && !_useSampledGlot) {
-#else
+
+					int32_t phi = (int32_t)_glotPhase;
+					glotSample  = GlotPulseBL(phi, effNe, _glotPhaseInc) * _voiceGain_f;
 					if(VoiceChorus != 0) {
-#endif
 						_chorusPhase   = (_chorusPhaseInc + _chorusPhase) & 0xFFFFFF;
 						int32_t phi2   = (int32_t)_chorusPhase;
 						float	chorus = GlotPulseBL(phi2, _chorusNe_fp, _chorusPhaseInc) * _voiceGain_f;
 						glotSample     = (glotSample + chorus) * 0.5f;
 					}
 
-#ifdef SHARPVOX_SAMPLED_GLOT
-					if(Diplophonia > 0 && !_useSampledGlot) {
-#else
 					if(Diplophonia > 0) {
-#endif
 						_diploPhase  = (_diploPhase + (_glotPhaseInc >> 1)) & 0xFFFFFF;
 						int32_t phiD = _diploPhase;
 						glotSample += GlotPulseBL(phiD, effNe, _glotPhaseInc >> 1) * _voiceGain_f * (Diplophonia * 0.007f);

@@ -616,22 +616,6 @@ public:
         return s;
     }
 
-#ifdef SHARPVOX_SAMPLED_GLOT
-    void SetGlottalSample(emscripten::val floatArray, int32_t srcRate, float naturalPitchHz) {
-        int32_t len = floatArray["length"].as<int32_t>();
-        std::vector<float> pcm(len);
-        auto view = emscripten::val(emscripten::typed_memory_view(len, pcm.data()));
-        view.call<void>("set", floatArray);
-        _speaker.SetGlottalSample(pcm.data(), len, srcRate, naturalPitchHz);
-    }
-    void ClearGlottalSample() {
-        _speaker.ClearGlottalSample();
-    }
-    void SetGlottalPitchShift(bool enabled) {
-        _speaker.SetGlottalPitchShift(enabled);
-    }
-#endif
-
     void HandleImport(const std::string& json) {
         if (json.empty()) return;
         try {
@@ -864,10 +848,5 @@ EMSCRIPTEN_BINDINGS(sharpvox_interop) {
         .function("PhonemizeWords",  &SharpVoxInterop::PhonemizeWords)
         .function("ExportVideo",     &SharpVoxInterop::ExportVideo)
         .function("RenderBuffer",    &SharpVoxInterop::RenderBuffer)
-#ifdef SHARPVOX_SAMPLED_GLOT
-        .function("SetGlottalSample",     &SharpVoxInterop::SetGlottalSample)
-        .function("ClearGlottalSample",   &SharpVoxInterop::ClearGlottalSample)
-        .function("SetGlottalPitchShift", &SharpVoxInterop::SetGlottalPitchShift)
-#endif
         ;
 }
