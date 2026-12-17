@@ -585,10 +585,12 @@ public:
 		inputBox->SetName("Text to speak");
 		inputBox->SetHelpText("Type the text to speak");
 		inputBox->Bind(wxEVT_TEXT, [this](wxCommandEvent& ev) {
-			UpdateInputFont();
-			if(!_loading) {
-				_modified = true;
-				UpdateTitle();
+			if(!_updatingFont) {
+				UpdateInputFont();
+				if(!_loading) {
+					_modified = true;
+					UpdateTitle();
+				}
 			}
 			ev.Skip();
 		});
@@ -830,8 +832,9 @@ private:
 	wxFont	    _japaneseFont;
 	wxTimer     _timer;
 	wxString    _currentFile;
-	bool	    _modified = false;
-	bool	    _loading  = false;
+	bool	    _modified    = false;
+	bool	    _loading     = false;
+	bool	    _updatingFont = false;
 
 	void UpdateTitle() {
 		wxString name = _currentFile.empty() ? wxString("Untitled") : wxFileName(_currentFile).GetFullName();
@@ -842,12 +845,14 @@ private:
 	}
 
 	void UpdateInputFont() {
-		if(!inputBox) {
+		if(!inputBox || _updatingFont) {
 			return;
 		}
 		const wxFont& font = ContainsJapanese(inputBox->GetValue()) ? _japaneseFont : _primaryFont;
 		if(inputBox->GetFont().GetFaceName() != font.GetFaceName()) {
+			_updatingFont = true;
 			inputBox->SetFont(font);
+			_updatingFont = false;
 		}
 	}
 
