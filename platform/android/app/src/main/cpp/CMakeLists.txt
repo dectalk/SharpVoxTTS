@@ -22,7 +22,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PUBLIC
 )
 
 target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE
-        -std=c++17
+        $<$<COMPILE_LANGUAGE:CXX>:-std=c++17>
         -DNO_FILESYSTEM
 )
 
