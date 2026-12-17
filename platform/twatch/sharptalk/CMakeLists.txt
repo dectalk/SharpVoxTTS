@@ -15,7 +15,7 @@ idf_component_register(
         "${ROOT}/src/Phonemizer.cpp"
         "${ROOT}/src/LetterToSoundFlite.cpp"
         "${ROOT}/src/DictionaryReader.cpp"
-        "${ROOT}/src/AssetArchive.cpp"
+        "${ROOT}/src/AssetArchive.c"
         "${ROOT}/src/JapaneseTokenizer.cpp"
         "${ROOT}/src/JapaneseAccent.cpp"
         "${ROOT}/src/PortugueseParser.cpp"
@@ -35,5 +35,6 @@ idf_component_register(
 )
 
 target_compile_options(${COMPONENT_LIB} PRIVATE
-    "-std=c++17" "-fexceptions" "-fno-rtti" "-O3" "-ffast-math")
+    $<$<COMPILE_LANGUAGE:CXX>:"-std=c++17" "-fexceptions" "-fno-rtti" "-O3" "-ffast-math">
+    $<$<COMPILE_LANGUAGE:C>:"-std=c11" "-O3" "-ffast-math">)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE _HAS_EXCEPTIONS=1)

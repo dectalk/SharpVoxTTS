@@ -1,3 +1,4 @@
+CC ?= cc
 CXX ?= g++
 ROOT := ../..
 TARGET ?= native
@@ -18,10 +19,11 @@ WX_CONFIG ?= wx-config
 LDLIBS := $(shell $(WX_CONFIG) --libs core,base) -pthread -ldl -lm
 endif
 
+CFLAGS := -std=c11 -O2 -Wall -MMD -MP -I$(ROOT)/include
 CXXFLAGS := -std=c++17 -O2 -Wall -pthread -MMD -MP -I$(ROOT)/include $(shell $(WX_CONFIG) --cxxflags)
 
-ENGINE_SRCS := $(ROOT)/platform/lib/SharpVox.cpp $(wildcard $(ROOT)/src/*.cpp)
-ENGINE_OBJS := $(patsubst $(ROOT)/%.cpp,$(OBJ)/engine/%.o,$(ENGINE_SRCS))
+ENGINE_SRCS := $(ROOT)/platform/lib/SharpVox.cpp $(wildcard $(ROOT)/src/*.cpp) $(wildcard $(ROOT)/src/*.c)
+ENGINE_OBJS := $(patsubst $(ROOT)/%.c,$(OBJ)/engine/%.o,$(patsubst $(ROOT)/%.cpp,$(OBJ)/engine/%.o,$(ENGINE_SRCS)))
 GUI_OBJS := $(OBJ)/Main.o
 
 ASSETS := $(wildcard $(ROOT)/data/assets/*)
@@ -48,6 +50,10 @@ $(OBJ)/Main.o: Main.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 # Engine sources stay free of wx flags
+$(OBJ)/engine/%.o: $(ROOT)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
 $(OBJ)/engine/%.o: $(ROOT)/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) -std=c++17 -O2 -Wall -MMD -MP -I$(ROOT)/include -c $< -o $@

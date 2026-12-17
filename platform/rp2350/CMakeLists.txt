@@ -56,7 +56,7 @@ add_executable(sharptalk_demo
     ${ROOT}/src/Phonemizer.cpp
     ${ROOT}/src/LetterToSoundFlite.cpp
     ${ROOT}/src/DictionaryReader.cpp
-    ${ROOT}/src/AssetArchive.cpp
+    ${ROOT}/src/AssetArchive.c
     ${ROOT}/src/JapaneseTokenizer.cpp
     ${ROOT}/src/JapaneseAccent.cpp
     ${ROOT}/src/PortugueseParser.cpp

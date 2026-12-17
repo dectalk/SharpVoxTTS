@@ -12,7 +12,7 @@ namespace SharpVox {
 	static const uint32_t kMaxUnknownGroup = 24;
 
 	bool JapaneseTokenizer::Init() {
-		Asset dict = AssetArchive::Find("japanese.dict");
+		Asset dict = Asset_Find("japanese.dict");
 		return dict.data != nullptr && s_dict.Load(dict.data, dict.size);
 	}
 

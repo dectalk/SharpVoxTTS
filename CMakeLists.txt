@@ -5,7 +5,7 @@ include(GNUInstallDirs)
 
 option(SHARPVOX_INSTALL "Generate install rules for sharpvox" ${PROJECT_IS_TOP_LEVEL})
 
-file(GLOB SOURCES src/*.cpp platform/lib/*.cpp)
+file(GLOB SOURCES src/*.cpp src/*.c platform/lib/*.cpp)
 include(cmake/SharpVoxAssets.cmake)
 list(APPEND SOURCES ${SHARPVOX_ASSETS_SOURCE})
 

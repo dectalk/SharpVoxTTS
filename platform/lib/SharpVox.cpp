@@ -18,7 +18,7 @@ static std::function<const uint8_t*(const std::string&, size_t&)> MakeSymbolsLoo
 }
 
 static TtsEngine MakeEngine(const VoiceData& voice, int32_t sampleRate) {
-    Asset dict = AssetArchive::Find("english.dict");
+    Asset dict = Asset_Find("english.dict");
     return TtsEngine(voice, dict.data, dict.size, MakeSymbolsLookup(), sampleRate);
 }
 

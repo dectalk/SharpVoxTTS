@@ -49,7 +49,7 @@ namespace SharpVox {
 
 		Model LoadModel() {
 			Model model;
-			Asset asset = AssetArchive::Find("flite.lts");
+			Asset asset = Asset_Find("flite.lts");
 			if(asset.data == nullptr || asset.size < kHeaderBytes || std::memcmp(asset.data, "FLT1", 4) != 0) {
 				return model;
 			}

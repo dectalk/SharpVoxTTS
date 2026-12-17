@@ -371,7 +371,7 @@ int main(int argc, char* argv[]) {
         sampleRate = 11025;
     }
 
-    Asset dict = AssetArchive::Find("english.dict");
+    Asset dict = Asset_Find("english.dict");
     TtsEngine* engine = nullptr;
     try {
         engine = new TtsEngine(voice,

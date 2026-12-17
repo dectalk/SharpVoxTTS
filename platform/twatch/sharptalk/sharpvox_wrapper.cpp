@@ -16,7 +16,7 @@ void sharpvox_init(void) {
         return SharpVox::LibraryData::FindSymbol(key.c_str(), sz);
     };
 
-    SharpVox::Asset dict = SharpVox::AssetArchive::Find("english.dict");
+    Asset dict = Asset_Find("english.dict");
     s_engine = std::make_unique<SharpVox::TtsEngine>(
         dict.data, dict.size,
         symbolsTable,
