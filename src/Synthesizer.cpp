@@ -12,9 +12,9 @@
 namespace SharpVox {
 
 	namespace {
-		constexpr int kProfS = IdentityProfiles::kSolveBins;
-		constexpr int kProfN = IdentityProfiles::kNumBins;
-		constexpr int kStep  = IdentityProfiles::kSolveStep;
+		constexpr int kProfS = IdentityProfiles_kSolveBins;
+		constexpr int kProfN = IdentityProfiles_kNumBins;
+		constexpr int kStep  = IdentityProfiles_kSolveStep;
 
 		struct LpcSection {
 			float b0, b1, b2, a1, a2;
@@ -706,20 +706,20 @@ namespace SharpVox {
 			nzTC_q = -_npC;
 		}
 
-		const int8_t(*idProf)[kProfN] = IdentityProfiles::Get(IdentityProfile);
-		const int8_t* idCap	    = IdentityProfiles::GetCap(IdentityProfile);
+		const int8_t(*idProf)[kProfN] = IdentityProfiles_Get(IdentityProfile);
+		const int8_t* idCap	    = IdentityProfiles_GetCap(IdentityProfile);
 		if(idProf) {
 			float	 a    = expf(-(float)SampFrameLen / (_sampleRate * 0.04f));
-			uint16_t bits = (frame.Phon >= 0 && frame.Phon < IdentityProfiles::kNumPhonFeatures) ? IdentityProfiles::kPhonFeatures[frame.Phon] : 0;
-			for(int k = 0; k < IdentityProfiles::kNumFeatures; ++k) _idFeat[k] = a * _idFeat[k] + (1.0f - a) * (float)((bits >> k) & 1);
+			uint16_t bits = (frame.Phon >= 0 && frame.Phon < IdentityProfiles_kNumPhonFeatures) ? IdentityProfiles_kPhonFeatures[frame.Phon] : 0;
+			for(int k = 0; k < IdentityProfiles_kNumFeatures; ++k) _idFeat[k] = a * _idFeat[k] + (1.0f - a) * (float)((bits >> k) & 1);
 
 			// Fant higher-pole correction for neutral tract modes (2n-1)*500 Hz above F8, plus open-phase noise high-pass at 3 kHz
 			if(_idHpcRate != _sampleRate) {
 				_idHpcRate = _sampleRate;
 				// constant bin spacing and pole density in Hz, so the fit resolves the same detail at any rate
-				double span = 0.5 * _sampleRate / IdentityProfiles::kMaxHz;
+				double span = 0.5 * _sampleRate / IdentityProfiles_kMaxHz;
 				_idN	    = std::max(2, (int)std::lround((kProfS - 1) * span) + 1);
-				_idP	    = std::max(2, (int)std::lround(IdentityProfiles::kLpcOrder * span));
+				_idP	    = std::max(2, (int)std::lround(IdentityProfiles_kLpcOrder * span));
 				_idTrig.assign(4 * _idN, 0.0f);
 				_idCorr.assign(_idN, 0.0f);
 				_idLm.assign(_idN, 0.0f);
@@ -757,14 +757,14 @@ namespace SharpVox {
 			float* corr = _idCorr.data();
 			const int n = _idN;
 			for(int i = 0; i < kProfN; i += kStep) {
-				float c = idProf[IdentityProfiles::kNumFeatures][i];
-				for(int k = 0; k < IdentityProfiles::kNumFeatures; ++k) c += _idFeat[k] * idProf[k][i];
-				c      = std::min(c, (float)idCap[i]) * IdentityProfiles::kDbStep;
+				float c = idProf[IdentityProfiles_kNumFeatures][i];
+				for(int k = 0; k < IdentityProfiles_kNumFeatures; ++k) c += _idFeat[k] * idProf[k][i];
+				c      = std::min(c, (float)idCap[i]) * IdentityProfiles_kDbStep;
 				tab[i] = frame.Av > 0 ? c : 0.0f;
 			}
 			// profile grid spans 0 to kMaxHz, engine grid spans 0 to Nyquist
 			for(int j = 0; j < n; ++j) {
-				float x = (0.5f * _sampleRate * j / (n - 1)) / IdentityProfiles::kMaxHz * (kProfS - 1);
+				float x = (0.5f * _sampleRate * j / (n - 1)) / IdentityProfiles_kMaxHz * (kProfS - 1);
 				int   i = (int)x;
 				corr[j] = i >= kProfS - 1 ? 0.0f : tab[kStep * i] + (x - i) * (tab[kStep * (i + 1)] - tab[kStep * i]);
 			}
@@ -1177,7 +1177,7 @@ namespace SharpVox {
 							_lpcSt[i] = _lpcK[i] * f + _lpcSt[i - 1];
 						}
 						_lpcSt[0]   = f;
-						cascadeOutF = f * IdentityProfiles::GetGain(IdentityProfile);
+						cascadeOutF = f * IdentityProfiles_GetGain(IdentityProfile);
 						{
 							// Piriform fossae, one antiresonance per side at c/4D (Dang & Honda 1997), broad pole keeps DC gain at 1
 							if(_pfRate != _sampleRate) {

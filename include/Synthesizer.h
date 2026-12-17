@@ -161,7 +161,7 @@ namespace SharpVox {
 		int32_t _pfRate	   = 0;
 		float _lpcDg				      = 0.0f;
 		int32_t _idSolveCount			      = 0;
-		float	_idFeat[IdentityProfiles::kNumFeatures] = {};
+		float	_idFeat[IdentityProfiles_kNumFeatures] = {};
 		// solve grid size and LPC order follow the rate, buffers sized to match
 		int32_t _idN				= 0;
 		int32_t _idP				= 0;

@@ -1,43 +1,57 @@
-#pragma once
+#ifndef SHARPVOX_IDENTITY_PROFILES_H
+#define SHARPVOX_IDENTITY_PROFILES_H
 
-#include <cstdint>
+#include <stdint.h>
 
 // Solve reads every Nth table bin, 2 halves the per-frame cost with no audible change
 #ifndef SVX_ID_BIN_STEP
 #define SVX_ID_BIN_STEP 1
 #endif
 
-namespace SharpVox {
+// Voice identity as spectral corrections keyed on articulatory features rather than phonemes
+enum {
+	IdentityProfiles_kNumFeatures = 13,
+	IdentityProfiles_kNumTerms    = IdentityProfiles_kNumFeatures + 1, // features then bias
+	IdentityProfiles_kNumBins     = 257,
+	IdentityProfiles_kLpcOrder    = 28,
+	IdentityProfiles_kSolveStep   = SVX_ID_BIN_STEP,
+	IdentityProfiles_kSolveBins   = (IdentityProfiles_kNumBins - 1) / IdentityProfiles_kSolveStep + 1
+};
 
-	// Voice identity as spectral corrections keyed on articulatory features rather than phonemes
-	struct IdentityProfiles {
-		static constexpr int   kNumFeatures = 13;
-		static constexpr int   kNumTerms    = kNumFeatures + 1; // features then bias
-		static constexpr int   kNumBins	    = 257;
-		static constexpr float kMaxHz	    = 12000.0f;
-		static constexpr int   kLpcOrder    = 28;
-		static constexpr int   kSolveStep   = SVX_ID_BIN_STEP;
-		static constexpr int   kSolveBins   = (kNumBins - 1) / kSolveStep + 1;
-		static_assert((kNumBins - 1) % kSolveStep == 0, "SVX_ID_BIN_STEP must divide kNumBins - 1");
+#ifdef __cplusplus
+static_assert((IdentityProfiles_kNumBins - 1) % IdentityProfiles_kSolveStep == 0,
+              "SVX_ID_BIN_STEP must divide IdentityProfiles_kNumBins - 1");
+#else
+_Static_assert((IdentityProfiles_kNumBins - 1) % IdentityProfiles_kSolveStep == 0,
+               "SVX_ID_BIN_STEP must divide IdentityProfiles_kNumBins - 1");
+#endif
 
-		// Feature bits per phoneme ID, in order front back high low round rhotic lateral nasal glide stop fricative voiced vowel
-		static const uint16_t kPhonFeatures[];
-		static const int      kNumPhonFeatures;
+#define IdentityProfiles_kMaxHz 12000.0f
+// Tables in steps of IdentityProfiles_kDbStep dB
+#define IdentityProfiles_kDbStep 0.25f
 
-		// Tables in steps of kDbStep dB
-		static constexpr float kDbStep = 0.25f;
+#ifdef __cplusplus
+extern "C" {
+#endif
 
-		static const int8_t kDan[kNumTerms][kNumBins];
-		static const int8_t kDanCap[kNumBins];
+// Feature bits per phoneme ID, in order front back high low round rhotic lateral nasal glide stop fricative voiced vowel
+extern const uint16_t IdentityProfiles_kPhonFeatures[];
+extern const int      IdentityProfiles_kNumPhonFeatures;
 
-		// Correction table for a profile ID, nullptr for none
-		static const int8_t (*Get(int16_t id))[kNumBins];
+extern const int8_t IdentityProfiles_kDan[IdentityProfiles_kNumTerms][IdentityProfiles_kNumBins];
+extern const int8_t IdentityProfiles_kDanCap[IdentityProfiles_kNumBins];
 
-		// Per-bin upper bound for the summed correction, keeps rare feature combinations in trained range
-		static const int8_t* GetCap(int16_t id);
+// Correction table for a profile ID, NULL for none
+const int8_t (*IdentityProfiles_Get(int16_t id))[IdentityProfiles_kNumBins];
 
-		// Output trim for headroom
-		static float GetGain(int16_t id);
-	};
+// Per-bin upper bound for the summed correction, keeps rare feature combinations in trained range
+const int8_t* IdentityProfiles_GetCap(int16_t id);
 
-} // namespace SharpVox
+// Output trim for headroom
+float IdentityProfiles_GetGain(int16_t id);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // SHARPVOX_IDENTITY_PROFILES_H
