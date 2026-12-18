@@ -624,7 +624,7 @@ window.ui = {
         specCanvas.getContext('2d').putImageData(new ImageData(specRgba, W, H), 0, 0);
 
         const lipsyncMode = document.getElementById('lipsyncMode')?.value ?? 'ziofox';
-        const modelUrls = { ziofox: 'FoxHead.glb', ziowolf: 'WolfHead.glb', ziokitsune: 'KitsuneHead.glb', ziogoat: 'GoatHead.glb', zioredpanda: 'RedPandaHead.glb', ziodeer: 'ZioDeer.glb', ziocat: 'ZioCat.glb' };
+        const modelUrls = { ziofox: 'FoxHead.glb', ziokitsune: 'KitsuneHead.glb' };
         if (modelUrls[lipsyncMode]) {
             if (!window.lipsyncRenderer) await import('./LipsyncRenderer.js');
             await window.lipsyncRenderer?.loadModel(modelUrls[lipsyncMode]);
