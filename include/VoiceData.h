@@ -36,9 +36,9 @@ namespace SharpVox {
 		int16_t LipRounding   = 0;  // -100=spread (F1 up,F2++,F3 up), 0=neutral, +100=rounded (F1 dn,F2--,F3 dn)
 		int16_t OnsetHardness = 50; // 0=soft breathy onset (slow ramp), 50=natural, 100=hard glottal attack (instant)
 
-		int16_t F4Freq = 3550;
+		int16_t F4Freq = 3300;
 		int16_t F4BW   = 260;
-		int16_t F5Freq = 4500;
+		int16_t F5Freq = 3650;
 		int16_t F5BW   = 330;
 
 		int16_t NasalBase = 330;
