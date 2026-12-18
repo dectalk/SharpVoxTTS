@@ -15,6 +15,10 @@ WIN_DEPS ?= build/win-deps
 BIN := sharpvox-gui.exe
 WX_CONFIG := $(WIN_DEPS)/bin/wx-config
 LDLIBS := $(shell $(WX_CONFIG) --libs core,base) -static -static-libgcc -static-libstdc++ -pthread
+WINDRES ?= x86_64-w64-mingw32-windres
+WX_RC := $(WIN_DEPS)/include/wx-3.4/wx/msw/wx.rc
+WX_RC_FLAGS := $(filter -I% -D%,$(shell $(WX_CONFIG) --cxxflags))
+RES_OBJ := $(OBJ)/wx_rc.o
 else
 WX_CONFIG ?= wx-config
 LDLIBS := $(shell $(WX_CONFIG) --libs core,base) -pthread -ldl -lm
@@ -37,6 +41,9 @@ ASSETS_DEF := -DSHARPVOX_ASSETS_PATH='"$(abspath $(ASSETS_TAR))"'
 endif
 
 OBJS := $(GUI_OBJS) $(ENGINE_OBJS) $(ASSETS_OBJ)
+ifeq ($(TARGET),windows)
+OBJS += $(RES_OBJ)
+endif
 
 .PHONY: all clean
 .DELETE_ON_ERROR:
@@ -66,6 +73,12 @@ $(ASSETS_TAR): $(ASSETS) $(ROOT)/data/pack.py
 $(ASSETS_OBJ): $(ROOT)/data/assets.S $(ASSETS_TAR)
 	@mkdir -p $(dir $@)
 	$(CXX) -c $< $(ASSETS_DEF) -o $@
+
+ifeq ($(TARGET),windows)
+$(RES_OBJ): $(WX_RC)
+	@mkdir -p $(dir $@)
+	$(WINDRES) $(WX_RC_FLAGS) $< $@
+endif
 
 clean:
 	rm -rf $(BUILD) $(BIN)
