@@ -41,6 +41,7 @@ namespace SharpVox {
 		uint8_t TremDepth;
 		uint8_t TremRate;
 		uint8_t Drive = 100; // subglottal pressure, percent of a full breath
+		uint8_t Singing = 0; // 1 for TextCommands singing and Klattsch frames
 	};
 
 	// Converts Hz to log-domain pitch code to allow integer formant arithmetic.

@@ -969,8 +969,10 @@ namespace SharpVox {
 				_f0FrameHz = frame.F0 > 0
 						 ? 25.0f * (float)(1 << ((frame.F0 & 0xF00) >> 8)) * std::pow(2.0f, (frame.F0 & 0xFF) / 256.0f)
 						 : 0.0f;
-				// lower drive lowers pitch
-				_f0FrameHz *= 1.0f - 0.35f * (1.0f - _psDrive);
+				// lower drive lowers pitch in speech, but singing keeps the written pitch
+				if(!frame.Singing) {
+					_f0FrameHz *= 1.0f - 0.35f * (1.0f - _psDrive);
+				}
 			}
 			float f0Hz = _f0FrameHz;
 			if(_f0PrevHz > 0.0f && _f0FrameHz > 0.0f) {

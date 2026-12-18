@@ -511,6 +511,7 @@ namespace SharpVox {
 		f.VibRate    = (uint8_t)(_curKlattsch[kVibRIdx] >> 16);
 		f.TremDepth  = (uint8_t)(_curKlattsch[kTremDIdx] >> 16);
 		f.TremRate   = (uint8_t)(_curKlattsch[kTremRIdx] >> 16);
+		f.Singing    = (_plan && _plan->Pitch.Singing != 0) ? 1 : 0;
 
 		// Pressure decays 0.3 dB/s of level while speaking. A pause long enough to inhale refills it, a shorter one
 		// lets the speaker rebuild it to 97%. It is released over the last 150 ms before any pause, down to 36% (Strik and Boves 1995),
