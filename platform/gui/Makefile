@@ -9,6 +9,7 @@ BIN := sharpvox-gui
 PYTHON ?= python3
 
 ifeq ($(TARGET),windows)
+CC := x86_64-w64-mingw32-gcc
 CXX := x86_64-w64-mingw32-g++
 WIN_DEPS ?= build/win-deps
 BIN := sharpvox-gui.exe

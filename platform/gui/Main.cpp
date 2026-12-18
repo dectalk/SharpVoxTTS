@@ -1,8 +1,8 @@
 #include <wx/wx.h>
 #include <wx/aboutdlg.h>
+#include <wx/dcbuffer.h>
 #include <wx/filedlg.h>
 #include <wx/filename.h>
-#include <wx/generic/statbmpg.h>
 #include <wx/imagtga.h>
 #include <wx/msgdlg.h>
 #include <wx/statline.h>
@@ -128,8 +128,8 @@ void forceStop() {
 			buffers.erase(buffers.begin());
 		}
 	}
-	ma_mutex_unlock(&speaking);
 	total_samples = 0;
+	ma_mutex_unlock(&speaking);
 }
 
 static bool is_speaking() {
@@ -422,10 +422,41 @@ static void SetFontRecursive(wxWindow* window, const wxFont& font) {
 // wx widgets
 wxTextCtrl*	inputBox    = nullptr;
 wxStaticText*	statusText  = nullptr;
-wxGenericStaticBitmap* visemeImage = nullptr;
 wxStaticText*	rateText    = nullptr;
 wxStaticText*	volumeText  = nullptr;
 std::map<std::string, wxBitmap> visemeBitmaps;
+
+wxPanel*	visemeImage = nullptr;
+static wxBitmap visemeBmp, visemeScaled;
+static wxSize	visemeScaledFor;
+
+static void SetViseme(const wxBitmap& b) {
+	visemeBmp    = b;
+	visemeScaled = wxBitmap();
+	visemeImage->Refresh(false);
+}
+
+static void OnVisemePaint(wxPaintEvent&) {
+	wxAutoBufferedPaintDC dc(visemeImage);
+	dc.SetBackground(wxBrush(visemeImage->GetParent()->GetBackgroundColour()));
+	dc.Clear();
+	wxSize s = visemeImage->GetClientSize();
+	if(!visemeBmp.IsOk() || s.x < 1 || s.y < 1) {
+		return;
+	}
+	if(!visemeScaled.IsOk() || visemeScaledFor != s) {
+		double kx = (double)s.x / visemeBmp.GetWidth();
+		double ky = (double)s.y / visemeBmp.GetHeight();
+		double k  = kx < ky ? kx : ky;
+		int    w  = (int)(visemeBmp.GetWidth() * k);
+		int    h  = (int)(visemeBmp.GetHeight() * k);
+		if(w < 1) w = 1;
+		if(h < 1) h = 1;
+		visemeScaled	= wxBitmap(visemeBmp.ConvertToImage().Scale(w, h, wxIMAGE_QUALITY_HIGH));
+		visemeScaledFor = s;
+	}
+	dc.DrawBitmap(visemeScaled, (s.x - visemeScaled.GetWidth()) / 2, (s.y - visemeScaled.GetHeight()) / 2, true);
+}
 
 int16_t shownPhon = -1;
 
@@ -444,8 +475,7 @@ void ShowPhoneme(int16_t id) {
 			}
 		}
 		if(it != visemeBitmaps.end()) {
-			visemeImage->SetBitmap(it->second);
-			visemeImage->GetParent()->Layout();
+			SetViseme(it->second);
 		}
 	}
 }
@@ -528,11 +558,11 @@ void Speak() {
 	int gen	     = generation.load();
 	talking	     = true;
 	synthesizing = true;
-			worker	     = std::thread([speechText = SpeechText(text), gen]() {
-			ChunkCtx ctx{gen};
-			Speaker().SpeakWithEvents(speechText, OnChunk, &ctx);
-			synthesizing = false;
-		});
+	worker	     = std::thread([speechText = SpeechText(text), gen]() {
+		ChunkCtx ctx{gen};
+		Speaker().SpeakWithEvents(speechText, OnChunk, &ctx);
+		synthesizing = false;
+	});
 }
 
 // last entry at or before t, -1 before the first
@@ -647,9 +677,10 @@ public:
 		_scroll->SetValue(settings.scroll);
 		sideSizer->Add(_scroll, 0, wxLEFT | wxRIGHT | wxBOTTOM, 8);
 
-		visemeImage = new wxGenericStaticBitmap(side, wxID_ANY, wxBitmap(kSidebarWidth, kSidebarWidth), wxDefaultPosition, wxSize(kSidebarWidth, kSidebarWidth));
-		visemeImage->SetScaleMode(wxStaticBitmap::Scale_AspectFit);
+		visemeImage = new wxPanel(side, wxID_ANY, wxDefaultPosition, wxSize(kSidebarWidth, kSidebarWidth), wxFULL_REPAINT_ON_RESIZE);
+		visemeImage->SetBackgroundStyle(wxBG_STYLE_PAINT);
 		visemeImage->SetMinSize(wxSize(1, 1));
+		visemeImage->Bind(wxEVT_PAINT, OnVisemePaint);
 		sideSizer->Add(visemeImage, 1, wxEXPAND | wxTOP | wxBOTTOM, 8);
 
 		side->SetSizer(sideSizer);
@@ -1035,6 +1066,8 @@ public:
 		wxImage::AddHandler(new wxTGAHandler);
 #endif
 
+		ma_mutex_init(&speaking);
+
 		// audio setup
 		config = ma_device_config_init(ma_device_type_playback);
 		config.playback.format = ma_format_s16;
@@ -1045,7 +1078,6 @@ public:
 		if(ma_device_init(NULL, &config, &device) != MA_SUCCESS || ma_device_start(&device) != MA_SUCCESS) {
 			return false;
 		}
-		ma_mutex_init(&speaking);
 
 		volume = settings.volume;
 
