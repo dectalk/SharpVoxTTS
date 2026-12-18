@@ -523,22 +523,7 @@ window.ui = {
             if (json) window.sharpVox?.HandleImport(json);
             return;
         }
-        if (val === 'baseline') {
-            window.sharpVox?.OnPresetChange(val);
-        } else {
-            try {
-                const resp = await fetch(`voices/${val}.json`);
-                if (resp.ok) {
-                    const json = await resp.text();
-                    window.sharpVox?.HandleImport(json);
-                } else {
-                    // Fallback to C# hardcoded presets if fetch fails (like whisper)
-                    window.sharpVox?.OnPresetChange(val);
-                }
-            } catch (e) {
-                window.sharpVox?.OnPresetChange(val);
-            }
-        }
+        window.sharpVox?.OnPresetChange(val);
     },
 
     toggleFemale: (checked) => {

@@ -10,6 +10,7 @@
 
 #include "../../platform/lib/SharpVox.h"
 #include "../../include/AudioProcessor.h"
+#include "../../include/VoicePresets.h"
 
 using namespace SharpVox;
 using namespace emscripten;
@@ -476,14 +477,19 @@ public:
     }
 
     void OnPresetChange(const std::string& val) {
+        VoiceData v;
+        bool ok = false;
         if (val == "baseline") {
-            _speaker.SetPreset(VoicePreset::Baseline);
-        } else if (val == "whisper") {
-            _speaker.SetPreset(VoicePreset::Whisper);
-        } else if (val == "dan") {
-            _speaker.SetPreset(VoicePreset::Baseline);
-            _speaker.SetIdentityProfile(1);
+            v = VoiceData::baseline_voice();
+            ok = true;
+        } else {
+            ok = VoicePresets::TryGet(val, v);
         }
+        if (!ok) {
+            js_update_status(("unknown voice: " + val).c_str());
+            return;
+        }
+        applyVoiceData(v);
         syncAllParamsToUi();
     }
 
@@ -763,6 +769,61 @@ private:
         _timesJson += ']';
     }
 
+    void applyVoiceData(const VoiceData& v) {
+        _speaker.SetPreset(VoicePreset::Custom);
+        _speaker.Rate    = v.Rate;
+        _speaker.PitchHz = v.PitchHz;
+        _speaker.SetFemale(v.VoiceType == 1);
+        _speaker.SetTractScale(v.TractScale);
+        _speaker.SetVoicingGain(v.VGain);
+        _speaker.SetAspirationGain(v.AGain);
+        _speaker.SetAspirationCycle(v.ACycle);
+        _speaker.SetTremoloDepth(v.TremoloDepth);
+        _speaker.SetTremoloRate(v.TremoloRate);
+        _speaker.SetVibratoDepth1(v.VibratoDepth1Raw);
+        _speaker.SetVibratoDepth2(v.VibratoDepth2Raw);
+        _speaker.SetVibratoRate(v.VibratoFreqRaw);
+        _speaker.SetJitter(v.Jitter);
+        _speaker.SetShimmer(v.Shimmer);
+        _speaker.SetDiplophonia(v.Diplophonia);
+        _speaker.SetFryAmount(v.FryAmount);
+        _speaker.SetSubglottalAmt(v.SubglottalAmt);
+        _speaker.SetBreathAmt(v.BreathAmt);
+        _speaker.SetIdentityProfile(v.IdentityProfile);
+        _speaker.SetOpenQuotient(v.OpenQuotient);
+        _speaker.SetOQStressLink(v.OQStressLink);
+        _speaker.SetOQF0Link(v.OQF0Link);
+        _speaker.SetLarynxOffset(v.LarynxOffset);
+        _speaker.SetPharyngealAmt(v.PharyngealAmt);
+        _speaker.SetPitchOffsetHz(v.PitchOffsetHz);
+        _speaker.SetLipRounding(v.LipRounding);
+        _speaker.SetOnsetHardness(v.OnsetHardness);
+        _speaker.SetNGain(v.NGain);
+        _speaker.SetF4Freq(v.F4Freq);
+        _speaker.SetF4BW(v.F4BW);
+        _speaker.SetF5Freq(v.F5Freq);
+        _speaker.SetF5BW(v.F5BW);
+        _speaker.SetBwGain1(v.BwGain1);
+        _speaker.SetBwGain2(v.BwGain2);
+        _speaker.SetBwGain3(v.BwGain3);
+        _speaker.SetNasalBase(v.NasalBase);
+        _speaker.SetNasalTarg(v.NasalTarg);
+        _speaker.SetNasalBW(v.NasalBW);
+        _speaker.SetPitchRange(v.PitchRange);
+        _speaker.SetStressGain(v.StressGain);
+        _speaker.SetIntonation(v.Intonation);
+        _speaker.SetRiseAmt(v.RiseAmt);
+        _speaker.SetFallAmt(v.FallAmt);
+        _speaker.SetRiseAmt1(v.RiseAmt1);
+        _speaker.SetAssertiveness((int32_t)(((int64_t)v.Assertiveness * 100) >> 16));
+        _speaker.SetBaselineFall(v.BaselineFall);
+        _speaker.SetUptalkAmt(v.UptalkAmt);
+        _speaker.SetStressEarly(v.StressEarly);
+        _speaker.SetBreakStrength(v.BreakStrength);
+        _speaker.SetEmphasisBoost(v.EmphasisBoost);
+        _speaker.SetVocalConfidence(v.VocalConfidence);
+    }
+
     void syncAllParamsToUi() {
         std::string sb = "{";
         bool first = true;
@@ -816,6 +877,11 @@ private:
         KS("RiseAmt1",      _speaker.GetRiseAmt1());
         KS("Assertiveness", _speaker.GetAssertiveness());
         KS("BaselineFall",  _speaker.GetBaselineFall());
+        KS("UptalkAmt",     _speaker.GetUptalkAmt());
+        KS("StressEarly",   _speaker.GetStressEarly());
+        KS("BreakStrength", _speaker.GetBreakStrength());
+        KS("EmphasisBoost", _speaker.GetEmphasisBoost());
+        KS("VocalConfidence", _speaker.GetVocalConfidence());
         KF("klBaseF0",  _speaker.KlBaseF0);
         KF("klRate",    _speaker.KlRate);
         KF("klAsp",     _speaker.KlAsp);
