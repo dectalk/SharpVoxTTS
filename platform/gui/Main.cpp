@@ -2,6 +2,7 @@
 #include <wx/aboutdlg.h>
 #include <wx/filedlg.h>
 #include <wx/filename.h>
+#include <wx/generic/statbmpg.h>
 #include <wx/imagtga.h>
 #include <wx/msgdlg.h>
 #include <wx/statline.h>
@@ -378,6 +379,8 @@ const char* Viseme(int16_t id) {
 	return "sil";
 }
 
+static const int kSidebarWidth = 250;
+
 // accent colours
 static const wxColour kAccentBlue(0x3f, 0x35, 0xb3);
 static const wxColour kStopAccent(kAccentBlue.Blue(), kAccentBlue.Green(), kAccentBlue.Red());
@@ -419,7 +422,7 @@ static void SetFontRecursive(wxWindow* window, const wxFont& font) {
 // wx widgets
 wxTextCtrl*	inputBox    = nullptr;
 wxStaticText*	statusText  = nullptr;
-wxStaticBitmap* visemeImage = nullptr;
+wxGenericStaticBitmap* visemeImage = nullptr;
 wxStaticText*	rateText    = nullptr;
 wxStaticText*	volumeText  = nullptr;
 std::map<std::string, wxBitmap> visemeBitmaps;
@@ -442,6 +445,7 @@ void ShowPhoneme(int16_t id) {
 		}
 		if(it != visemeBitmaps.end()) {
 			visemeImage->SetBitmap(it->second);
+			visemeImage->GetParent()->Layout();
 		}
 	}
 }
@@ -605,7 +609,7 @@ public:
 		mainSizer->Add(inputBox, 1, wxEXPAND | wxALL, 8);
 		main->SetSizer(mainSizer);
 
-		auto* side	= new wxScrolledWindow(this, wxID_ANY, wxDefaultPosition, wxSize(250, -1), wxVSCROLL);
+		auto* side	= new wxScrolledWindow(this, wxID_ANY, wxDefaultPosition, wxSize(kSidebarWidth, -1), wxVSCROLL);
 		auto* sideSizer = new wxBoxSizer(wxVERTICAL);
 
 		sideSizer->Add(new wxStaticText(side, wxID_ANY, "Voice"), 0, wxALL, 8);
@@ -643,9 +647,10 @@ public:
 		_scroll->SetValue(settings.scroll);
 		sideSizer->Add(_scroll, 0, wxLEFT | wxRIGHT | wxBOTTOM, 8);
 
-		sideSizer->AddStretchSpacer(1);
-		visemeImage = new wxStaticBitmap(side, wxID_ANY, wxBitmap(160, 160), wxDefaultPosition, wxSize(160, 160));
-		sideSizer->Add(visemeImage, 0, wxALIGN_CENTER_HORIZONTAL | wxALL, 8);
+		visemeImage = new wxGenericStaticBitmap(side, wxID_ANY, wxBitmap(kSidebarWidth, kSidebarWidth), wxDefaultPosition, wxSize(kSidebarWidth, kSidebarWidth));
+		visemeImage->SetScaleMode(wxStaticBitmap::Scale_AspectFit);
+		visemeImage->SetMinSize(wxSize(1, 1));
+		sideSizer->Add(visemeImage, 1, wxEXPAND | wxTOP | wxBOTTOM, 8);
 
 		side->SetSizer(sideSizer);
 		side->SetScrollRate(0, 10);
@@ -673,7 +678,7 @@ public:
 		bottomSizer->Add(rateText, 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 6);
 		bottom->SetSizer(bottomSizer);
 
-		auto* status	= new wxPanel(this, wxID_ANY, wxDefaultPosition, wxSize(250, -1));
+		auto* status	= new wxPanel(this, wxID_ANY, wxDefaultPosition, wxSize(kSidebarWidth, -1));
 		auto* statusSizer = new wxBoxSizer(wxHORIZONTAL);
 		statusText	  = new wxStaticText(status, wxID_ANY, "Status: Idle", wxDefaultPosition, wxDefaultSize, wxALIGN_CENTRE_HORIZONTAL | wxST_NO_AUTORESIZE);
 		statusText->SetName("Status");
@@ -690,7 +695,7 @@ public:
 		right->Add(side, 1, wxEXPAND);
 		right->Add(new wxStaticLine(this), 0, wxEXPAND);
 		right->Add(status, 0, wxEXPAND);
-		status->SetMinSize(wxSize(250, bottom->GetBestSize().GetHeight()));
+		status->SetMinSize(wxSize(kSidebarWidth, bottom->GetBestSize().GetHeight()));
 
 		auto* root = new wxBoxSizer(wxHORIZONTAL);
 		root->Add(left, 1, wxEXPAND);
