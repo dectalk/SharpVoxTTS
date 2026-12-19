@@ -35,7 +35,8 @@ LIB_SRCS := \
     $(ROOT)/src/JapaneseAccent.cpp \
     $(ROOT)/src/PortugueseParser.cpp \
     $(ROOT)/src/SpanishParser.cpp \
-    $(ROOT)/src/JapaneseDict.cpp
+    $(ROOT)/src/JapaneseDict.cpp \
+    $(ROOT)/src/JapaneseNumbers.cpp
 
 WRAP_SRCS := \
     $(ROOT)/platform/lib/SharpVox.cpp

@@ -7,6 +7,7 @@
 #include "../include/HeteronymResolver.h"
 #include "../include/LibraryData.h"
 #include "../include/TextCommands.h"
+#include "../include/JapaneseNumbers.h"
 #include "../include/JapaneseParser.h"
 #include "../include/PortugueseParser.h"
 #include "../include/SpanishParser.h"
@@ -1758,7 +1759,8 @@ namespace SharpVox {
 			// Split at sentence boundaries (.!?) and clause boundaries (,;:).
 			// Each clause gets its own BackEnd.Process call so pitch resets cleanly.
 			const bool  pt		    = Lang == Language::Portuguese || Lang == Language::Spanish;
-			std::string plain	    = pt ? seg.plainText : Normalizer::Normalize(seg.plainText);
+			const bool  ja		    = Lang == Language::Japanese;
+			std::string plain	    = pt ? seg.plainText : (ja ? JapaneseNumbers::ReplaceNumbers(seg.plainText) : Normalizer::Normalize(seg.plainText));
 			size_t	    start	    = 0;
 			int32_t	    wordsSinceStart = 0;
 			auto	    toks	    = TokenizeText(plain, pt);
@@ -1832,9 +1834,10 @@ namespace SharpVox {
 		std::vector<PhonemeToken> tokens;
 		LastEndPunct = 0;
 
-		// eng normalizer would turn numbers and abbreviations to english words
-		const bool  pt	       = Lang == Language::Portuguese || Lang == Language::Spanish;
-		std::string normalized = pt ? text : Normalizer::Normalize(text);
+				// eng normalizer would turn numbers and abbreviations to english words
+		const bool  pt		       = Lang == Language::Portuguese || Lang == Language::Spanish;
+		const bool  ja		       = Lang == Language::Japanese;
+		std::string normalized = pt ? text : (ja ? JapaneseNumbers::ReplaceNumbers(text) : Normalizer::Normalize(text));
 		auto	    toks       = TokenizeText(normalized, pt);
 
 		std::vector<std::string> ctxWords;
@@ -1945,8 +1948,9 @@ namespace SharpVox {
 				continue;
 			}
 
-			const bool  pt	       = Lang == Language::Portuguese || Lang == Language::Spanish;
-			std::string normalized = pt ? seg.plainText : Normalizer::Normalize(seg.plainText);
+						const bool  pt		       = Lang == Language::Portuguese || Lang == Language::Spanish;
+			const bool  ja		       = Lang == Language::Japanese;
+			std::string normalized = pt ? seg.plainText : (ja ? JapaneseNumbers::ReplaceNumbers(seg.plainText) : Normalizer::Normalize(seg.plainText));
 			auto	    toks       = TokenizeText(normalized, pt);
 
 			// Pre-extract word list for heteronym context resolution.
