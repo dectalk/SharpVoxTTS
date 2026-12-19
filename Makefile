@@ -38,7 +38,8 @@ LIB_SRCS := \
     src/PortugueseParser.cpp \
     src/SpanishParser.cpp \
     src/JapaneseDict.cpp \
-    src/JapaneseNumbers.cpp
+    src/JapaneseNumbers.cpp \
+    src/SpanishNumbers.cpp
 
 ASSETS_SRC := data/assets.S
 ASSETS_DEF := -DSHARPVOX_ASSETS_PATH='"$(abspath $(ASSETS_TAR))"'

@@ -11,6 +11,7 @@
 #include "../include/JapaneseParser.h"
 #include "../include/PortugueseParser.h"
 #include "../include/SpanishParser.h"
+#include "../include/SpanishNumbers.h"
 #include "../include/JapaneseTokenizer.h"
 #include <sstream>
 #include <algorithm>
@@ -1760,7 +1761,11 @@ namespace SharpVox {
 			// Each clause gets its own BackEnd.Process call so pitch resets cleanly.
 			const bool  pt		    = Lang == Language::Portuguese || Lang == Language::Spanish;
 			const bool  ja		    = Lang == Language::Japanese;
-			std::string plain	    = pt ? seg.plainText : (ja ? JapaneseNumbers::ReplaceNumbers(seg.plainText) : Normalizer::Normalize(seg.plainText));
+			const bool  es		    = Lang == Language::Spanish;
+			std::string plain	    = es ? SpanishNumbers::ReplaceNumbers(seg.plainText)
+							  : (pt ? seg.plainText
+								: (ja ? JapaneseNumbers::ReplaceNumbers(seg.plainText)
+								      : Normalizer::Normalize(seg.plainText)));
 			size_t	    start	    = 0;
 			int32_t	    wordsSinceStart = 0;
 			auto	    toks	    = TokenizeText(plain, pt);
@@ -1837,7 +1842,9 @@ namespace SharpVox {
 				// eng normalizer would turn numbers and abbreviations to english words
 		const bool  pt		       = Lang == Language::Portuguese || Lang == Language::Spanish;
 		const bool  ja		       = Lang == Language::Japanese;
-		std::string normalized = pt ? text : (ja ? JapaneseNumbers::ReplaceNumbers(text) : Normalizer::Normalize(text));
+		const bool  es		       = Lang == Language::Spanish;
+		std::string normalized = es ? SpanishNumbers::ReplaceNumbers(text)
+					    : (pt ? text : (ja ? JapaneseNumbers::ReplaceNumbers(text) : Normalizer::Normalize(text)));
 		auto	    toks       = TokenizeText(normalized, pt);
 
 		std::vector<std::string> ctxWords;
@@ -1869,6 +1876,9 @@ namespace SharpVox {
 				open = true;
 			}
 			if(pt && t.kind == TokKind::Digits) {
+				if(Lang == Language::Spanish) {
+					SpanishParser::AppendWord(tokens, SpanishNumbers::ToWords(normalized.substr(t.pos, t.len)));
+				}
 				continue; // portuguese numbers are not read yet
 			} else if(pt && t.kind == TokKind::Word) {
 				if(Lang == Language::Spanish) {
@@ -1950,7 +1960,11 @@ namespace SharpVox {
 
 						const bool  pt		       = Lang == Language::Portuguese || Lang == Language::Spanish;
 			const bool  ja		       = Lang == Language::Japanese;
-			std::string normalized = pt ? seg.plainText : (ja ? JapaneseNumbers::ReplaceNumbers(seg.plainText) : Normalizer::Normalize(seg.plainText));
+			const bool  es		       = Lang == Language::Spanish;
+			std::string normalized = es ? SpanishNumbers::ReplaceNumbers(seg.plainText)
+						    : (pt ? seg.plainText
+							  : (ja ? JapaneseNumbers::ReplaceNumbers(seg.plainText)
+								: Normalizer::Normalize(seg.plainText)));
 			auto	    toks       = TokenizeText(normalized, pt);
 
 			// Pre-extract word list for heteronym context resolution.
@@ -1968,6 +1982,9 @@ namespace SharpVox {
 
 			for(const auto& t : toks) {
 				if(pt && t.kind == TokKind::Digits) {
+					if(Lang == Language::Spanish) {
+						SpanishParser::AppendWord(tokens, SpanishNumbers::ToWords(normalized.substr(t.pos, t.len)));
+					}
 					continue; // portuguese numbers are not read yet
 				} else if(pt && t.kind == TokKind::Word) {
 					if(Lang == Language::Spanish) {
