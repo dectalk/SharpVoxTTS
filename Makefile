@@ -39,7 +39,7 @@ LIB_SRCS := \
     src/PortugueseParser.cpp \
     src/SpanishParser.cpp \
     src/JapaneseDict.cpp \
-    src/JapaneseNumbers.cpp \
+    src/JapaneseNumbers.c \
     src/SpanishNumbers.cpp
 
 ASSETS_SRC := data/assets.S
