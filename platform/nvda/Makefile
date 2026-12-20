@@ -25,7 +25,7 @@ LIB_SRCS := \
     $(ROOT)/src/LetterToSoundFlite.cpp \
     $(ROOT)/src/AssetArchive.c \
     $(ROOT)/src/DictionaryReader.cpp \
-    $(ROOT)/src/LibraryDataSymbols.cpp \
+    $(ROOT)/src/LibraryDataSymbols.c \
     $(ROOT)/src/stb_ds.c \
     $(ROOT)/src/HeteronymResolver.c \
     $(ROOT)/src/TextCommands.cpp \

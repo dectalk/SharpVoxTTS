@@ -642,7 +642,7 @@ namespace KonTalk {
 							std::string one;
 							one += static_cast<char>(std::tolower(static_cast<unsigned char>(text[i])));
 							int16_t op1 = MapPhoneme(one);
-							group.push_back(op1 >= 0 ? op1 : _SIL_);
+							group.push_back(op1 >= 0 ? op1 : static_cast<int16_t>(_SIL_));
 							i++;
 						}
 					}

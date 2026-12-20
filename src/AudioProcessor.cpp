@@ -974,7 +974,7 @@ namespace KonTalk {
 				next2Phon = _SIL_;
 				next2Ctrl = 0;
 			}
-			next3Phon = outIdx < _phonBuf1InIndex - 3 ? _phonBuf1[outIdx + 3] : _SIL_;
+			next3Phon = outIdx < _phonBuf1InIndex - 3 ? _phonBuf1[outIdx + 3] : static_cast<int16_t>(_SIL_);
 
 			uint32_t nextFlags  = Tables::GetFeatureFlags(nextPhon);
 			uint32_t next2Flags = Tables::GetFeatureFlags(next2Phon);
@@ -990,8 +990,8 @@ namespace KonTalk {
 				prevPhon = _SIL_;
 				prevCtrl = 0;
 			}
-			prev2Phon = outIdx > 1 ? _phonBuf1[outIdx - 2] : _SIL_;
-			prev3Phon = outIdx > 2 ? _phonBuf1[outIdx - 3] : _SIL_;
+			prev2Phon = outIdx > 1 ? _phonBuf1[outIdx - 2] : static_cast<int16_t>(_SIL_);
+			prev3Phon = outIdx > 2 ? _phonBuf1[outIdx - 3] : static_cast<int16_t>(_SIL_);
 
 			uint32_t prevFlags  = Tables::GetFeatureFlags(prevPhon);
 			uint32_t prev2Flags = Tables::GetFeatureFlags(prev2Phon);
@@ -2211,7 +2211,7 @@ namespace KonTalk {
 		}
 		for(int32_t i = 0; i < _phonBuf2InIndex; i++) {
 			int16_t cur  = _phonBuf2[i];
-			int16_t next = i + 1 < _phonBuf2InIndex ? _phonBuf2[i + 1] : _SIL_;
+			int16_t next = i + 1 < _phonBuf2InIndex ? _phonBuf2[i + 1] : static_cast<int16_t>(_SIL_);
 			if(next != _SIL_) {
 				continue;
 			}
@@ -2235,7 +2235,7 @@ namespace KonTalk {
 			}
 			_phonBuf2InIndex++;
 
-			int16_t	 prevPhon     = i > 0 ? _phonBuf2[i - 1] : _SIL_;
+			int16_t	 prevPhon     = i > 0 ? _phonBuf2[i - 1] : static_cast<int16_t>(_SIL_);
 			uint32_t prevFlags    = Tables::GetFeatureFlags(prevPhon);
 			bool	 useIX	      = (cur == _T_ || cur == _D_) || ((prevFlags & kFrontF) != 0);
 			_phonBuf2[i + 1]      = useIX ? _IX_ : _AX_;
@@ -2295,7 +2295,7 @@ namespace KonTalk {
 			if((Tables::GetFeatureFlags(_phonBuf2[i - 1]) & kVowelF) == 0) {
 				continue;
 			}
-			int16_t next = i + 1 < _phonBuf2InIndex ? _phonBuf2[i + 1] : _SIL_;
+			int16_t next = i + 1 < _phonBuf2InIndex ? _phonBuf2[i + 1] : static_cast<int16_t>(_SIL_);
 			if(next != _SIL_ && (Tables::GetFeatureFlags(next) & kVowelF) != 0) {
 				continue;
 			}

@@ -433,7 +433,7 @@ namespace KonTalk {
 					add(kWordEnd[std::min<int32_t>(syllables[v.word], 4) - 2], 1.0);
 				}
 			}
-			int32_t  before	     = v.phon > 0 ? GetPhon(v.phon - 1) : _SIL_;
+			int32_t  before	     = v.phon > 0 ? GetPhon(v.phon - 1) : static_cast<int16_t>(_SIL_);
 			uint32_t beforeFlags = Tables::GetFeatureFlags(before);
 			int32_t  vowel	     = GetPhon(v.phon);
 			if(before == _SIL_) {

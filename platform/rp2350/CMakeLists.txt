@@ -65,7 +65,7 @@ add_executable(sharptalk_demo
     ${ROOT}/src/JapaneseNumbers.cpp
     ${ROOT}/src/SpanishNumbers.cpp
     ${SHARPVOX_ASSETS_SOURCE}
-    ${ROOT}/src/LibraryDataSymbols.cpp
+    ${ROOT}/src/LibraryDataSymbols.c
     ${ROOT}/src/JapaneseParser.cpp
     ${ROOT}/src/stb_ds.c
     ${ROOT}/src/HeteronymResolver.c
