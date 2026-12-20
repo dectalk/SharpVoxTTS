@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <cstdio>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	static constexpr double	 kUnitsPerSemitone = 256.0 / 12.0 / 1.2; // range 120 gives table size
 	static constexpr int32_t kPullLead	   = 3;			 // frames the output smoother lags
@@ -900,4 +900,4 @@ namespace SharpVox {
 		_clauseFrame++;
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

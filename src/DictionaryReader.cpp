@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <algorithm>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// STDICT v2 header layout (all little-endian), then the sections in offset order:
 	//   0 magic "STDK", 4 u16 version, 6 u8 block size, 7 u8 max code length, 8 u32 word count
@@ -319,4 +319,4 @@ namespace SharpVox {
 		}
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

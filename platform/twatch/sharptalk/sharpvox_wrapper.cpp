@@ -5,7 +5,7 @@
 #include "VoicePresets.h"
 #include <memory>
 
-static std::unique_ptr<SharpVox::TtsEngine> s_engine;
+static std::unique_ptr<KonTalk::TtsEngine> s_engine;
 
 extern "C" {
 
@@ -13,11 +13,11 @@ void sharpvox_init(void) {
     if (s_engine) return;
 
     auto symbolsTable = [](const std::string& key, size_t& sz) -> const uint8_t* {
-        return SharpVox::LibraryData::FindSymbol(key.c_str(), sz);
+        return KonTalk::LibraryData::FindSymbol(key.c_str(), sz);
     };
 
     Asset dict = Asset_Find("english.dict");
-    s_engine = std::make_unique<SharpVox::TtsEngine>(
+    s_engine = std::make_unique<KonTalk::TtsEngine>(
         dict.data, dict.size,
         symbolsTable,
         22050
@@ -45,8 +45,8 @@ void sharpvox_speak(const char* text, sharpvox_buffer_cb on_buffer, void* userda
     s_engine->SpeakWithEvents(
         text,
         [](const int16_t* buf, int32_t len,
-           const SharpVox::PhonemeEvent* ev, int32_t n,
-           const SharpVox::FormantEvent*, int32_t, void* ud) {
+           const KonTalk::PhonemeEvent* ev, int32_t n,
+           const KonTalk::FormantEvent*, int32_t, void* ud) {
             auto* c = static_cast<SpeakCtx*>(ud);
             // report the phoneme sounding at the start of this chunk
             float t0 = (float)c->sample_pos / 22050.0f;

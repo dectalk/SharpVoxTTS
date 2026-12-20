@@ -1,7 +1,7 @@
 #include "../include/JapaneseParser.h"
 #include "../include/AudioProcessor.h"
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Vowel shorthands: JP-specific IDs for formant table lookup
 	static const int16_t J_AA = _JP_A_;
@@ -977,4 +977,4 @@ namespace SharpVox {
 		return res;
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cctype>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	bool VoicePresets::TryGet(const std::string& name, VoiceData& outVoice) {
 		std::string lower = name;
@@ -444,4 +444,4 @@ namespace SharpVox {
 		return true;
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

@@ -6,7 +6,7 @@
 #include <vector>
 #include <string>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	static const int16_t S1		  = 56; // OP_STRESS1
 	static const int16_t S2		  = 57; // OP_STRESS2
@@ -228,4 +228,4 @@ namespace SharpVox {
 		return {};
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

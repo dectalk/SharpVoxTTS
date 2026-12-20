@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	class Tables {
 	    public:
@@ -303,6 +303,6 @@ namespace SharpVox {
 		static const int16_t	 FemaleEnvelopeTable[];
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_TABLES_H

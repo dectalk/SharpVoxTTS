@@ -11,7 +11,7 @@
 #include "../include/Frame.h"
 #include "../include/PitchInterpolator.h"
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Converts phonemes into Synthesizer frames using Klatt (1980) and Klatt & Klatt (1990) models.
 	//
@@ -424,6 +424,6 @@ namespace SharpVox {
 		void TailRules(ControlBlock& cb, int32_t bt);
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_SPEECH_RENDERER_H

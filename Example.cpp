@@ -2,9 +2,9 @@
 #include <vector>
 #include "platform/lib/SharpVox.h"
 
-using SharpVox::FormantEvent;
-using SharpVox::PhonemeEvent;
-using SharpVox::SharpVoxSpeaker;
+using KonTalk::FormantEvent;
+using KonTalk::PhonemeEvent;
+using KonTalk::SharpVoxSpeaker;
 
 static void write_wav_streaming(const char* path, SharpVoxSpeaker& speaker, const char* text) {
 	FILE* f	  = fopen(path, "wb");

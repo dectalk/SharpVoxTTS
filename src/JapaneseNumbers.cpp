@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string>
 
-namespace SharpVox {
+namespace KonTalk {
 	namespace {
 		const char* const kDigitKana[] = {
 		    "れい", "いち", "に", "さん", "よん", "ご", "ろく", "なな", "はち", "きゅう"};
@@ -285,4 +285,4 @@ namespace SharpVox {
 		return out;
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

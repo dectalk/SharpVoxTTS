@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 
-namespace SharpVox {
+namespace KonTalk {
 	enum class Language : uint8_t {
 		English	   = 0,
 		Japanese   = 1,
@@ -28,6 +28,6 @@ namespace SharpVox {
 		return true;
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_LANGUAGE_H

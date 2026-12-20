@@ -9,7 +9,7 @@
 
 #include "../../include/TtsEngine.h"
 
-namespace SharpVox {
+namespace KonTalk {
 
 enum class VoicePreset { Baseline, Whisper, Custom };
 
@@ -339,6 +339,6 @@ private:
     const int16_t* ScaleForVolume(const int16_t* buf, int32_t len);
 };
 
-}  // namespace SharpVox
+}  // namespace KonTalk
 
 #endif  // SHARPVOX_H

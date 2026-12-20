@@ -14,7 +14,7 @@
 
 #include "../include/TtsEngine.h"
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Static table definitions
 
@@ -965,4 +965,4 @@ namespace SharpVox {
 		return result;
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

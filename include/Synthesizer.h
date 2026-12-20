@@ -25,7 +25,7 @@
 #include <algorithm>
 #include <vector>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	class Synthesizer {
 	    public:
@@ -306,6 +306,6 @@ namespace SharpVox {
 		static void InitSinLut();
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_SYNTHESIZER_H

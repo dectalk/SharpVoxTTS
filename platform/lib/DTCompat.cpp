@@ -20,7 +20,7 @@ void TextToSpeechFree(DT_HANDLE tts){
 }
 
 /* TODO: phoneme */
-static void onBuffer(SharpVox::SharpVoxSpeaker* speaker, const int16_t* buf, int32_t len, void* userdata){
+static void onBuffer(KonTalk::SharpVoxSpeaker* speaker, const int16_t* buf, int32_t len, void* userdata){
 	DT_HANDLE tts = (DT_HANDLE)userdata;
 
 	if(tts->callback != nullptr) tts->callback((short*)buf, len, 0);
@@ -45,7 +45,7 @@ int TextToSpeechInitEx(DT_HANDLE tts, short* (*callback)(short*, long, int), sho
 
 int TextToSpeechResetEx(DT_HANDLE tts){
 	/* TODO */
-	tts->speaker.ApplyVoiceData(SharpVox::VoiceData::baseline_voice());
+	tts->speaker.ApplyVoiceData(KonTalk::VoiceData::baseline_voice());
 	return ERR_NOERROR;
 }
 
@@ -55,12 +55,12 @@ int TextToSpeechSyncEx(DT_HANDLE tts){
 }
 
 int TextToSpeechChangeVoiceEx(DT_HANDLE tts, const char* cvoice){
-	SharpVox::VoiceData voiceData;
+	KonTalk::VoiceData voiceData;
 
 	/* TODO: make mapping */
 	return ERR_ERROR;
 
-	if(SharpVox::VoicePresets::TryGet(cvoice, voiceData)){
+	if(KonTalk::VoicePresets::TryGet(cvoice, voiceData)){
 		tts->speaker.ApplyVoiceData(voiceData);
 	}
 	return ERR_NOERROR;

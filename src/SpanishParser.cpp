@@ -4,7 +4,7 @@
 
 // Mexican Spanish letter-to-phone and stress rules, after Bonaventura, Giuliani, Garrido and Ortin (1998) with seseo and yeismo
 
-namespace SharpVox {
+namespace KonTalk {
 
 	namespace {
 		// articles, prepositions, clitic pronouns, conjunctions, left unstressed
@@ -356,4 +356,4 @@ namespace SharpVox {
 		}
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

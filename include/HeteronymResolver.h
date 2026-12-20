@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Contextual heteronym disambiguation.
 	// For each ambiguous word we store a default pronunciation and a list of
@@ -20,6 +20,6 @@ namespace SharpVox {
 		static std::vector<uint8_t> Resolve(const std::vector<std::string>& words, int32_t index);
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_HETERONYM_RESOLVER_H

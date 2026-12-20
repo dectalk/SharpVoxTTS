@@ -16,7 +16,7 @@
 #include "pico/audio_pwm.h"
 #include "ws2812.pio.h"
 
-using namespace SharpVox;
+using namespace KonTalk;
 
 #define UART_ID          uart0
 #define BAUD_RATE        9600

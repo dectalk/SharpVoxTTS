@@ -28,7 +28,7 @@
 #define MINIAUDIO_IMPLEMENTATION
 #include "vendor/miniaudio.h"
 
-using namespace SharpVox;
+using namespace KonTalk;
 
 static void UseExecutableDirectory() {
 	char path[4096];

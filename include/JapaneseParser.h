@@ -8,7 +8,7 @@
 #include "JapaneseAccent.h"
 #include "JapaneseTokenizer.h"
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Converts a UTF-8 hiragana span directly to PhonemeToken objects.
 	// Vowels use JP phoneme IDs (62-66); consonants use English IDs.
@@ -38,6 +38,6 @@ namespace SharpVox {
 								      const std::vector<uint32_t>& highSpan = std::vector<uint32_t>());
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_JAPANESE_PARSER_H

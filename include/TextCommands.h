@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Forward declaration  PhonemeToken is defined in audio_processor.h / tts_engine.h.
 	struct PhonemeToken;
@@ -106,6 +106,6 @@ namespace SharpVox {
 		static int16_t MapPhoneme(const std::string& p);
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_TEXT_COMMANDS_H

@@ -5,7 +5,7 @@
 #include "../include/JapaneseDict.h"
 #include "../include/JapaneseParser.h"
 
-namespace SharpVox {
+namespace KonTalk {
 
 	static JapaneseDict s_dict;
 
@@ -168,4 +168,4 @@ namespace SharpVox {
 		return words;
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	static const uint32_t kVersion	   = 3;
 	static const uint32_t kSections	   = 8 + 13 * 4;
@@ -347,4 +347,4 @@ namespace SharpVox {
 		return out;
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

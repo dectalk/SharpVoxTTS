@@ -9,7 +9,7 @@
 #include <string>
 #include <map>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	namespace {
 		constexpr int kProfS = IdentityProfiles_kSolveBins;
@@ -1313,4 +1313,4 @@ namespace SharpVox {
 		_f3A = 32768 - _f3B - _f3C;
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

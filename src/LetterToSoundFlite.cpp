@@ -24,7 +24,7 @@
 #include <string>
 #include <vector>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Runtime rollback lever
 	static bool s_fliteEnabled = true;
@@ -279,4 +279,4 @@ namespace SharpVox {
 		return s_fliteEnabled;
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

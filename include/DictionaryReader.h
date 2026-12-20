@@ -6,7 +6,7 @@
 #include <vector>
 #include <functional>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	class DictReader {
 	    public:
@@ -44,6 +44,6 @@ namespace SharpVox {
 		static std::vector<uint8_t> ExpandPron(const Cursor& c);
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_DICTIONARY_READER_H

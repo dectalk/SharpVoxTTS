@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace SharpVox {
+namespace KonTalk {
 
 class WavStreamWriter {
 public:
@@ -46,6 +46,6 @@ public:
     static void WriteWav(const std::string& path, const std::vector<int16_t>& samples, int32_t sampleRate);
 };
 
-}  // namespace SharpVox
+}  // namespace KonTalk
 
 #endif  // SHARPVOX_WAV_WRITER_H

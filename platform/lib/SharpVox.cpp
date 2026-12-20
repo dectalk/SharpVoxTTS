@@ -9,7 +9,7 @@
 #include "../../include/KlattschParser.h"
 #include "../../include/JapaneseTokenizer.h"
 
-namespace SharpVox {
+namespace KonTalk {
 
 static std::function<const uint8_t*(const std::string&, size_t&)> MakeSymbolsLookup() {
     return [](const std::string& key, size_t& outSize) -> const uint8_t* {
@@ -293,4 +293,4 @@ const char* SharpVoxSpeaker::PhonemeName(int16_t phoneme) {
     return it == names.end() ? nullptr : it->second.c_str();
 }
 
-}  // namespace SharpVox
+}  // namespace KonTalk

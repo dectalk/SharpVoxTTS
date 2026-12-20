@@ -21,7 +21,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Fujisaki-Bartman pitch contour model (DSP side).
 	//
@@ -177,6 +177,6 @@ namespace SharpVox {
 		int32_t _countdown;
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_FUJISAKI_PITCH_MODEL_H

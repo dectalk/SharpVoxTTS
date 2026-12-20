@@ -15,7 +15,7 @@
 #include "../../include/VoicePresets.h"
 
 struct SharpVoxCtx {
-    SharpVox::SharpVoxSpeaker speaker;
+    KonTalk::SharpVoxSpeaker speaker;
 
     SharpVoxAudioCallback cb = nullptr;
     void* cb_userdata = nullptr;
@@ -24,7 +24,7 @@ struct SharpVoxCtx {
     int32_t pend_rate = 200;
     int32_t pend_pitch = 122;
     float   pend_volume = 1.0f;
-    SharpVox::VoiceData pend_voice = SharpVox::VoiceData::baseline_voice();
+    KonTalk::VoiceData pend_voice = KonTalk::VoiceData::baseline_voice();
     bool    params_dirty = false;
 
 #ifdef _WIN32
@@ -53,7 +53,7 @@ struct SharpVoxCtx {
         speaker.PitchHz = pend_pitch;
         speaker.AudioVolume = pend_volume;
         // rate and pitch override the preset's own values
-        SharpVox::VoiceData v = pend_voice;
+        KonTalk::VoiceData v = pend_voice;
         v.Rate = static_cast<int16_t>(pend_rate);
         v.PitchHz = static_cast<int16_t>(pend_pitch);
         speaker.ApplyVoiceData(v);
@@ -75,7 +75,7 @@ void sharpvox_destroy(SharpVoxHandle h) {
     delete static_cast<SharpVoxCtx*>(h);
 }
 
-static void speak_adapter(SharpVox::SharpVoxSpeaker* /*sp*/, const int16_t* buf,
+static void speak_adapter(KonTalk::SharpVoxSpeaker* /*sp*/, const int16_t* buf,
                            int32_t len, void* ud) {
     auto* ctx = static_cast<SharpVoxCtx*>(ud);
     if (ctx->cb) {
@@ -174,8 +174,8 @@ float sharpvox_get_volume(SharpVoxHandle h) {
 
 int32_t sharpvox_set_voice(SharpVoxHandle h, const char* name) {
     if (!h || !name) return 0;
-    SharpVox::VoiceData voice;
-    if (!SharpVox::VoicePresets::TryGet(name, voice)) return 0;
+    KonTalk::VoiceData voice;
+    if (!KonTalk::VoicePresets::TryGet(name, voice)) return 0;
     auto* ctx = static_cast<SharpVoxCtx*>(h);
     ctx->lock();
     ctx->pend_voice = voice;
@@ -193,7 +193,7 @@ int sharpvox_set_param(SharpVoxHandle h, const char* name, float value) {
     if (!h || !name) return 0;
     auto* ctx = static_cast<SharpVoxCtx*>(h);
     ctx->lock();
-    bool ok = SharpVox::VoicePresets::SetParam(ctx->pend_voice, name, value);
+    bool ok = KonTalk::VoicePresets::SetParam(ctx->pend_voice, name, value);
     if (ok) {
         if (ctx->is_speaking()) {
             ctx->params_dirty = true;
@@ -210,7 +210,7 @@ int sharpvox_get_param(SharpVoxHandle h, const char* name, float* out) {
     auto* ctx = static_cast<SharpVoxCtx*>(h);
     int ok = 1;
     ctx->lock();
-    const SharpVox::VoiceData& v = ctx->pend_voice;
+    const KonTalk::VoiceData& v = ctx->pend_voice;
     if (std::strcmp(name, "intonation") == 0) {
         *out = v.Intonation;
     } else if (std::strcmp(name, "tract") == 0) {

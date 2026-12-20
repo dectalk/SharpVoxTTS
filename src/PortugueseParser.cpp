@@ -2,7 +2,7 @@
 #include "../include/JapaneseParser.h"
 #include "../include/PhonemeDefs.h"
 
-namespace SharpVox {
+namespace KonTalk {
 
 	namespace {
 		const char32_t* const kVow   = U"aeiouáéíóúâêôãõàü";
@@ -683,4 +683,4 @@ namespace SharpVox {
 		}
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

@@ -5,7 +5,7 @@
 #include <vector>
 #include "JapaneseTokenizer.h"
 
-namespace SharpVox {
+namespace KonTalk {
 
 	struct JapaneseAccentPhrase {
 		uint32_t firstWord = 0;
@@ -23,6 +23,6 @@ namespace SharpVox {
 		static int32_t CountMoras(const std::string& kana);
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_JAPANESE_ACCENT_H

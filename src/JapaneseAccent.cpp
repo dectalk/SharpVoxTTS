@@ -3,7 +3,7 @@
 #include <cstring>
 #include "../include/JapaneseParser.h"
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// word classes by NAIST-jdic pos-id.def
 	static bool Between(uint16_t pos, int lo, int hi) {
@@ -175,4 +175,4 @@ namespace SharpVox {
 		return out;
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

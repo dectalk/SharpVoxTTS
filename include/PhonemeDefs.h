@@ -6,7 +6,7 @@
 // Shared phoneme IDs, stream opcodes, control flags, and feature flags.
 // Single source of truth; all tables across the engine are indexed by these values.
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Phoneme IDs
 	constexpr int16_t _IY_	= 0;
@@ -249,6 +249,6 @@ namespace SharpVox {
 	constexpr int16_t kPitchJapanese_Flg  = 0x40;
 	constexpr int16_t kPitchPrePause_Flg  = 0x80; // the accent ends at a pause, no hang
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_PHONEME_DEFS_H

@@ -7,7 +7,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Forward declaration
 	struct PhonemeToken;
@@ -97,6 +97,6 @@ namespace SharpVox {
 		static const std::unordered_map<char, int32_t> NoteSemitonesTable;
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_KLATTSCH_PARSER_H

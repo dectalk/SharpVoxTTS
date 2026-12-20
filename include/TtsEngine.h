@@ -16,7 +16,7 @@
 #include "../include/VoiceData.h"
 #include "../include/SynthData.h"
 
-namespace SharpVox {
+namespace KonTalk {
 
 	struct PhonemeEvent {
 		int16_t Phoneme;
@@ -157,6 +157,6 @@ namespace SharpVox {
 		void RebuildPipeline();
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_TTS_ENGINE_H

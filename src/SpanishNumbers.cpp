@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace SharpVox {
+namespace KonTalk {
 	namespace {
 		const char* const kSmall[] = {
 		    "cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve",
@@ -296,4 +296,4 @@ namespace SharpVox {
 		return out;
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

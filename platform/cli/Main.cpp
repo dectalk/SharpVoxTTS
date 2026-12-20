@@ -24,7 +24,7 @@
 #include "AlsaPlayer.h"
 #endif
 
-namespace SharpVox {
+namespace KonTalk {
 namespace Cli {
 
 static void PrintHelp() {
@@ -263,11 +263,11 @@ static bool TryLoadVoiceJson(const std::string& name, VoiceData& out) {
 }
 
 }  // namespace Cli
-}  // namespace SharpVox
+}  // namespace KonTalk
 
 int main(int argc, char* argv[]) {
-    using namespace SharpVox;
-    using namespace SharpVox::Cli;
+    using namespace KonTalk;
+    using namespace KonTalk::Cli;
 
     if (argc == 1 && ::isatty(STDIN_FILENO)) {
         PrintHelp();

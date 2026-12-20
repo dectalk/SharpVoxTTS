@@ -11,7 +11,7 @@ static int total_size = 0;
 static int halting = 0;
 static int callback_enabled = 0;
 
-static SharpVox::SharpVoxSpeaker* g_speaker = nullptr;
+static KonTalk::SharpVoxSpeaker* g_speaker = nullptr;
 
 struct CallbackInfo {
     JavaVM* jvm = nullptr;
@@ -21,7 +21,7 @@ struct CallbackInfo {
 };
 static CallbackInfo g_callbackInfo;
 
-static void onBuffer(SharpVox::SharpVoxSpeaker* /*speaker*/, const int16_t* buf, int32_t len, void* /*userdata*/) {
+static void onBuffer(KonTalk::SharpVoxSpeaker* /*speaker*/, const int16_t* buf, int32_t len, void* /*userdata*/) {
     if (halting) return;
 
     if (total_size + len <= MAX_BUFFER) {
@@ -53,7 +53,7 @@ static void onBuffer(SharpVox::SharpVoxSpeaker* /*speaker*/, const int16_t* buf,
 extern "C" JNIEXPORT void JNICALL
 Java_dev_bytesizedfox_sharpvoxapp_App_nativeInit(JNIEnv* /*env*/, jobject /*obj*/) {
     if (!g_speaker) {
-        g_speaker = new SharpVox::SharpVoxSpeaker();
+        g_speaker = new KonTalk::SharpVoxSpeaker();
     }
     total_size = 0;
     halting = 0;
@@ -96,21 +96,21 @@ Java_dev_bytesizedfox_sharpvoxapp_App_nativeSetVoice(JNIEnv* env, jobject /*obj*
 
 extern "C" JNIEXPORT jint JNICALL
 Java_dev_bytesizedfox_sharpvoxapp_App_nativeGetVoicePitchHz(JNIEnv* /*env*/, jobject /*obj*/) {
-    SharpVox::VoiceData voice;
-    if (SharpVox::VoicePresets::TryGet(current_voice, voice)) {
+    KonTalk::VoiceData voice;
+    if (KonTalk::VoicePresets::TryGet(current_voice, voice)) {
         return voice.PitchHz;
     }
-    return SharpVox::VoiceData::baseline_voice().PitchHz;
+    return KonTalk::VoiceData::baseline_voice().PitchHz;
 }
 
 static void applyPendingVoice() {
     if (!g_speaker || pending_voice.empty()) return;
 
-    SharpVox::VoiceData voice;
-    if (SharpVox::VoicePresets::TryGet(pending_voice, voice)) {
+    KonTalk::VoiceData voice;
+    if (KonTalk::VoicePresets::TryGet(pending_voice, voice)) {
         voice.Rate = g_speaker->Rate;
     } else {
-        voice = SharpVox::VoiceData::baseline_voice();
+        voice = KonTalk::VoiceData::baseline_voice();
         voice.Rate = g_speaker->Rate;
     }
     if (pitch_hz > 0) {

@@ -20,7 +20,7 @@
 #include <stdexcept>
 #include <unordered_map>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Local aliases for AudioProcessor opcode constants
 	static const uint8_t OP_STRESS1	   = kOpStress1;
@@ -2359,4 +2359,4 @@ namespace SharpVox {
 		}
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

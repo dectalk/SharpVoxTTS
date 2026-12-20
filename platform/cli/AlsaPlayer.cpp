@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace SharpVox {
+namespace KonTalk {
 
 AlsaPlayer::AlsaPlayer(int32_t sampleRate) : _pcm(nullptr) {
     int err = snd_pcm_open(&_pcm, "default", SND_PCM_STREAM_PLAYBACK, 0);
@@ -63,6 +63,6 @@ void AlsaPlayer::Write(const int16_t* samples, int32_t count) {
     }
 }
 
-}  // namespace SharpVox
+}  // namespace KonTalk
 
 #endif  // HAVE_ALSA

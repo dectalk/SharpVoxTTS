@@ -3,12 +3,12 @@
 
 #include <string>
 
-namespace SharpVox {
+namespace KonTalk {
 	class SpanishNumbers {
 	    public:
 		static std::string ReplaceNumbers(const std::string& text);
 		static std::string ToWords(const std::string& number);
 	};
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_SPANISH_NUMBERS_H

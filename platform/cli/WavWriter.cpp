@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-namespace SharpVox {
+namespace KonTalk {
 
 WavStreamWriter::WavStreamWriter(const std::string& path, int32_t sampleRate)
     : _fp(nullptr), _sampleRate(sampleRate), _dataBytes(0), _disposed(false),
@@ -98,4 +98,4 @@ void WavWriter::WriteWav(const std::string& path, const std::vector<int16_t>& sa
     writer.Write(samples);
 }
 
-}  // namespace SharpVox
+}  // namespace KonTalk

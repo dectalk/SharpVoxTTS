@@ -13,7 +13,7 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Generates F0 via the Fujisaki-Bartman model (phrase + accent commands,
 	// ported from TGSpeechBox) or portamento for singing.  Pitch-buffer events
@@ -228,6 +228,6 @@ namespace SharpVox {
 		void Interpolate_Pitch();
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_PITCH_INTERPOLATOR_H

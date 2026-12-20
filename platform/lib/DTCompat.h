@@ -27,7 +27,7 @@ typedef class DTHandle* DT_HANDLE;
 
 class DTHandle {
 public:
-	SharpVox::SharpVoxSpeaker speaker;
+	KonTalk::SharpVoxSpeaker speaker;
 
 	short* (*callback)(short*, long, int) = nullptr;
 	short* (*callback_ex)(DT_HANDLE, short*, long, int) = nullptr;

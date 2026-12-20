@@ -20,7 +20,7 @@ namespace {
 	}
 } // namespace
 
-namespace SharpVox {
+namespace KonTalk {
 
 	TtsEngine::TtsEngine(const uint8_t* dictData, size_t dictSize,
 			     std::function<const uint8_t*(const std::string&, size_t&)> symbolsTable,
@@ -487,4 +487,4 @@ namespace SharpVox {
 		_synth.ComputeGlotWave((int16_t)_voice.VGain);
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

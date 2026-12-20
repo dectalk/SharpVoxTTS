@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <cmath>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	struct Frame {
 		int16_t Av;
@@ -99,6 +99,6 @@ namespace SharpVox {
 		return (int16_t)((baseFreq * exp) >> 15);
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_FRAME_H

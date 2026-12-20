@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Rule-based letter-to-sound fallback built on the CMU flite decision-tree
 	// LTS model (see THIRD_PARTY_NOTICES.md). This is a compiled decision tree,
@@ -45,6 +45,6 @@ namespace SharpVox {
 		static bool Enabled();
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_LETTER_TO_SOUND_FLITE_H

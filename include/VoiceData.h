@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	struct VoiceData {
 		// Baseline pitch; JSON voice presets override this.
@@ -109,6 +109,6 @@ namespace SharpVox {
 		}
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_VOICE_DATA_H

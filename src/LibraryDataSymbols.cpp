@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <cstring>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	namespace {
 		// Phoneme ID aliases (mirror AudioProcessor constants).
@@ -259,4 +259,4 @@ namespace SharpVox {
 		return nullptr;
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

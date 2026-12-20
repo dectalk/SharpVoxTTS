@@ -11,7 +11,7 @@
 #include "../include/DictionaryReader.h"
 #include "../include/Language.h"
 
-namespace SharpVox {
+namespace KonTalk {
 
 	class Phonemizer {
 	    public:
@@ -102,6 +102,6 @@ namespace SharpVox {
 				      bool isContent, bool isPronoun = false, int64_t pitchWord = 0);
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_PHONEMIZER_H

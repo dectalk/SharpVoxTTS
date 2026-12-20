@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	struct JapaneseWord {
 		uint32_t    begin = 0; // bytes into the source text
@@ -35,6 +35,6 @@ namespace SharpVox {
 		static std::vector<JapaneseWord> Tokenize(const std::string& text);
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_JAPANESE_TOKENIZER_H

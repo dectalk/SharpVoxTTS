@@ -5,7 +5,7 @@
 #include <vector>
 #include <array>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// High-rate intelligibility. Janse et al. (2003) found that at extreme
 	// speech rates uniform (linear) time-scaling is more intelligible than
@@ -187,6 +187,6 @@ namespace SharpVox {
 		}
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_SYNTH_DATA_H

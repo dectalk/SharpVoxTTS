@@ -13,7 +13,7 @@ namespace {
 	}
 } // namespace
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Core: constructor, RenderStreaming, Render, SetPhonContext, GP, PF, PC, OvX, LogToLin
 
@@ -1958,4 +1958,4 @@ namespace SharpVox {
 		}
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

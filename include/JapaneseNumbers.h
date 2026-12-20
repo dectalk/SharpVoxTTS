@@ -3,12 +3,12 @@
 
 #include <string>
 
-namespace SharpVox {
+namespace KonTalk {
 	class JapaneseNumbers {
 	    public:
 		static std::string ReplaceNumbers(const std::string& text);
 		static std::string ToKana(const std::string& number);
 	};
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_JAPANESE_NUMBERS_H

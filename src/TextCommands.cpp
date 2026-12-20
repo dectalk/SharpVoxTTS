@@ -17,7 +17,7 @@
 #include "../include/KlattschParser.h"
 #include "../include/JapaneseParser.h"
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// helper for manual stoi checks ig
 	static bool IsSmallInt(const std::string& s) {
@@ -797,4 +797,4 @@ namespace SharpVox {
 		return Parse(text, nullptr);
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

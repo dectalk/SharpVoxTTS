@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <alsa/asoundlib.h>
 
-namespace SharpVox {
+namespace KonTalk {
 
 class AlsaPlayer {
 public:
@@ -22,7 +22,7 @@ private:
     snd_pcm_t* _pcm;
 };
 
-}  // namespace SharpVox
+}  // namespace KonTalk
 
 #endif  // HAVE_ALSA
 #endif  // SHARPVOX_ALSA_PLAYER_H

@@ -12,7 +12,7 @@
 #include "../../include/AudioProcessor.h"
 #include "../../include/VoicePresets.h"
 
-using namespace SharpVox;
+using namespace KonTalk;
 using namespace emscripten;
 
 //  JS callbacks (all run in worker context  communicate via postMessage) 

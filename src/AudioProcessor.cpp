@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <cstring>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Slots that have no name are nullptr.
 	const char* const AudioProcessor::PhonemeNamesTable[] = {
@@ -2323,4 +2323,4 @@ namespace SharpVox {
 		}
 	}
 
-} // namespace SharpVox
+} // namespace KonTalk

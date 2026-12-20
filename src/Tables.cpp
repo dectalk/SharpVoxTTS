@@ -1,6 +1,6 @@
 #include "Tables.h"
 
-namespace SharpVox {
+namespace KonTalk {
 
 	int32_t Tables::PhonemeLanguage(int32_t id) {
 		if(id < kEnglishBlockSize) {
@@ -6008,4 +6008,4 @@ namespace SharpVox {
 		70,
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk

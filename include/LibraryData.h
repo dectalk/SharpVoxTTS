@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <string>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Number and symbol pronunciations (LibraryDataSymbols.cpp). Dictionaries are in AssetArchive.
 	class LibraryData {
@@ -15,6 +15,6 @@ namespace SharpVox {
 		static const uint8_t* FindSymbol(const char* key, size_t& sz);
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_LIBRARY_DATA_H

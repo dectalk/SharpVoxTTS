@@ -8,7 +8,7 @@
 #include "../include/VoiceData.h"
 #include "../include/Tables.h"
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Input unit to AudioProcessor::Process().
 	// Phon is the phoneme ID (_IY_, _T_, etc.); Ctrl carries prosodic control flags.
@@ -259,6 +259,6 @@ namespace SharpVox {
 		void		InsertClusterVowel();
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_AUDIO_PROCESSOR_H

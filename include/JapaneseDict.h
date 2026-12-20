@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	// Read-only view of the NAIST-jdic blob written by data/compile_japanese.py.
 	class JapaneseDict {
@@ -107,6 +107,6 @@ namespace SharpVox {
 		uint16_t       _segments[256]; // offsets of the pronunciation segments
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_JAPANESE_DICT_H

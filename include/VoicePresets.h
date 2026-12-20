@@ -4,7 +4,7 @@
 #include "VoiceData.h"
 #include <string>
 
-namespace SharpVox {
+namespace KonTalk {
 
 	class VoicePresets {
 	    public:
@@ -12,6 +12,6 @@ namespace SharpVox {
 		static bool SetParam(VoiceData& voice, const std::string& name, float value);
 	};
 
-} // namespace SharpVox
+} // namespace KonTalk
 
 #endif // SHARPVOX_VOICE_PRESETS_H
