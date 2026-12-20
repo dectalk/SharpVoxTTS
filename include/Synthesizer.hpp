@@ -18,7 +18,7 @@
 //   Sin LUT:              int16_t Q15, 512 entries
 
 #include "IdentityProfiles.h"
-#include "Frame.h" // Frame + pitch helpers
+#include "Frame.hpp" // Frame + pitch helpers
 
 #include <cstdint>
 #include <cmath>

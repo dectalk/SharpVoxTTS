@@ -1,6 +1,6 @@
 #include <cstdio>
 #include <vector>
-#include "platform/lib/SharpVox.h"
+#include "platform/lib/SharpVox.hpp"
 
 using KonTalk::FormantEvent;
 using KonTalk::PhonemeEvent;

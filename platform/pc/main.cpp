@@ -24,7 +24,7 @@
 #include "8.xpm"
 #include "9.xpm"
 
-#include "SharpVox.h"
+#include "SharpVox.hpp"
 #include "miniaudio.h"
 #include <cstring>
 #include <stb_ds.h>

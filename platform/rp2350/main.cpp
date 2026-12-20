@@ -11,7 +11,7 @@
 #include "hardware/clocks.h"
 
 // main lib
-#include "SharpVox.h"
+#include "SharpVox.hpp"
 
 #include "pico/audio_pwm.h"
 #include "ws2812.pio.h"

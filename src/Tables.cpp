@@ -1,4 +1,4 @@
-#include "Tables.h"
+#include "Tables.hpp"
 
 namespace KonTalk {
 

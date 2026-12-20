@@ -1,7 +1,7 @@
-#include "../include/JapaneseAccent.h"
+#include "../include/JapaneseAccent.hpp"
 #include <cstdlib>
 #include <cstring>
-#include "../include/JapaneseParser.h"
+#include "../include/JapaneseParser.hpp"
 
 namespace KonTalk {
 

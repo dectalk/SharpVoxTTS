@@ -6,15 +6,15 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
-#include "../include/AudioProcessor.h"
-#include "../include/SpeechRenderer.h"
-#include "../include/Synthesizer.h"
-#include "../include/Language.h"
-#include "../include/TextCommands.h"
-#include "../include/KlattschParser.h"
-#include "../include/Phonemizer.h"
-#include "../include/VoiceData.h"
-#include "../include/SynthData.h"
+#include "../include/AudioProcessor.hpp"
+#include "../include/SpeechRenderer.hpp"
+#include "../include/Synthesizer.hpp"
+#include "../include/Language.hpp"
+#include "../include/TextCommands.hpp"
+#include "../include/KlattschParser.hpp"
+#include "../include/Phonemizer.hpp"
+#include "../include/VoiceData.hpp"
+#include "../include/SynthData.hpp"
 
 namespace KonTalk {
 

@@ -1,4 +1,4 @@
-#include "../include/JapaneseNumbers.h"
+#include "../include/JapaneseNumbers.hpp"
 
 #include <cstdint>
 #include <string>

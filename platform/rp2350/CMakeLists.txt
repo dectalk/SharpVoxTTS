@@ -67,7 +67,8 @@ add_executable(sharptalk_demo
     ${SHARPVOX_ASSETS_SOURCE}
     ${ROOT}/src/LibraryDataSymbols.cpp
     ${ROOT}/src/JapaneseParser.cpp
-    ${ROOT}/src/HeteronymResolver.cpp
+    ${ROOT}/src/stb_ds.c
+    ${ROOT}/src/HeteronymResolver.c
     ${ROOT}/src/TextCommands.cpp
     ${ROOT}/src/KlattschParser.cpp
     ${ROOT}/src/VoicePresets.cpp

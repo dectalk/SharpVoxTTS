@@ -3,10 +3,10 @@
 
 #include <cstdint>
 #include <vector>
-#include "../include/PhonemeDefs.h"
-#include "../include/SynthData.h"
-#include "../include/VoiceData.h"
-#include "../include/Tables.h"
+#include "../include/PhonemeDefs.hpp"
+#include "../include/SynthData.hpp"
+#include "../include/VoiceData.hpp"
+#include "../include/Tables.hpp"
 
 namespace KonTalk {
 

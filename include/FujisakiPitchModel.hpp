@@ -1,5 +1,5 @@
 /*
- * FujisakiPitchModel.h - Fujisaki-Bartman phrase + accent command filters.
+ * FujisakiPitchModel.hpp - Fujisaki-Bartman phrase + accent command filters.
  *
  * Ported from TGSpeechBox (https://github.com/tgeczy/TGSpeechBox/),
  * src/pitchModel.h - "Fujisaki-Bartman pitch contour model for the DSP".

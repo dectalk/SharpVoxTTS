@@ -1,5 +1,5 @@
-#include "../include/KlattschParser.h"
-#include "../include/VoiceData.h"
+#include "../include/KlattschParser.hpp"
+#include "../include/VoiceData.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-#include "../include/TtsEngine.h"
+#include "../include/TtsEngine.hpp"
 
 namespace KonTalk {
 

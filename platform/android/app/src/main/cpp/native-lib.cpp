@@ -2,8 +2,8 @@
 #include <string>
 #include <cstring>
 
-#include "SharpVox.h"
-#include "VoicePresets.h"
+#include "SharpVox.hpp"
+#include "VoicePresets.hpp"
 
 #define MAX_BUFFER (10 * 60) * 22050
 static short samples[MAX_BUFFER];

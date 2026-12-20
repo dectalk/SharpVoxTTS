@@ -1,5 +1,5 @@
-#include "../include/TextCommands.h"
-#include "../include/Language.h"
+#include "../include/TextCommands.hpp"
+#include "../include/Language.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -12,10 +12,10 @@
 #include <vector>
 
 // PhonemeToken, phoneme-ID constants, and ctrl-flag constants all come from tts_engine.h.
-#include "../include/TtsEngine.h"
-#include "../include/Tables.h"
-#include "../include/KlattschParser.h"
-#include "../include/JapaneseParser.h"
+#include "../include/TtsEngine.hpp"
+#include "../include/Tables.hpp"
+#include "../include/KlattschParser.hpp"
+#include "../include/JapaneseParser.hpp"
 
 namespace KonTalk {
 

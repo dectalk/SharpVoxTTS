@@ -4,12 +4,12 @@
 #include <cstdint>
 #include <functional>
 #include <vector>
-#include "../include/PhonemeDefs.h"
-#include "../include/SynthData.h"
-#include "../include/VoiceData.h"
-#include "../include/Tables.h"
-#include "../include/Frame.h"
-#include "../include/PitchInterpolator.h"
+#include "../include/PhonemeDefs.hpp"
+#include "../include/SynthData.hpp"
+#include "../include/VoiceData.hpp"
+#include "../include/Tables.hpp"
+#include "../include/Frame.hpp"
+#include "../include/PitchInterpolator.hpp"
 
 namespace KonTalk {
 

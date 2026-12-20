@@ -1,4 +1,4 @@
-#include "../include/JapaneseDict.h"
+#include "../include/JapaneseDict.hpp"
 #include <algorithm>
 #include <cstring>
 

@@ -1,9 +1,9 @@
-#include "../include/JapaneseTokenizer.h"
+#include "../include/JapaneseTokenizer.hpp"
 #include <algorithm>
 #include <climits>
 #include "../include/AssetArchive.h"
-#include "../include/JapaneseDict.h"
-#include "../include/JapaneseParser.h"
+#include "../include/JapaneseDict.hpp"
+#include "../include/JapaneseParser.hpp"
 
 namespace KonTalk {
 

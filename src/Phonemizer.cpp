@@ -1,18 +1,19 @@
-#include "../include/Phonemizer.h"
-#include "../include/AudioProcessor.h"
-#include "../include/Tables.h"
-#include "../include/LetterToSoundNRL.h"
-#include "../include/LetterToSoundFlite.h"
-#include "../include/DictionaryReader.h"
+#include "../include/Phonemizer.hpp"
+#include "../include/AudioProcessor.hpp"
+#include "../include/Tables.hpp"
+#include "../include/LetterToSoundNRL.hpp"
+#include "../include/LetterToSoundFlite.hpp"
+#include "../include/DictionaryReader.hpp"
 #include "../include/HeteronymResolver.h"
-#include "../include/LibraryData.h"
-#include "../include/TextCommands.h"
-#include "../include/JapaneseNumbers.h"
-#include "../include/JapaneseParser.h"
-#include "../include/PortugueseParser.h"
-#include "../include/SpanishParser.h"
-#include "../include/SpanishNumbers.h"
-#include "../include/JapaneseTokenizer.h"
+#include "../include/stb_ds.h"
+#include "../include/LibraryData.hpp"
+#include "../include/TextCommands.hpp"
+#include "../include/JapaneseNumbers.hpp"
+#include "../include/JapaneseParser.hpp"
+#include "../include/PortugueseParser.hpp"
+#include "../include/SpanishParser.hpp"
+#include "../include/SpanishNumbers.hpp"
+#include "../include/JapaneseTokenizer.hpp"
 #include <sstream>
 #include <algorithm>
 #include <cctype>
@@ -39,6 +40,16 @@ namespace KonTalk {
 	static const int32_t kMaxClauseWords = 96;
 
 	static const char kSubwordJoin = '\x01';
+
+	static std::vector<uint8_t> ResolveHeteronym(const std::vector<const char*>& words, int32_t index) {
+		uint8_t* resolved = HeteronymResolver_Resolve(words.data(), words.size(), index);
+		std::vector<uint8_t> stream;
+		if(resolved != NULL) {
+			stream.assign(resolved, resolved + arrlen(resolved));
+			arrfree(resolved);
+		}
+		return stream;
+	}
 
 	// Subject pronouns: receive kPronounWord on every phoneme so the backend can
 	// apply vocal-confidence emphasis (pitch accent + vowel lengthening).
@@ -1857,6 +1868,10 @@ namespace KonTalk {
 				ctxWords.push_back(w);
 			}
 		}
+		std::vector<const char*> ctxWordPtrs;
+		for(const auto& w : ctxWords) {
+			ctxWordPtrs.push_back(w.c_str());
+		}
 		int32_t wordIdx = 0;
 
 		// token span of each word and whether it is a caps word read as a word, for effort
@@ -1900,7 +1915,7 @@ namespace KonTalk {
 				for(char& c : upper) {
 					c = (char)std::toupper((unsigned char)c);
 				}
-				auto stream = HeteronymResolver::Resolve(ctxWords, wordIdx);
+				auto stream = ResolveHeteronym(ctxWordPtrs, wordIdx);
 				// single capital letter is spelled, except pronoun I and a sentence-initial word with more after it
 				bool letter = word.size() == 1 && word[0] >= 'A' && word[0] <= 'Z' && word != "I" && (wordIdx > 0 || ctxWords.size() == 1);
 				if(stream.empty() && (letter || (IsAllCaps(word) && _dict.Search(upper).empty()))) {
@@ -1978,6 +1993,10 @@ namespace KonTalk {
 					ctxWords.push_back(w);
 				}
 			}
+			std::vector<const char*> ctxWordPtrs;
+			for(const auto& w : ctxWords) {
+				ctxWordPtrs.push_back(w.c_str());
+			}
 			int32_t wordIdx = 0;
 
 			for(const auto& t : toks) {
@@ -2008,7 +2027,7 @@ namespace KonTalk {
 					}
 					bool isContent;
 					ClassifyWord(ctxWords, wordIdx, wordLower, isContent);
-					auto stream = HeteronymResolver::Resolve(ctxWords, wordIdx);
+					auto stream = ResolveHeteronym(ctxWordPtrs, wordIdx);
 					if(stream.empty()) {
 						std::string upper = word;
 						for(char& c : upper) {

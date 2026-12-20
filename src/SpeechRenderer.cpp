@@ -1,5 +1,5 @@
-#include "../include/SpeechRenderer.h"
-#include "../include/AudioProcessor.h"
+#include "../include/SpeechRenderer.hpp"
+#include "../include/AudioProcessor.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -1004,7 +1004,7 @@ namespace KonTalk {
 		return t <= 0 ? 1 : (int32_t)t;
 	}
 
-	// High-rate intelligibility (Janse et al. 2003). See RateLin in SynthData.h.
+	// High-rate intelligibility (Janse et al. 2003). See RateLin in SynthData.hpp.
 	// Scales a fixed transition length toward the linear tempo. Full or zero-length
 	// transitions pass through so held segments are not disturbed.
 	int32_t SpeechRenderer::LinearizeTransTime(int32_t t) {

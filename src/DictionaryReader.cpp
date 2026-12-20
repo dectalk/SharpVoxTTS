@@ -1,4 +1,4 @@
-#include "DictionaryReader.h"
+#include "DictionaryReader.hpp"
 
 #include <cstdint>
 #include <cstring>

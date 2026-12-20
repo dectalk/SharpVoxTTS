@@ -3,10 +3,10 @@
 
 #include <cstdint>
 #include <vector>
-#include "PhonemeDefs.h"
-#include "SynthData.h"
-#include "VoiceData.h"
-#include "FujisakiPitchModel.h"
+#include "PhonemeDefs.hpp"
+#include "SynthData.hpp"
+#include "VoiceData.hpp"
+#include "FujisakiPitchModel.hpp"
 
 // windows builds lack M_PI
 #ifndef M_PI

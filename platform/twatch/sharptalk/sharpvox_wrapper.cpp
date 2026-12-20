@@ -1,8 +1,8 @@
 #include "sharpvox_wrapper.h"
-#include "TtsEngine.h"
+#include "TtsEngine.hpp"
 #include "AssetArchive.h"
-#include "LibraryData.h"
-#include "VoicePresets.h"
+#include "LibraryData.hpp"
+#include "VoicePresets.hpp"
 #include <memory>
 
 static std::unique_ptr<KonTalk::TtsEngine> s_engine;

@@ -16,9 +16,9 @@
 //  project's PhonemeDefs ids (with a stress vector) instead of ARPAbet strings,
 //  and the tables are read from the flite.lts asset instead of compiled in.
 
-#include "../include/LetterToSoundFlite.h"
+#include "../include/LetterToSoundFlite.hpp"
 #include "../include/AssetArchive.h"
-#include "../include/PhonemeDefs.h"
+#include "../include/PhonemeDefs.hpp"
 
 #include <cstring>
 #include <string>

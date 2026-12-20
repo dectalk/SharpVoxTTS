@@ -6,7 +6,7 @@ below are reproduced as required by their licenses.
 ## CMU flite (festvox/flite)
 
 The letter-to-sound fallback in `src/LetterToSoundFlite.cpp`,
-`include/LetterToSoundFlite.h` and `data/assets/flite.lts` is adapted from the CMU flite speech
+`include/LetterToSoundFlite.hpp` and `data/assets/flite.lts` is adapted from the CMU flite speech
 synthesis system (https://github.com/festvox/flite, tag `v2.2`). Specifically:
 
 - `src/lexicon/cst_lts.c` and `include/cst_lts.h` — the decision-tree

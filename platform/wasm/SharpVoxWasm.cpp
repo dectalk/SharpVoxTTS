@@ -8,9 +8,9 @@
 #include <vector>
 #include <stdexcept>
 
-#include "../../platform/lib/SharpVox.h"
-#include "../../include/AudioProcessor.h"
-#include "../../include/VoicePresets.h"
+#include "../../platform/lib/SharpVox.hpp"
+#include "../../include/AudioProcessor.hpp"
+#include "../../include/VoicePresets.hpp"
 
 using namespace KonTalk;
 using namespace emscripten;

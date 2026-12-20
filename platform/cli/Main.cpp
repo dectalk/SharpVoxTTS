@@ -15,13 +15,13 @@
 #include <vector>
 
 #include "../../include/AssetArchive.h"
-#include "../../include/LibraryData.h"
-#include "../../include/TtsEngine.h"
-#include "../../include/VoicePresets.h"
-#include "../../include/JapaneseTokenizer.h"
-#include "WavWriter.h"
+#include "../../include/LibraryData.hpp"
+#include "../../include/TtsEngine.hpp"
+#include "../../include/VoicePresets.hpp"
+#include "../../include/JapaneseTokenizer.hpp"
+#include "WavWriter.hpp"
 #ifdef HAVE_ALSA
-#include "AlsaPlayer.h"
+#include "AlsaPlayer.hpp"
 #endif
 
 namespace KonTalk {

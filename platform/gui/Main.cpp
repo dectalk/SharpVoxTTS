@@ -22,8 +22,8 @@
 #include <unistd.h>
 #endif
 
-#include "../lib/SharpVox.h"
-#include "VoicePresets.h"
+#include "../lib/SharpVox.hpp"
+#include "VoicePresets.hpp"
 
 #define MINIAUDIO_IMPLEMENTATION
 #include "vendor/miniaudio.h"

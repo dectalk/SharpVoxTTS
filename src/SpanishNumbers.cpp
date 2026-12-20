@@ -1,4 +1,4 @@
-#include "../include/SpanishNumbers.h"
+#include "../include/SpanishNumbers.hpp"
 
 #include <cstdint>
 #include <string>

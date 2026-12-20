@@ -49,9 +49,9 @@ if(SHARPVOX_INSTALL)
 	)
 	install(DIRECTORY include/
 		DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/sharpvox/include
-		FILES_MATCHING PATTERN "*.h"
+		FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp"
 	)
-	install(FILES platform/lib/SharpVox.h platform/lib/DTCompat.h
+	install(FILES platform/lib/SharpVox.hpp platform/lib/DTCompat.hpp
 		DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/sharpvox/platform/lib
 	)
 	if(TARGET sharpvox-cli)

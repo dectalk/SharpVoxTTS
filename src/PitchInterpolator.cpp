@@ -1,7 +1,7 @@
-#include "../include/PitchInterpolator.h"
-#include "../include/SynthData.h"
-#include "../include/VoiceData.h"
-#include "../include/Tables.h"
+#include "../include/PitchInterpolator.hpp"
+#include "../include/SynthData.hpp"
+#include "../include/VoiceData.hpp"
+#include "../include/Tables.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

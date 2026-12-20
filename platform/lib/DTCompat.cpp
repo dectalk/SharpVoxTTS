@@ -1,5 +1,5 @@
-#include "DTCompat.h"
-#include "../../include/VoicePresets.h"
+#include "DTCompat.hpp"
+#include "../../include/VoicePresets.hpp"
 
 #include <cstring>
 

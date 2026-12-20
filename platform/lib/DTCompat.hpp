@@ -21,7 +21,7 @@
 #endif
 
 #if defined(__cplusplus) && defined(BLD_SHARPVOX)
-#include "SharpVox.h"
+#include "SharpVox.hpp"
 
 typedef class DTHandle* DT_HANDLE;
 

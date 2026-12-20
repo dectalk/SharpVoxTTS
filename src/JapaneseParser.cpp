@@ -1,5 +1,5 @@
-#include "../include/JapaneseParser.h"
-#include "../include/AudioProcessor.h"
+#include "../include/JapaneseParser.hpp"
+#include "../include/AudioProcessor.hpp"
 
 namespace KonTalk {
 

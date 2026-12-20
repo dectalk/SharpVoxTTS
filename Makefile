@@ -28,7 +28,8 @@ LIB_SRCS := \
     src/AssetArchive.c \
     src/DictionaryReader.cpp \
     src/LibraryDataSymbols.cpp \
-    src/HeteronymResolver.cpp \
+    src/stb_ds.c \
+    src/HeteronymResolver.c \
     src/TextCommands.cpp \
     src/KlattschParser.cpp \
     src/VoicePresets.cpp \

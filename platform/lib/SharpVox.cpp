@@ -1,13 +1,13 @@
-#include "SharpVox.h"
+#include "SharpVox.hpp"
 
 #include <cstdio>
 #include <stdexcept>
 
-#include "../../include/TtsEngine.h"
+#include "../../include/TtsEngine.hpp"
 #include "../../include/AssetArchive.h"
-#include "../../include/LibraryData.h"
-#include "../../include/KlattschParser.h"
-#include "../../include/JapaneseTokenizer.h"
+#include "../../include/LibraryData.hpp"
+#include "../../include/KlattschParser.hpp"
+#include "../../include/JapaneseTokenizer.hpp"
 
 namespace KonTalk {
 

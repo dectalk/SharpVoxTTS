@@ -1,25 +1,25 @@
 #ifndef SHARPVOX_HETERONYM_RESOLVER_H
 #define SHARPVOX_HETERONYM_RESOLVER_H
 
-#include <cstdint>
-#include <string>
-#include <vector>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace KonTalk {
+#ifdef __cplusplus
+extern "C" {
+#endif
 
-	// Contextual heteronym disambiguation.
-	// For each ambiguous word we store a default pronunciation and a list of
-	// context rules, the first matching rule wins.  CompiledLetterToSoundRules fire when a word in
-	// the before-set appears immediately before OR a word in the after-set
-	// appears immediately after the target.
-	class HeteronymResolver {
-	    public:
-		// Returns the full phoneme stream (OP_WORD + phonemes) if a rule matches,
-		// or null to fall through to normal dictionary/LTS lookup.
-		// Returns empty vector to indicate no match (caller checks .empty()).
-		static std::vector<uint8_t> Resolve(const std::vector<std::string>& words, int32_t index);
-	};
+// Contextual heteronym disambiguation.
+// For each ambiguous word there is a default pronunciation and a list of
+// context rules; the first matching rule wins. A word in the before-set
+// immediately before, or in the after-set immediately after, the target matches.
+//
+// words is an array of uppercase words. Returns the full phoneme stream
+// (OP_WORD + phonemes) as an stb_ds dynamic array, or NULL when no rule
+// matches. The caller owns the result and must free it with arrfree().
+uint8_t* HeteronymResolver_Resolve(const char* const* words, size_t wordCount, int32_t index);
 
-} // namespace KonTalk
+#ifdef __cplusplus
+}
+#endif
 
 #endif // SHARPVOX_HETERONYM_RESOLVER_H

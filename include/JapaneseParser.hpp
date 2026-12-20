@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-#include "AudioProcessor.h"
-#include "JapaneseAccent.h"
-#include "JapaneseTokenizer.h"
+#include "AudioProcessor.hpp"
+#include "JapaneseAccent.hpp"
+#include "JapaneseTokenizer.hpp"
 
 namespace KonTalk {
 

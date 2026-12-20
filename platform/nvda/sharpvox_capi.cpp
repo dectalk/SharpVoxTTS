@@ -11,8 +11,8 @@
 #include <atomic>
 #endif
 
-#include "../lib/SharpVox.h"
-#include "../../include/VoicePresets.h"
+#include "../lib/SharpVox.hpp"
+#include "../../include/VoicePresets.hpp"
 
 struct SharpVoxCtx {
     KonTalk::SharpVoxSpeaker speaker;

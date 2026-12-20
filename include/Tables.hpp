@@ -84,7 +84,7 @@ namespace KonTalk {
 		static int16_t GetFemaleBandwidth3(int32_t id);
 
 		// Packed phoneme feature flags indexed by phoneme ID.
-		// 62 entries (0-61 English); see PhonemeDefs.h kVowelF etc. for flag layout.
+		// 62 entries (0-61 English); see PhonemeDefs.hpp kVowelF etc. for flag layout.
 		static constexpr int32_t PhonemeFeatureFlagsLength	     = 62;
 		static constexpr int32_t JapanesePhonemeFeatureFlagsLength   = 5;
 		static constexpr int32_t PortuguesePhonemeFeatureFlagsLength = 19;

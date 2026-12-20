@@ -1,6 +1,6 @@
 #ifdef HAVE_ALSA
 
-#include "AlsaPlayer.h"
+#include "AlsaPlayer.hpp"
 #include <stdexcept>
 #include <string>
 

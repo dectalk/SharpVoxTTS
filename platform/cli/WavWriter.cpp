@@ -1,4 +1,4 @@
-#include "WavWriter.h"
+#include "WavWriter.hpp"
 
 #include <stdexcept>
 

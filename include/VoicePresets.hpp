@@ -1,7 +1,7 @@
 #ifndef SHARPVOX_VOICE_PRESETS_H
 #define SHARPVOX_VOICE_PRESETS_H
 
-#include "VoiceData.h"
+#include "VoiceData.hpp"
 #include <string>
 
 namespace KonTalk {

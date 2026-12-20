@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <vector>
-#include "JapaneseTokenizer.h"
+#include "JapaneseTokenizer.hpp"
 
 namespace KonTalk {
 
