@@ -40,6 +40,31 @@ public class App extends Application {
 
     // Language codes in the order of R.array.lang_names
     public static final String[] LANG_CODES = {"en", "es", "pt", "ja"};
+    public static final String[] GREETINGS = {
+            "Hello, my name is KonTalk.",
+            "Hola, me llamo KonTalk.",
+            "Olá, meu nome é KonTalk.",
+            "こんにちは、私の名前はコントークです。"
+    };
+
+    public static String greetingFor(String lang) {
+        for (int i = 0; i < LANG_CODES.length; i++) {
+            if (LANG_CODES[i].equals(lang)) {
+                return GREETINGS[i];
+            }
+        }
+        return null;
+    }
+
+    public static boolean isGreeting(String text) {
+        String trimmed = text.trim();
+        for (String greeting : GREETINGS) {
+            if (greeting.equals(trimmed)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public static String withLang(String text) {
         return "[:lang " + current_lang + "] " + text;

@@ -199,7 +199,26 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
     );
     boolean initSelection = true;
     boolean initLangSelection = true;
+    private void applyGreeting(EditText inputText, String lang) {
+        String greeting = App.greetingFor(lang);
+        if (greeting == null) {
+            return;
+        }
+        String current = inputText.getText().toString();
+        String trimmed = current.trim();
+        if (current.equals(greeting)) {
+            return;
+        }
+        if (trimmed.isEmpty() || App.isGreeting(trimmed)) {
+            inputText.setText(greeting);
+            inputText.setSelection(inputText.getText().length());
+        }
+    }
+
     private void initSettings() {
+        EditText inputText = findViewById(R.id.inputText);
+        inputText.setText(App.greetingFor(App.current_lang));
+
         Spinner langSpinner = findViewById(R.id.LanguageSpinner);
         ArrayAdapter<CharSequence> langAdapter = ArrayAdapter.createFromResource(
                 this,
@@ -218,6 +237,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
                 }
                 App.current_lang = App.LANG_CODES[position];
                 getSharedPreferences("settings", MODE_PRIVATE).edit().putString("lang", App.current_lang).apply();
+                applyGreeting(inputText, App.current_lang);
             }
             @Override
             public void onNothingSelected(AdapterView<?> parent) {}
