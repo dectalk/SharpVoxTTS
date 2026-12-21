@@ -1,4 +1,4 @@
-#include "TempCppTools.hpp"
+#include "VoiceData.h"
 #include <jni.h>
 #include <string>
 #include <cstring>
@@ -102,7 +102,9 @@ Java_dev_bytesizedfox_sharpvoxapp_App_nativeGetVoicePitchHz(JNIEnv* /*env*/, job
     if (VoicePresets_TryGet(current_voice.c_str(), &voice)) {
         return voice.PitchHz;
     }
-    return TempCppTools_BaselineVoice().PitchHz;
+    VoiceData v;
+    VoiceData_Init(&v);
+    return v.PitchHz;
 }
 
 static void applyPendingVoice() {

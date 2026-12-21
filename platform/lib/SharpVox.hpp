@@ -7,9 +7,27 @@
 #include <string>
 #include <vector>
 
-#include "../../include/TtsEngine.hpp"
+#include "../../include/TtsEngine.h"
 
 namespace KonTalk {
+
+typedef TtsEngine_PhonemeEvent PhonemeEvent;
+typedef TtsEngine_FormantEvent FormantEvent;
+
+// Owns a TtsEngineState, copied by value with the speaker
+struct SpeakerEngine {
+    TtsEngineState s;
+    SpeakerEngine(const VoiceData& voice, int32_t sampleRate);
+    SpeakerEngine(const SpeakerEngine& o) { TtsEngine_Copy(&s, &o.s); }
+    SpeakerEngine& operator=(const SpeakerEngine& o) {
+        if (this != &o) {
+            TtsEngine_Free(&s);
+            TtsEngine_Copy(&s, &o.s);
+        }
+        return *this;
+    }
+    ~SpeakerEngine() { TtsEngine_Free(&s); }
+};
 
 enum class VoicePreset { Baseline, Whisper, Custom };
 
@@ -40,7 +58,7 @@ public:
     // Symbolic name for a phoneme id, or nullptr if unnamed/unknown
     static const char* PhonemeName(int16_t phoneme);
 
-    std::vector<std::string> PhonemizeWord(const std::string& word) { return _engine.PhonemizeWord(word); }
+    std::vector<std::string> PhonemizeWord(const std::string& word);
 
     // Callback fired by PollAbsolute for each due phoneme event
     std::function<void(const PhonemeEvent&)> OnPhoneme;
@@ -322,7 +340,7 @@ private:
 
     // Declared after every member BuildVoice() reads: the constructor builds
     // _engine from BuildVoice(), and members initialize in declaration order.
-    TtsEngine _engine;
+    SpeakerEngine _engine;
 
     void MarkCustom();
     std::string PrepareText(const std::string& text);
@@ -331,8 +349,8 @@ private:
     VoiceData BuildVoice();
 
     struct SpeakCtx;
-    static void SpeakBufAdapter(const int16_t* buf, int32_t len, void* ud);
-    static void SpeakChunkAdapter(const int16_t* buf, int32_t len,
+    static bool SpeakBufAdapter(const int16_t* buf, int32_t len, void* ud);
+    static bool SpeakChunkAdapter(const int16_t* buf, int32_t len,
                                   const PhonemeEvent* events, int32_t count,
                                   const FormantEvent* formants, int32_t formantCount, void* ud);
 

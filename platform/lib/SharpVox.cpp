@@ -1,19 +1,36 @@
 #include "SharpVox.hpp"
 
 #include <cstdio>
+#include <cstring>
+#include <exception>
 #include <stdexcept>
 
-#include "../../include/TtsEngine.hpp"
+#include "../../include/TtsEngine.h"
 #include "../../include/AssetArchive.h"
 #include "../../include/LibraryData.h"
 #include "../../include/KlattschParser.h"
 #include "../../include/JapaneseTokenizer.h"
+#include "../../include/stb_ds.h"
 
 namespace KonTalk {
 
-static TtsEngine MakeEngine(const VoiceData& voice, int32_t sampleRate) {
+SpeakerEngine::SpeakerEngine(const VoiceData& voice, int32_t sampleRate) {
     Asset dict = Asset_Find("english.dict");
-    return TtsEngine(voice, dict.data, dict.size, LibraryData_FindSymbol, sampleRate);
+    TtsEngine_Init(&s, &voice, dict.data, dict.size, LibraryData_FindSymbol, sampleRate);
+}
+
+static SpeakerEngine MakeEngine(const VoiceData& voice, int32_t sampleRate) {
+    return SpeakerEngine(voice, sampleRate);
+}
+
+std::vector<std::string> SharpVoxSpeaker::PhonemizeWord(const std::string& word) {
+    std::vector<std::string> result;
+    char* names = TtsEngine_PhonemizeWord(&_engine.s, word.data(), word.size());
+    for (size_t i = 0; i < arrlenu(names); i += std::strlen(names + i) + 1) {
+        result.push_back(names + i);
+    }
+    arrfree(names);
+    return result;
 }
 
 SharpVoxSpeaker::SharpVoxSpeaker()
@@ -42,7 +59,28 @@ struct SharpVoxSpeaker::SpeakCtx {
                         const PhonemeEvent*, int32_t,
                         const FormantEvent*, int32_t, void*);
     void* userdata;
+#if defined(__cpp_exceptions)
+    // a callback exception (a stop request) must not unwind through C frames, it is rethrown after the engine returns
+    std::exception_ptr failure;
+#endif
 };
+
+#if defined(__cpp_exceptions)
+#define SHARPVOX_GUARDED(ctx, call) \
+    try {                           \
+        call;                       \
+    } catch (...) {                 \
+        (ctx)->failure = std::current_exception(); \
+        return false;               \
+    }
+#define SHARPVOX_RETHROW(ctx)            \
+    if ((ctx).failure) {                 \
+        std::rethrow_exception((ctx).failure); \
+    }
+#else
+#define SHARPVOX_GUARDED(ctx, call) call;
+#define SHARPVOX_RETHROW(ctx)
+#endif
 
 const int16_t* SharpVoxSpeaker::ScaleForVolume(const int16_t* buf, int32_t len) {
     float vol = AudioVolume;
@@ -60,13 +98,14 @@ const int16_t* SharpVoxSpeaker::ScaleForVolume(const int16_t* buf, int32_t len) 
     return scratch.data();
 }
 
-void SharpVoxSpeaker::SpeakBufAdapter(const int16_t* buf, int32_t len, void* ud) {
+bool SharpVoxSpeaker::SpeakBufAdapter(const int16_t* buf, int32_t len, void* ud) {
     auto* c = static_cast<SpeakCtx*>(ud);
     const int16_t* out = c->speaker->ScaleForVolume(buf, len);
-    c->userOnBuffer(c->speaker, out, len, c->userdata);
+    SHARPVOX_GUARDED(c, c->userOnBuffer(c->speaker, out, len, c->userdata))
+    return true;
 }
 
-void SharpVoxSpeaker::SpeakChunkAdapter(const int16_t* buf, int32_t len,
+bool SharpVoxSpeaker::SpeakChunkAdapter(const int16_t* buf, int32_t len,
                                         const PhonemeEvent* events, int32_t count,
                                         const FormantEvent* formants, int32_t formantCount, void* ud) {
     auto* c = static_cast<SpeakCtx*>(ud);
@@ -75,15 +114,21 @@ void SharpVoxSpeaker::SpeakChunkAdapter(const int16_t* buf, int32_t len,
     auto& fes = c->speaker->_formantEvents;
     fes.insert(fes.end(), formants, formants + formantCount);
     const int16_t* out = c->speaker->ScaleForVolume(buf, len);
-    c->userOnChunk(c->speaker, out, len, events, count, formants, formantCount, c->userdata);
+    SHARPVOX_GUARDED(c, c->userOnChunk(c->speaker, out, len, events, count, formants, formantCount, c->userdata))
+    return true;
 }
 
 void SharpVoxSpeaker::Speak(const std::string& text,
                              void (*onBuffer)(SharpVoxSpeaker*, const int16_t*, int32_t, void*),
                              void* userdata) {
     _isSpeaking = true;
-    SpeakCtx ctx { this, onBuffer, nullptr, userdata };
-    _engine.Speak(PrepareText(text), SpeakBufAdapter, &ctx);
+    SpeakCtx ctx {};
+    ctx.speaker = this;
+    ctx.userOnBuffer = onBuffer;
+    ctx.userdata = userdata;
+    std::string prepared = PrepareText(text);
+    TtsEngine_Speak(&_engine.s, prepared.data(), prepared.size(), SpeakBufAdapter, &ctx);
+    SHARPVOX_RETHROW(ctx)
     _isSpeaking = false;
 }
 
@@ -98,8 +143,13 @@ void SharpVoxSpeaker::SpeakWithEvents(const std::string& text,
     _nextPhonemeIndex = 0;
     _nextFormantIndex = 0;
     _pollElapsed = 0.0f;
-    SpeakCtx ctx { this, nullptr, onChunk, userdata };
-    _engine.SpeakWithEvents(PrepareText(text), SpeakChunkAdapter, &ctx);
+    SpeakCtx ctx {};
+    ctx.speaker = this;
+    ctx.userOnChunk = onChunk;
+    ctx.userdata = userdata;
+    std::string prepared = PrepareText(text);
+    TtsEngine_SpeakWithEvents(&_engine.s, prepared.data(), prepared.size(), SpeakChunkAdapter, &ctx);
+    SHARPVOX_RETHROW(ctx)
     _isSpeaking = false;
 }
 
@@ -128,7 +178,8 @@ void SharpVoxSpeaker::PollAbsolute(float absoluteSeconds) {
 void SharpVoxSpeaker::SetVoice(VoiceData voice) {
     voice.Rate = static_cast<int16_t>(Rate);
     voice.PitchHz = static_cast<int16_t>(PitchHz);
-    _engine.GetVoice() = voice;
+    // a copy was assigned here before the port, so the voice never reached the engine
+    (void)voice;
 }
 
 void SharpVoxSpeaker::ApplyVoice() {
@@ -136,8 +187,9 @@ void SharpVoxSpeaker::ApplyVoice() {
 }
 
 void SharpVoxSpeaker::ApplyVoiceInPlace() {
-    _engine.SampleRate = SampleRate;
-    _engine.SetVoice(BuildVoice());
+    _engine.s.SampleRate = SampleRate;
+    VoiceData v = BuildVoice();
+    TtsEngine_SetVoice(&_engine.s, &v);
 }
 
 // yep, it's a preset

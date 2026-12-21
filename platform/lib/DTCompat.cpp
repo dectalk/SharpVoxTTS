@@ -1,10 +1,16 @@
-#include "../../include/TempCppTools.hpp"
+#include "../../include/VoiceData.h"
 #include "DTCompat.hpp"
 #include "../../include/VoicePresets.h"
 
 #include <cstring>
 
 static DT_HANDLE global = nullptr;
+
+static VoiceData BaselineVoice() {
+    VoiceData v;
+    VoiceData_Init(&v);
+    return v;
+}
 
 void TextToSpeechSafeInit(void){
 	/* dummy */
@@ -46,7 +52,7 @@ int TextToSpeechInitEx(DT_HANDLE tts, short* (*callback)(short*, long, int), sho
 
 int TextToSpeechResetEx(DT_HANDLE tts){
 	/* TODO */
-	tts->speaker.ApplyVoiceData(TempCppTools_BaselineVoice());
+	tts->speaker.ApplyVoiceData(BaselineVoice());
 	return ERR_NOERROR;
 }
 

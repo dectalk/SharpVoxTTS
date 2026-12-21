@@ -1,4 +1,4 @@
-#include "../../include/TempCppTools.hpp"
+#include "../../include/VoiceData.h"
 #include "sharpvox_capi.h"
 
 #include <cstring>
@@ -15,6 +15,12 @@
 #include "../lib/SharpVox.hpp"
 #include "../../include/VoicePresets.h"
 
+static VoiceData BaselineVoice() {
+    VoiceData v;
+    VoiceData_Init(&v);
+    return v;
+}
+
 struct SharpVoxCtx {
     KonTalk::SharpVoxSpeaker speaker;
 
@@ -25,7 +31,7 @@ struct SharpVoxCtx {
     int32_t pend_rate = 200;
     int32_t pend_pitch = 122;
     float   pend_volume = 1.0f;
-    VoiceData pend_voice = TempCppTools_BaselineVoice();
+    VoiceData pend_voice = BaselineVoice();
     bool    params_dirty = false;
 
 #ifdef _WIN32

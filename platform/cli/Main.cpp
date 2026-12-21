@@ -16,7 +16,7 @@
 
 #include "../../include/AssetArchive.h"
 #include "../../include/LibraryData.h"
-#include "../../include/TtsEngine.hpp"
+#include "../../include/TtsEngine.h"
 #include "../../include/VoicePresets.h"
 #include "../../include/JapaneseTokenizer.h"
 #include "WavWriter.hpp"
@@ -374,16 +374,8 @@ int main(int argc, char* argv[]) {
     }
 
     Asset dict = Asset_Find("english.dict");
-    TtsEngine* engine = nullptr;
-    try {
-        engine = new TtsEngine(voice,
-            dict.data, dict.size,
-            LibraryData_FindSymbol,
-            sampleRate);
-    } catch (const std::invalid_argument& ex) {
-        fprintf(stderr, "Error: %s\n", ex.what());
-        return 0;
-    }
+    TtsEngineState* engine = new TtsEngineState;
+    TtsEngine_Init(engine, &voice, dict.data, dict.size, LibraryData_FindSymbol, sampleRate);
 
     // Moonbase: the engine runs at 11025 Hz, every chunk is repeated 4x to 44100 Hz before the sink
     struct MoonCtx { void (*sink)(const int16_t*, int32_t, void*); void* ctx; std::vector<int16_t> buf; };
@@ -410,14 +402,22 @@ int main(int argc, char* argv[]) {
                 m->sink(m->buf.data(), (int32_t)m->buf.size(), m->ctx);
             };
         }
+        struct SinkCtx { void (*sink)(const int16_t*, int32_t, void*); void* ctx; } sc { sink, ctx };
+        auto speakText = [&](const std::string& t) {
+            TtsEngine_Speak(engine, t.data(), t.size(), [](const int16_t* buf, int32_t len, void* ud) {
+                auto* c = static_cast<SinkCtx*>(ud);
+                c->sink(buf, len, c->ctx);
+                return true;
+            }, &sc);
+        };
         if (streamStdin) {
             std::string line;
             while (ReadStdinLine(line)) {
                 if (!TrimText(line)) continue;
-                engine->Speak(line, sink, ctx);
+                speakText(line);
             }
         } else {
-            engine->Speak(text, sink, ctx);
+            speakText(text);
         }
     };
 
@@ -486,6 +486,7 @@ int main(int argc, char* argv[]) {
         }
     }
 
+    TtsEngine_Free(engine);
     delete engine;
     return 0;
 }
