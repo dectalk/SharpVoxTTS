@@ -43,34 +43,6 @@ namespace KonTalk {
 
 		std::vector<PhonemeToken> TextToPhonemes(const std::string& text);
 
-		// Text normalization
-		// Nested static class keeps normalizer state (regexes, tables) out of the
-		// FrontEnd field list without a separate file.
-		class Normalizer {
-		    public:
-			static std::string Normalize(const std::string& text);
-
-		    private:
-			static std::string SplitCamelCase(const std::string& text);
-			static std::string ReplaceThousands(const std::string& text);
-			static std::string ReplacePhones(const std::string& text);
-			static std::string ReplaceTimes(const std::string& text);
-			static std::string ReplaceDates(const std::string& text);
-			static std::string ReplaceInnerDots(const std::string& text);
-			static std::string CardinalText(const std::string& digits);
-			static std::string ReplaceCurrency(const std::string& text);
-			static std::string ReplacePercent(const std::string& text);
-			static std::string ReplaceOrdinals(const std::string& text);
-			static bool	   IsOrdinalSuffixAt(const std::string& text, int32_t pos);
-			static std::string ReplaceYears(const std::string& text);
-			static std::string ReplaceDecimals(const std::string& text);
-			static std::string ReplaceDottedAbbrevs(const std::string& text);
-			static std::string ReplaceAbbrevs(const std::string& text);
-			static std::string SmallCardinal(int32_t n);
-			static std::string YearToWords(int32_t y);
-			static std::string OrdinalToWord(int64_t n);
-		};
-
 	    private:
 		DictionaryReaderState					   _dict;
 		std::function<const uint8_t*(const std::string&, size_t&)> _symbols;

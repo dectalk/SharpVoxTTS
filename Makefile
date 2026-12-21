@@ -43,6 +43,7 @@ LIB_SRCS := \
     src/JapaneseNumbers.c \
     src/PortugueseNumbers.c \
     src/RomanceNormalizer.c \
+    src/EnglishNormalizer.c \
     src/SpanishNumbers.c \
     src/Helpers.c \
     src/Language.c \

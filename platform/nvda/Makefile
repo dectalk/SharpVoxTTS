@@ -41,6 +41,7 @@ LIB_SRCS := \
     $(ROOT)/src/JapaneseNumbers.c \
     $(ROOT)/src/PortugueseNumbers.c \
     $(ROOT)/src/RomanceNormalizer.c \
+    $(ROOT)/src/EnglishNormalizer.c \
     $(ROOT)/src/SpanishNumbers.c \
     $(ROOT)/src/Helpers.c \
     $(ROOT)/src/Language.c \
