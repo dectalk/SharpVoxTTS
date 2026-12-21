@@ -31,7 +31,7 @@ idf_component_register(
         "${ROOT}/src/Frame.c"
         "${SHARPVOX_ASSETS_SOURCE}"
         "${ROOT}/src/LibraryDataSymbols.c"
-        "${ROOT}/src/JapaneseParser.cpp"
+        "${ROOT}/src/JapaneseParser.c"
         "${ROOT}/src/stb_ds.c"
         "${ROOT}/src/HeteronymResolver.c"
         "${ROOT}/src/TextCommands.cpp"

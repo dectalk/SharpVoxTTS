@@ -15,7 +15,7 @@
 #include "../include/TtsEngine.hpp"
 #include "../include/Tables.h"
 #include "../include/KlattschParser.hpp"
-#include "../include/JapaneseParser.hpp"
+#include "../include/JapaneseParser.h"
 #include "../include/Helpers.h"
 
 namespace KonTalk {
@@ -576,13 +576,14 @@ namespace KonTalk {
 						if(cp >= 0x30A1 && cp <= 0x30F6) cp -= 0x60; // Katakana -> Hiragana
 
 						if(cp >= 0x3041 && cp <= 0x3096) {
-							std::vector<int16_t> phons = JapaneseParser::GetPhonemes(cp);
+							int16_t phons[JapaneseParser_kMaxMoraPhonemes];
+							int32_t phonCount = JapaneseParser_GetPhonemes(cp, phons);
 							// If this is a small yoon (ya/yu/yo) and the previous phoneme was JP_I,
 							// remove the JP_I to properly form the contraction (e.g. KI + YA -> KYA).
 							if((cp == 0x3083 || cp == 0x3085 || cp == 0x3087) && !group.empty() && group.back() == _JP_I_) {
 								group.pop_back();
 							}
-							group.insert(group.end(), phons.begin(), phons.end());
+							group.insert(group.end(), phons, phons + phonCount);
 							i = nextIdx;
 							continue;
 						}

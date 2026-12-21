@@ -9,7 +9,7 @@
 #include "../include/LibraryData.h"
 #include "../include/TextCommands.hpp"
 #include "../include/JapaneseNumbers.h"
-#include "../include/JapaneseParser.hpp"
+#include "../include/JapaneseParser.h"
 #include "../include/PortugueseParser.hpp"
 #include "../include/SpanishParser.hpp"
 #include "../include/SpanishNumbers.h"
@@ -1585,15 +1585,16 @@ namespace KonTalk {
 	};
 
 	static void AppendJapanese(std::vector<PhonemeToken>& tokens, const std::string& span) {
-		std::vector<PhonemeToken> jp;
+		PhonemeToken* jp;
 		if(JapaneseTokenizer_IsAvailable()) {
 			JapaneseWord* words = JapaneseTokenizer_Tokenize(span.data(), span.size());
-			jp		    = JapaneseParser::WordsToPhonemes(span, words, arrlenu(words));
+			jp		    = JapaneseParser_WordsToPhonemes(span.data(), span.size(), words, arrlenu(words));
 			JapaneseTokenizer_FreeWords(words);
 		} else {
-			jp = JapaneseParser::SpanToPhonemes(span, 0, span.size());
+			jp = JapaneseParser_SpanToPhonemes(span.data(), 0, span.size(), true);
 		}
-		tokens.insert(tokens.end(), jp.begin(), jp.end());
+		tokens.insert(tokens.end(), jp, jp + arrlenu(jp));
+		arrfree(jp);
 	}
 
 	static std::vector<Token> TokenizeText(const std::string& s, bool latin = false) {

@@ -32,7 +32,7 @@ LIB_SRCS := \
     $(ROOT)/src/TextCommands.cpp \
     $(ROOT)/src/KlattschParser.cpp \
     $(ROOT)/src/VoicePresets.c \
-    $(ROOT)/src/JapaneseParser.cpp \
+    $(ROOT)/src/JapaneseParser.c \
     $(ROOT)/src/JapaneseTokenizer.c \
     $(ROOT)/src/JapaneseAccent.c \
     $(ROOT)/src/PortugueseParser.cpp \
