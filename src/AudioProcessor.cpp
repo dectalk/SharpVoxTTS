@@ -298,7 +298,7 @@ namespace KonTalk {
 			_rateRatioLowGain   = ((int64_t)kNormal_Speech_Rate << 16) / denominator;
 			// Blend the compressed core ratio toward the linear ratio at high rates so
 			// segment cores stop lagging the tempo (Janse et al. 2003).
-			int32_t linFrac = RateLin::FracQ16(_speechRate);
+			int32_t linFrac = RateLin_FracQ16(_speechRate);
 			if(linFrac != 0) {
 				_rateRatioLowGain += ((_rateRatio - _rateRatioLowGain) * linFrac) >> 16;
 			}
@@ -396,6 +396,7 @@ namespace KonTalk {
 		pitchDuration.resize(pitchCount);
 
 		PitchState pitch;
+		PitchState_Init(&pitch);
 		pitch.NextPitchBufTime = pitchCount > 0 ? pitchTime[0] : (int16_t)0;
 		pitch.PitchBufOutIndex = 0;
 		pitch.CurPitchBufTime  = (int16_t)(_pitchClauseStartTime >> 1);
@@ -412,7 +413,8 @@ namespace KonTalk {
 
 		pitch.DownRampOffset = 0;
 		pitch.DownRampStep   = (kMaxRamps > 0) ? _rampSteps[0] : 0;
-		std::copy(_rampSteps, _rampSteps + kMaxRamps, pitch.RampSteps.begin());
+		static_assert(kMaxRamps <= PitchState_kNumRampSteps, "ramp steps exceed PitchState storage");
+		std::copy(_rampSteps, _rampSteps + kMaxRamps, pitch.RampSteps);
 		pitch.CurRamp = _curRamp;
 
 		pitch.VpIntonation    = _vpIntonation;
@@ -580,7 +582,8 @@ namespace KonTalk {
 		// PitchState for singing: portamento seeded at the voice's natural pitch.
 		// The baseline fields are set for consistency even though the singing
 		// branch of PitchInterpolator doesn't use them.
-		PitchState pitch{};
+		PitchState pitch;
+		PitchState_Init(&pitch);
 		pitch.PhonIndexTarg	  = -1;
 		pitch.BaselineStartOffset = (int16_t)(kHZ_7 + _vpBaselineFall);
 		pitch.BaselineEndOffset	  = (int16_t)(kHZ_7 - _vpBaselineFall);
@@ -593,7 +596,7 @@ namespace KonTalk {
 		pitch.Singing		  = 1;
 		pitch.NewSentence	  = 1;
 		pitch.SpeechRate	  = _speechRate;
-		std::fill(pitch.RampSteps.begin(), pitch.RampSteps.end(), (int64_t)0);
+		std::fill(pitch.RampSteps, pitch.RampSteps + PitchState_kNumRampSteps, (int64_t)0);
 
 		// Pitch buffer: empty  PitchInterpolator's singing branch uses only
 		// UserNote / portamento state and never reads pitch events.
@@ -1661,7 +1664,7 @@ namespace KonTalk {
 
 		const int64_t ratioQ16 = ((int64_t)kNormal_Speech_Rate << 16) / _speechRate;
 		// Pauses take one further rate^-0.5 squeeze, so the words gain that time.
-		const int64_t pauseKeepQ16 = (ratioQ16 * RateLin::PauseKeepQ16(_speechRate)) >> 16;
+		const int64_t pauseKeepQ16 = (ratioQ16 * RateLin_PauseKeepQ16(_speechRate)) >> 16;
 		int32_t	      pauseAfter   = (int32_t)(((int64_t)pauseFrames * pauseKeepQ16) >> 16);
 		if(pauseAfter < pauseCount) {
 			pauseAfter = pauseCount; // a frame each, so clause breaks stay audible

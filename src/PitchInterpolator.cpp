@@ -33,7 +33,7 @@ namespace KonTalk {
 		_baselineEndOffset   = s.BaselineEndOffset;
 		_downRampOffset	     = s.DownRampOffset;
 		_downRampStep	     = s.DownRampStep;
-		_rampSteps	     = std::vector<int64_t>(s.RampSteps.begin(), s.RampSteps.end());
+		_rampSteps	     = std::vector<int64_t>(s.RampSteps, s.RampSteps + PitchState_kNumRampSteps);
 		_curRamp	     = s.CurRamp;
 
 		_vpIntonation	 = s.VpIntonation;

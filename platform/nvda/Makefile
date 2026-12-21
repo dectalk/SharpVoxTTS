@@ -15,6 +15,7 @@ BDIR  := build
 
 LIB_SRCS := \
     $(ROOT)/src/Synthesizer.c \
+    $(ROOT)/src/SynthData.c \
     $(ROOT)/src/IdentityProfiles.c \
     $(ROOT)/src/Tables.c \
     $(ROOT)/src/PitchInterpolator.cpp \

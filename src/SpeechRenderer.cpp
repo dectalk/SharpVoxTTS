@@ -51,9 +51,9 @@ namespace KonTalk {
 
 	void SpeechRenderer::RenderStreaming(const ClausePlan& plan, std::function<void(const Frame&)> callback) {
 		_plan		   = &plan;
-		_transRateScaleQ16 = RateLin::EventScaleQ16(_plan->Pitch.SpeechRate);
+		_transRateScaleQ16 = RateLin_EventScaleQ16(_plan->Pitch.SpeechRate);
 		// only above the normal rate  so slower speech renders without compensation
-		_vowCoreFrames	 = (_plan->Pitch.SpeechRate > RateLin::kNormalRate) ? kMinVowelCoreFrames : 0;
+		_vowCoreFrames	 = (_plan->Pitch.SpeechRate > RateLin_kNormalRate) ? kMinVowelCoreFrames : 0;
 		_curPhonBufIndex = 0;
 		_durDoneInPhon	 = 0;
 		_startingNewPhon = true;
