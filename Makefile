@@ -35,8 +35,8 @@ LIB_SRCS := \
     src/KlattschParser.cpp \
     src/VoicePresets.c \
     src/JapaneseParser.cpp \
-    src/JapaneseTokenizer.cpp \
-    src/JapaneseAccent.cpp \
+    src/JapaneseTokenizer.c \
+    src/JapaneseAccent.c \
     src/PortugueseParser.cpp \
     src/SpanishParser.cpp \
     src/JapaneseDict.c \

@@ -18,7 +18,7 @@
 #include "../../include/LibraryData.h"
 #include "../../include/TtsEngine.hpp"
 #include "../../include/VoicePresets.h"
-#include "../../include/JapaneseTokenizer.hpp"
+#include "../../include/JapaneseTokenizer.h"
 #include "WavWriter.hpp"
 #ifdef HAVE_ALSA
 #include "AlsaPlayer.hpp"
@@ -367,7 +367,7 @@ int main(int argc, char* argv[]) {
     }
     voice.Rate = static_cast<int16_t>(rate);
 
-    JapaneseTokenizer::Init();
+    JapaneseTokenizer_Init();
 
     if (moonbase) {
         sampleRate = 11025;

@@ -16,6 +16,7 @@
 #include "../include/Tables.h"
 #include "../include/KlattschParser.hpp"
 #include "../include/JapaneseParser.hpp"
+#include "../include/Helpers.h"
 
 namespace KonTalk {
 
@@ -571,7 +572,7 @@ namespace KonTalk {
 					std::vector<int16_t> group;
 					while(i < len && text[i] != '<' && text[i] != ']' && text[i] != ' ') {
 						size_t	 nextIdx = i;
-						uint32_t cp	 = JapaneseParser::Utf8Decode((const unsigned char*)text.c_str(), len, nextIdx);
+						uint32_t cp	 = Helpers_Utf8Decode((const unsigned char*)text.c_str(), len, &nextIdx);
 						if(cp >= 0x30A1 && cp <= 0x30F6) cp -= 0x60; // Katakana -> Hiragana
 
 						if(cp >= 0x3041 && cp <= 0x3096) {

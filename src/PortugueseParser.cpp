@@ -1,5 +1,5 @@
 #include "../include/PortugueseParser.hpp"
-#include "../include/JapaneseParser.hpp"
+#include "../include/Helpers.h"
 #include "../include/PhonemeDefs.h"
 
 namespace KonTalk {
@@ -614,7 +614,7 @@ namespace KonTalk {
 		std::u32string w;
 		const auto*    bytes = reinterpret_cast<const unsigned char*>(word.data());
 		for(size_t i = 0; i < word.size();) {
-			char32_t c = JapaneseParser::Utf8Decode(bytes, word.size(), i);
+			char32_t c = Helpers_Utf8Decode(bytes, word.size(), &i);
 			if(c >= U'A' && c <= U'Z') {
 				c += 32;
 			} else if(c >= 0xC0 && c <= 0xDE && c != 0xD7) {

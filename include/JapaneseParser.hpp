@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 #include "AudioProcessor.h"
-#include "JapaneseAccent.hpp"
-#include "JapaneseTokenizer.hpp"
+#include "JapaneseAccent.h"
+#include "JapaneseTokenizer.h"
 
 namespace KonTalk {
 
@@ -21,7 +21,7 @@ namespace KonTalk {
 
 		// Same for words already split and read by the tokenizer.
 		static std::vector<PhonemeToken> WordsToPhonemes(const std::string& text,
-								 const std::vector<JapaneseWord>& words);
+								 const JapaneseWord* words, size_t count);
 
 		// Map a single hiragana codepoint to a sequence of phoneme IDs.
 		// Supports basic moras, voiced versions, and small tsu (geminate).
@@ -29,8 +29,6 @@ namespace KonTalk {
 		// by passing multiple codepoints.
 		static std::vector<int16_t> GetPhonemes(uint32_t cp);
 
-		// UTF-8 decoding helper
-		static uint32_t Utf8Decode(const unsigned char* s, size_t n, size_t& i);
 
 	    private:
 		static std::vector<PhonemeToken> CodepointsToPhonemes(const std::vector<uint32_t>& cps,

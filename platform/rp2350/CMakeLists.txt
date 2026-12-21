@@ -58,8 +58,8 @@ add_executable(sharptalk_demo
     ${ROOT}/src/LetterToSoundFlite.c
     ${ROOT}/src/DictionaryReader.c
     ${ROOT}/src/AssetArchive.c
-    ${ROOT}/src/JapaneseTokenizer.cpp
-    ${ROOT}/src/JapaneseAccent.cpp
+    ${ROOT}/src/JapaneseTokenizer.c
+    ${ROOT}/src/JapaneseAccent.c
     ${ROOT}/src/PortugueseParser.cpp
     ${ROOT}/src/SpanishParser.cpp
     ${ROOT}/src/JapaneseDict.c

@@ -1,5 +1,7 @@
 #include "../include/JapaneseParser.hpp"
 #include "../include/AudioProcessor.h"
+#include "../include/Helpers.h"
+#include "../include/stb_ds.h"
 
 namespace KonTalk {
 
@@ -431,45 +433,6 @@ namespace KonTalk {
 		}
 	}
 
-	uint32_t JapaneseParser::Utf8Decode(const unsigned char* s, size_t n, size_t& i) {
-		if(i >= n) return 0xFFFFFFFF;
-		uint8_t b0 = s[i];
-		if(b0 < 0x80) {
-			i++;
-			return b0;
-		}
-		if((b0 & 0xE0) == 0xC0) {
-			if(i + 1 >= n) {
-				i++;
-				return 0xFFFFFFFF;
-			}
-			uint32_t cp = ((b0 & 0x1F) << 6) | (s[i + 1] & 0x3F);
-			i += 2;
-			return cp;
-		}
-		if((b0 & 0xF0) == 0xE0) {
-			if(i + 2 >= n) {
-				i++;
-				return 0xFFFFFFFF;
-			}
-			uint32_t cp = ((b0 & 0x0F) << 12) | ((s[i + 1] & 0x3F) << 6) | (s[i + 2] & 0x3F);
-			i += 3;
-			return cp;
-		}
-		if((b0 & 0xF8) == 0xF0) {
-			if(i + 3 >= n) {
-				i++;
-				return 0xFFFFFFFF;
-			}
-			uint32_t cp = ((b0 & 0x07) << 18) | ((s[i + 1] & 0x3F) << 12) |
-				      ((s[i + 2] & 0x3F) << 6) | (s[i + 3] & 0x3F);
-			i += 4;
-			return cp;
-		}
-		i++;
-		return 0xFFFFFFFF;
-	}
-
 	static bool IsSmallYoon(uint32_t cp) {
 		return cp == 0x3083 || cp == 0x3085 || cp == 0x3087;
 	}
@@ -575,7 +538,7 @@ namespace KonTalk {
 		{
 			size_t i = 0;
 			while(i < n) {
-				uint32_t cp = Utf8Decode(s, n, i);
+				uint32_t cp = Helpers_Utf8Decode(s, n, &i);
 				if(cp != 0xFFFFFFFF) cps.push_back(cp);
 			}
 		}
@@ -592,26 +555,25 @@ namespace KonTalk {
 	}
 
 	std::vector<PhonemeToken> JapaneseParser::WordsToPhonemes(const std::string& text,
-								  const std::vector<JapaneseWord>& words) {
+								  const JapaneseWord* words, size_t count) {
 		std::vector<uint32_t> cps;
 		std::vector<bool>     boundary;
 		std::vector<uint32_t> highSpan; // accent phrase number where pitch is high, else 0
-		const auto	      phrases = JapaneseAccent::Phrases(text, words);
+		JapaneseAccentPhrase* phrases = JapaneseAccent_Phrases(text.data(), text.size(), words, count);
 		size_t		      phrase  = 0;
 		int32_t		      mora    = 0;
-		for(size_t wi = 0; wi < words.size(); wi++) {
-			const auto& w = words[wi];
+		for(size_t wi = 0; wi < count; wi++) {
+			const JapaneseWord& w = words[wi];
 			if(wi >= phrases[phrase].firstWord + phrases[phrase].wordCount) {
 				phrase++;
 				mora = 0;
 			}
 			// unknown words are spelled out, kanji without a reading stay silent
-			const std::string&    src = w.unknown ? text : w.pron;
-			const unsigned char*  s	  = (const unsigned char*)src.c_str() + (w.unknown ? w.begin : 0);
-			size_t		      n	  = w.unknown ? w.len : src.size();
+			const unsigned char*  s	  = w.unknown ? (const unsigned char*)text.c_str() + w.begin : (const unsigned char*)w.pron;
+			size_t		      n	  = w.unknown ? w.len : arrlenu(w.pron);
 			std::vector<uint32_t> word;
 			for(size_t i = 0; i < n;) {
-				uint32_t cp = Utf8Decode(s, n, i);
+				uint32_t cp = Helpers_Utf8Decode(s, n, &i);
 				if(cp >= 0x30A1 && cp <= 0x30F6) cp -= 0x60;
 				if(cp != 0xFFFFFFFF) word.push_back(cp);
 			}
@@ -620,12 +582,12 @@ namespace KonTalk {
 			size_t start = cps.size();
 			cps.insert(cps.end(), word.begin(), word.end());
 			boundary.resize(cps.size(), false);
-			boundary[start] = !w.AttachesLeft();
+			boundary[start] = !JapaneseTokenizer_AttachesLeft(&w);
 
 			const auto& p = phrases[phrase];
-			bool	    prePause = phrase + 1 >= phrases.size() || phrases[phrase + 1].moras == 0;
+			bool	    prePause = phrase + 1 >= arrlenu(phrases) || phrases[phrase + 1].moras == 0;
 			for(uint32_t cp : word) {
-				if(JapaneseAccent::StartsMora(cp)) mora++;
+				if(JapaneseAccent_StartsMora(cp)) mora++;
 				// a flat phrase before a pause sinks over its last two moras
 				int32_t flatEnd = prePause ? std::max<int32_t>(2, p.moras - 2) : p.moras;
 				bool	high	= p.accent == 1 ? mora == 1 : mora >= 2 && (p.accent == 0 ? mora <= flatEnd : mora <= p.accent);
@@ -634,6 +596,7 @@ namespace KonTalk {
 				highSpan.push_back(high ? (uint32_t)phrase + 1 : 0);
 			}
 		}
+		arrfree(phrases);
 		return CodepointsToPhonemes(cps, boundary, highSpan);
 	}
 

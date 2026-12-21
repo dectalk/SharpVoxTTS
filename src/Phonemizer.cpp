@@ -16,7 +16,7 @@
 #include "../include/PortugueseNumbers.h"
 #include "../include/RomanceNormalizer.h"
 #include "../include/TempCppTools.hpp"
-#include "../include/JapaneseTokenizer.hpp"
+#include "../include/JapaneseTokenizer.h"
 #include <sstream>
 #include <algorithm>
 #include <cctype>
@@ -1586,8 +1586,10 @@ namespace KonTalk {
 
 	static void AppendJapanese(std::vector<PhonemeToken>& tokens, const std::string& span) {
 		std::vector<PhonemeToken> jp;
-		if(JapaneseTokenizer::IsAvailable()) {
-			jp = JapaneseParser::WordsToPhonemes(span, JapaneseTokenizer::Tokenize(span));
+		if(JapaneseTokenizer_IsAvailable()) {
+			JapaneseWord* words = JapaneseTokenizer_Tokenize(span.data(), span.size());
+			jp		    = JapaneseParser::WordsToPhonemes(span, words, arrlenu(words));
+			JapaneseTokenizer_FreeWords(words);
 		} else {
 			jp = JapaneseParser::SpanToPhonemes(span, 0, span.size());
 		}
@@ -1641,7 +1643,7 @@ namespace KonTalk {
 				uint8_t b1 = (unsigned char)s[i + 1];
 				uint8_t b2 = (unsigned char)s[i + 2];
 				// kana, the long vowel mark and, with a dictionary, kanji
-				const bool kanji = JapaneseTokenizer::IsAvailable();
+				const bool kanji = JapaneseTokenizer_IsAvailable();
 				auto isJapanese = [kanji](uint8_t t0, uint8_t t1, uint8_t t2) -> bool {
 					if(t0 == 0xE3) {
 						if(t1 == 0x81 || t1 == 0x82) return true;		    // U+3040-U+30BF

@@ -7,7 +7,7 @@
 #include "../../include/AssetArchive.h"
 #include "../../include/LibraryData.h"
 #include "../../include/KlattschParser.hpp"
-#include "../../include/JapaneseTokenizer.hpp"
+#include "../../include/JapaneseTokenizer.h"
 
 namespace KonTalk {
 
@@ -24,7 +24,7 @@ static TtsEngine MakeEngine(const VoiceData& voice, int32_t sampleRate) {
 
 SharpVoxSpeaker::SharpVoxSpeaker()
     : _engine(MakeEngine(BuildVoice(), SampleRate)) {
-    JapaneseTokenizer::Init();
+    JapaneseTokenizer_Init();
 }
 
 std::string SharpVoxSpeaker::PrepareText(const std::string& text) {

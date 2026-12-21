@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -15,6 +16,8 @@ void Helpers_Append(char** out, const char* text);
 void Helpers_AppendN(char** out, const char* text, size_t length);
 bool Helpers_StartsWithAt(const char* s, size_t length, size_t pos, const char* prefix);
 bool Helpers_EndsWith(const char* s, size_t length, const char* suffix);
+// Decodes the UTF-8 code point at *i and advances past it, 0xFFFFFFFF for a bad or cut sequence
+uint32_t Helpers_Utf8Decode(const unsigned char* s, size_t n, size_t* i);
 
 #ifdef __cplusplus
 }
