@@ -51,7 +51,7 @@ typedef struct PitchInterpolatorState {
     int32_t _baselineEndOffset;
     int64_t _downRampOffset;
     int64_t _downRampStep;
-    int64_t _rampSteps[PitchState_kNumRampSteps];
+    int64_t* _rampSteps; // stb_ds, heap so the state stays small on embedded stacks
     int32_t _curRamp;
 
     // Voice parameters

@@ -1,7 +1,7 @@
 #include "../include/TempCppTools.hpp"
 #include "../include/TtsEngine.hpp"
 #include "../include/AudioProcessor.hpp"
-#include "../include/SpeechRenderer.hpp"
+#include "../include/SpeechRenderer.h"
 #include "../include/KlattschParser.hpp"
 #include "../include/TextCommands.hpp"
 #include "../include/Phonemizer.hpp"
@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <exception>
 
 namespace {
 	template <class T>
@@ -36,8 +37,8 @@ namespace KonTalk {
 	      _fe(dictData, dictSize, std::move(symbolsTable)),
 	      _voice(voice),
 	      _be(voice),
-	      _renderer(voice),
 	      _synth(sampleRate) {
+		SpeechRenderer_Init(&_renderer, &voice);
 		RebuildPipeline();
 	}
 
@@ -198,7 +199,7 @@ namespace KonTalk {
 		int32_t		     frameInChunk = 0;
 		int32_t		     frameIndex	  = 0;
 
-		_renderer.RenderStreaming(plan, [&](const Frame& frame) {
+		auto emit = [&](const Frame& frame) {
 			if(onFrame) {
 				onFrame(frameIndex, frame);
 			}
@@ -211,7 +212,32 @@ namespace KonTalk {
 				audioChunk.assign(framesPerChunk * _synth.s.SampFrameLen, 0);
 				frameInChunk = 0;
 			}
-		});
+		};
+#if defined(__cpp_exceptions)
+		// a sink exception (a stop request) must not unwind through C frames, so it stops the renderer and is rethrown here
+		std::exception_ptr failure;
+		auto		   onRendered = [&](const Frame* frame) -> bool {
+			  try {
+				  emit(*frame);
+				  return true;
+			  } catch(...) {
+				  failure = std::current_exception();
+				  return false;
+			  }
+		};
+#else
+		auto onRendered = [&](const Frame* frame) -> bool {
+			emit(*frame);
+			return true;
+		};
+#endif
+		SpeechRenderer_RenderStreaming(
+		    &_renderer, &plan, [](const Frame* frame, void* user) -> bool { return (*static_cast<decltype(onRendered)*>(user))(frame); }, &onRendered);
+#if defined(__cpp_exceptions)
+		if(failure) {
+			std::rethrow_exception(failure);
+		}
+#endif
 
 		if(frameInChunk > 0) {
 			int32_t finalLen = frameInChunk * _synth.s.SampFrameLen;
@@ -454,7 +480,7 @@ namespace KonTalk {
 	}
 
 	void TtsEngine::ResetSynthVoice() {
-		_renderer  = SpeechRenderer(_voice);
+		SpeechRenderer_Init(&_renderer, &_voice);
 		Synthesizer_Free(&_synth.s);
 		Synthesizer_Init(&_synth.s, SampleRate);
 		int16_t lo = _voice.LarynxOffset;

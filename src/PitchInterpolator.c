@@ -97,7 +97,8 @@ void PitchInterpolator_Init(PitchInterpolatorState* s, const ClausePlan* plan) {
     s->_baselineEndOffset   = ps->BaselineEndOffset;
     s->_downRampOffset	    = ps->DownRampOffset;
     s->_downRampStep	    = ps->DownRampStep;
-    memcpy(s->_rampSteps, ps->RampSteps, sizeof(s->_rampSteps));
+    arrsetlen(s->_rampSteps, PitchState_kNumRampSteps);
+    memcpy(s->_rampSteps, ps->RampSteps, sizeof(ps->RampSteps));
     s->_curRamp = ps->CurRamp;
 
     s->_vpIntonation	= ps->VpIntonation;
@@ -162,6 +163,7 @@ void PitchInterpolator_Init(PitchInterpolatorState* s, const ClausePlan* plan) {
 }
 
 void PitchInterpolator_Free(PitchInterpolatorState* s) {
+    arrfree(s->_rampSteps);
     arrfree(s->_wordNuclei);
     arrfree(s->_phonStartFrame);
     arrfree(s->_commands);

@@ -22,7 +22,7 @@ LIB_SRCS := \
     src/Tables.c \
     src/PitchInterpolator.c \
     src/AudioProcessor.cpp \
-    src/SpeechRenderer.cpp \
+    src/SpeechRenderer.c \
     src/TtsEngine.cpp \
     src/Phonemizer.cpp \
     src/LetterToSoundFlite.cpp \

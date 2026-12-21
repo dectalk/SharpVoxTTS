@@ -20,7 +20,7 @@ LIB_SRCS := \
     $(ROOT)/src/Tables.c \
     $(ROOT)/src/PitchInterpolator.c \
     $(ROOT)/src/AudioProcessor.cpp \
-    $(ROOT)/src/SpeechRenderer.cpp \
+    $(ROOT)/src/SpeechRenderer.c \
     $(ROOT)/src/TtsEngine.cpp \
     $(ROOT)/src/Phonemizer.cpp \
     $(ROOT)/src/LetterToSoundFlite.cpp \
