@@ -31,7 +31,7 @@ LIB_SRCS := \
     src/LibraryDataSymbols.c \
     src/stb_ds.c \
     src/HeteronymResolver.c \
-    src/TextCommands.cpp \
+    src/TextCommands.c \
     src/KlattschParser.c \
     src/VoicePresets.c \
     src/JapaneseParser.c \

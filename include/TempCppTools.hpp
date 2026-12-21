@@ -4,6 +4,7 @@
 // C++ helpers for code not yet ported to C, removed once their callers are C
 #include "AudioProcessor.h"
 #include "KlattschParser.h"
+#include "TextCommands.h"
 #include "Synthesizer.h"
 #include "SynthData.h"
 #include "VoiceData.h"
@@ -33,6 +34,35 @@ inline std::vector<PhonemeToken> TempCppTools_CompileKlattsch(KlattschParserStat
 	arrfree(toks);
 	arrfree(phon);
 	return out;
+}
+
+// Owns parsed text segments, freed even when a callback throws
+struct TempCppTools_Segments {
+	TextCommands_Segment* p;
+	TempCppTools_Segments(const std::string& text, KlattschParserState* klattsch = NULL)
+	    : p(TextCommands_ParseSegments(text.data(), text.size(), klattsch)) {}
+	~TempCppTools_Segments() {
+		TextCommands_FreeSegments(p);
+	}
+	TempCppTools_Segments(const TempCppTools_Segments&)	       = delete;
+	TempCppTools_Segments& operator=(const TempCppTools_Segments&) = delete;
+	size_t size() const {
+		return arrlenu(p);
+	}
+	const TextCommands_Segment& operator[](size_t i) const {
+		return p[i];
+	}
+	const TextCommands_Segment* begin() const {
+		return p;
+	}
+	const TextCommands_Segment* end() const {
+		return p + arrlenu(p);
+	}
+};
+
+// Plain or Klattsch text of a segment
+inline std::string TempCppTools_SegText(const TextCommands_Segment& seg) {
+	return seg.Text ? std::string(seg.Text, arrlenu(seg.Text)) : std::string();
 }
 
 // Copies an stb_ds char array into a string and frees it, NULL gives an empty string

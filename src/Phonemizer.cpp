@@ -6,7 +6,7 @@
 #include "../include/HeteronymResolver.h"
 #include "../include/stb_ds.h"
 #include "../include/LibraryData.h"
-#include "../include/TextCommands.hpp"
+#include "../include/TextCommands.h"
 #include "../include/JapaneseNumbers.h"
 #include "../include/JapaneseParser.h"
 #include "../include/PortugueseParser.h"
@@ -1765,17 +1765,17 @@ namespace KonTalk {
 			havePending  = true;
 		};
 
-		auto segments = EmbeddedCmd::ParseSegments(text);
+		TempCppTools_Segments segments(text);
 
 		for(const auto& seg : segments) {
-			if(seg.IsCommand()) {
+			if(seg.Kind == TextCommands_kCmd) {
 				continue; // handled by TtsEngine, not FrontEnd
 			}
 
-			if(seg.IsSinging()) {
+			if(seg.Kind == TextCommands_kSinging) {
 				// Each singing block is its own clause  never mix with speech
-				if(!seg.singing.empty()) {
-					emit(std::vector<PhonemeToken>(seg.singing), 0);
+				if(arrlen(seg.Singing) > 0) {
+					emit(std::vector<PhonemeToken>(seg.Singing, seg.Singing + arrlenu(seg.Singing)), 0);
 				}
 				continue;
 			}
@@ -1783,7 +1783,7 @@ namespace KonTalk {
 			// Split at sentence boundaries (.!?) and clause boundaries (,;:).
 			// Each clause gets its own BackEnd.Process call so pitch resets cleanly.
 			const bool  pt		    = Lang == Language_Portuguese || Lang == Language_Spanish;
-			std::string plain	    = NormalizeForLanguage(seg.plainText);
+			std::string plain	    = NormalizeForLanguage(TempCppTools_SegText(seg));
 			size_t	    start	    = 0;
 			int32_t	    wordsSinceStart = 0;
 			auto	    toks	    = TokenizeText(plain, pt);
@@ -1966,22 +1966,22 @@ namespace KonTalk {
 		LastEndPunct = _Period_;
 
 		// Split into ordered segments
-		auto segments = EmbeddedCmd::ParseSegments(text);
+		TempCppTools_Segments segments(text);
 
 		for(const auto& seg : segments) {
-			if(seg.IsCommand()) {
+			if(seg.Kind == TextCommands_kCmd) {
 				continue; // handled by TtsEngine, not FrontEnd
 			}
 
-			if(seg.IsSinging()) {
-				for(const auto& tok : seg.singing) {
-					tokens.push_back(tok);
+			if(seg.Kind == TextCommands_kSinging) {
+				for(size_t k = 0; k < arrlenu(seg.Singing); k++) {
+					tokens.push_back(seg.Singing[k]);
 				}
 				continue;
 			}
 
 						const bool  pt		       = Lang == Language_Portuguese || Lang == Language_Spanish;
-			std::string normalized = NormalizeForLanguage(seg.plainText);
+			std::string normalized = NormalizeForLanguage(TempCppTools_SegText(seg));
 			auto	    toks       = TokenizeText(normalized, pt);
 
 			// Pre-extract word list for heteronym context resolution.

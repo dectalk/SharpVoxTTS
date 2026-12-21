@@ -11,7 +11,7 @@
 #include "../include/Synthesizer.h"
 #include "../include/TempCppTools.hpp"
 #include "../include/Language.h"
-#include "../include/TextCommands.hpp"
+#include "../include/TextCommands.h"
 #include "../include/KlattschParser.h"
 #include "../include/Phonemizer.hpp"
 #include "../include/VoiceData.h"
@@ -146,7 +146,7 @@ namespace KonTalk {
 						      std::function<void(const int16_t*, int32_t)> onBuffer,
 						      std::function<void(int32_t, const Frame&)>   onFrame = nullptr);
 
-		void ApplyCommand(const EmbeddedCmd::VoiceCommand& cmd);
+		void ApplyCommand(const TextCommands_Command& cmd);
 
 		void EmitTone(uint32_t freqHz, uint32_t freq2Hz, uint32_t durationMs,
 			      const std::function<void(const int16_t*, int32_t)>& onBuffer);

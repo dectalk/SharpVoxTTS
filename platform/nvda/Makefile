@@ -29,7 +29,7 @@ LIB_SRCS := \
     $(ROOT)/src/LibraryDataSymbols.c \
     $(ROOT)/src/stb_ds.c \
     $(ROOT)/src/HeteronymResolver.c \
-    $(ROOT)/src/TextCommands.cpp \
+    $(ROOT)/src/TextCommands.c \
     $(ROOT)/src/KlattschParser.c \
     $(ROOT)/src/VoicePresets.c \
     $(ROOT)/src/JapaneseParser.c \
