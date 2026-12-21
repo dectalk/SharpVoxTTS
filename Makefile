@@ -20,7 +20,7 @@ LIB_SRCS := \
     src/SynthData.c \
     src/IdentityProfiles.c \
     src/Tables.c \
-    src/PitchInterpolator.cpp \
+    src/PitchInterpolator.c \
     src/AudioProcessor.cpp \
     src/SpeechRenderer.cpp \
     src/TtsEngine.cpp \

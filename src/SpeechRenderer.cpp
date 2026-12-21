@@ -68,7 +68,8 @@ namespace KonTalk {
 			}
 		}
 
-		PitchInterpolator pitchInterp(plan);
+		PitchInterpolatorState pitchInterp;
+		PitchInterpolator_Init(&pitchInterp, &plan);
 		int32_t		  totalFrames = 0;
 		for(int32_t i = 0; i < plan.PhonBufInIndex; i++) {
 			totalFrames += plan.DurBuf[i];
@@ -85,11 +86,11 @@ namespace KonTalk {
 				_tapOpenAv = _controlData[kAV];
 				_tapOpenF1 = _controlData[kF1];
 				InitCtrlsForNewPhon();
-				pitchInterp.DoNote(_curPhonBufIndex);
+				PitchInterpolator_DoNote(&pitchInterp, _curPhonBufIndex);
 				_startingNewPhon = false;
 			}
 
-			int16_t f0 = pitchInterp.Step();
+			int16_t f0 = PitchInterpolator_Step(&pitchInterp);
 			InterpolateControls();
 			if(_curPhon == _ES_R_ && _tapOpenAv - 10 > _controlData[kAV]) {
 				// tap is a partial contact, voicing dips about 10 dB but never stops
@@ -113,6 +114,7 @@ namespace KonTalk {
 
 			_durDoneInPhon++;
 		}
+		PitchInterpolator_Free(&pitchInterp);
 	}
 
 	std::vector<Frame> SpeechRenderer::Render(const ClausePlan& plan) {

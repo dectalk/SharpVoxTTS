@@ -9,7 +9,7 @@
 #include "../include/VoiceData.h"
 #include "../include/Tables.h"
 #include "../include/Frame.h"
-#include "../include/PitchInterpolator.hpp"
+#include "../include/PitchInterpolator.h"
 
 namespace KonTalk {
 

@@ -7,7 +7,7 @@
 #include "../include/Phonemizer.hpp"
 #include "../include/VoiceData.h"
 #include "../include/SynthData.h"
-#include "../include/PitchInterpolator.hpp"
+#include "../include/PitchInterpolator.h"
 #include "../include/VoicePresets.h"
 #include <algorithm>
 #include <cmath>
@@ -77,7 +77,8 @@ namespace KonTalk {
 	// Walks a plan frame by frame through PitchInterpolator and appends one diagnostic record per frame.
 	static void AppendPitchFrameRecords(const ClausePlan&			      plan,
 					    std::vector<TtsEngine::PitchFrameRecord>& records) {
-		PitchInterpolator pi(plan);
+		PitchInterpolatorState pi;
+		PitchInterpolator_Init(&pi, &plan);
 		int32_t		  phonIdx = 0, frameInPhon = 0;
 		int32_t		  totalFrames = 0;
 		for(int32_t i = 0; i < plan.PhonBufInIndex; i++) {
@@ -85,19 +86,20 @@ namespace KonTalk {
 		}
 		for(int32_t f = 0; f < totalFrames; f++) {
 			if(frameInPhon == 0) {
-				pi.DoNote(phonIdx);
+				PitchInterpolator_DoNote(&pi, phonIdx);
 			}
-			pi.Step();
+			PitchInterpolator_Step(&pi);
 			const char* namePtr = AudioProcessor::PhonemeNamesTable[plan.PhonBuf[phonIdx]];
 			records.emplace_back(namePtr ? std::string(namePtr) : std::string("?"),
-					     frameInPhon, pi.DbgF0(), pi.DbgFujiExcursion(), pi.DbgPhraseResp(),
-					     pi.DbgAccentResp(), pi.DbgBaselineOffset(), pi.DbgTotalOffset());
+					     frameInPhon, PitchInterpolator_DbgF0(&pi), PitchInterpolator_DbgFujiExcursion(&pi), PitchInterpolator_DbgPhraseResp(&pi),
+					     PitchInterpolator_DbgAccentResp(&pi), PitchInterpolator_DbgBaselineOffset(&pi), PitchInterpolator_DbgTotalOffset(&pi));
 			frameInPhon++;
 			if(frameInPhon >= plan.DurBuf[phonIdx]) {
 				phonIdx++;
 				frameInPhon = 0;
 			}
 		}
+		PitchInterpolator_Free(&pi);
 	}
 
 	// Returns one record per synthesis frame (5 ms each) with pitch and tilt diagnostics.
