@@ -14,7 +14,6 @@ ROOT  := ../..
 BDIR  := build
 
 LIB_SRCS := \
-    $(ROOT)/src/Tables.cpp \
     $(ROOT)/src/Synthesizer.cpp \
     $(ROOT)/src/IdentityProfiles.c \
     $(ROOT)/src/Tables.c \

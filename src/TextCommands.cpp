@@ -13,7 +13,7 @@
 
 // PhonemeToken, phoneme-ID constants, and ctrl-flag constants all come from tts_engine.h.
 #include "../include/TtsEngine.hpp"
-#include "../include/Tables.hpp"
+#include "../include/Tables.h"
 #include "../include/KlattschParser.hpp"
 #include "../include/JapaneseParser.hpp"
 
@@ -727,7 +727,7 @@ namespace KonTalk {
 							continue;
 						}
 						int16_t p = group[gi2];
-						int32_t m = (p == _SIL_) ? 5 : Tables::GetMinimumDuration(p);
+						int32_t m = (p == _SIL_) ? 5 : Tables_GetMinimumDuration(p);
 						overhead += (m / 5) * 5;
 					}
 					int32_t adjustedDur = std::max((int32_t)5, (int32_t)(dur - overhead));

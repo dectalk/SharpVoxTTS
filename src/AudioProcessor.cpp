@@ -533,7 +533,7 @@ namespace KonTalk {
 					}
 				} else {
 					// Consonant bracketing a note vowel: minimum duration.
-					dd = Tables::GetMinimumDuration(tok.Phon) / kFrameTime;
+					dd = Tables_GetMinimumDuration(tok.Phon) / kFrameTime;
 					if(dd < 1) {
 						dd = 1;
 					}
@@ -552,7 +552,7 @@ namespace KonTalk {
 				}
 			} else {
 				// Non-kSingingPhon consonant in singing context: minimum duration.
-				dd = Tables::GetMinimumDuration(tok.Phon) / kFrameTime;
+				dd = Tables_GetMinimumDuration(tok.Phon) / kFrameTime;
 				if(dd < 1) {
 					dd = 1;
 				}
@@ -645,7 +645,7 @@ namespace KonTalk {
 		if(i < 0 || i >= _phonBuf1InIndex) {
 			return 0;
 		}
-		return Tables::GetFeatureFlags(_phonBuf1[i]);
+		return Tables_GetFeatureFlags(_phonBuf1[i]);
 	}
 
 	// LoadPhonemes
@@ -976,8 +976,8 @@ namespace KonTalk {
 			}
 			next3Phon = outIdx < _phonBuf1InIndex - 3 ? _phonBuf1[outIdx + 3] : static_cast<int16_t>(_SIL_);
 
-			uint32_t nextFlags  = Tables::GetFeatureFlags(nextPhon);
-			uint32_t next2Flags = Tables::GetFeatureFlags(next2Phon);
+			uint32_t nextFlags  = Tables_GetFeatureFlags(nextPhon);
+			uint32_t next2Flags = Tables_GetFeatureFlags(next2Phon);
 			(void)next2Flags;
 
 			// prev
@@ -993,16 +993,16 @@ namespace KonTalk {
 			prev2Phon = outIdx > 1 ? _phonBuf1[outIdx - 2] : static_cast<int16_t>(_SIL_);
 			prev3Phon = outIdx > 2 ? _phonBuf1[outIdx - 3] : static_cast<int16_t>(_SIL_);
 
-			uint32_t prevFlags  = Tables::GetFeatureFlags(prevPhon);
-			uint32_t prev2Flags = Tables::GetFeatureFlags(prev2Phon);
-			uint32_t prev3Flags = Tables::GetFeatureFlags(prev3Phon);
+			uint32_t prevFlags  = Tables_GetFeatureFlags(prevPhon);
+			uint32_t prev2Flags = Tables_GetFeatureFlags(prev2Phon);
+			uint32_t prev3Flags = Tables_GetFeatureFlags(prev3Phon);
 
 			if(_phonBuf2InIndex == 0) {
 				lastStoredPhon = _SIL_;
 			} else {
 				lastStoredPhon = _phonBuf2[_phonBuf2InIndex - 1];
 			}
-			uint32_t lastPhonFlags = Tables::GetFeatureFlags(lastStoredPhon);
+			uint32_t lastPhonFlags = Tables_GetFeatureFlags(lastStoredPhon);
 
 			int16_t userPitch  = _userPitchBuf1[outIdx];
 			int32_t userDur	   = _userDurBuf1[outIdx];
@@ -1058,7 +1058,7 @@ namespace KonTalk {
 			   (curCtrl & (kPrimOrEmphStress | kWord_Initial_Consonant)) == 0 &&
 			   (prevFlags & kVowel1F) != 0) {
 				if(curPhon == _L_ && ((nextFlags & kVowelF) == 0 ||
-						      Tables::GetForwardRank(nextPhon) >= Tables_kBackR)) {
+						      Tables_GetForwardRank(nextPhon) >= Tables_kBackR)) {
 					targetPhon = _LX_;
 				} else if(curPhon == _R_) {
 					targetPhon = _RX_;
@@ -1103,7 +1103,7 @@ namespace KonTalk {
 			   next3Phon == _D_ && (nextCtrl & kPrimOrEmphStress) != 0) {
 				_phonBuf1[outIdx + 1] = _AE_;
 				nextPhon	      = _AE_;
-				nextFlags	      = Tables::GetFeatureFlags(_AE_);
+				nextFlags	      = Tables_GetFeatureFlags(_AE_);
 			}
 
 			// glottal stop before stressed vowel-initial word, after sound like "see' Ann", "seem' able"
@@ -1134,7 +1134,7 @@ namespace KonTalk {
 				// tUH -> tUW
 				if(nextPhon == _UW_ && (nextCtrl & kSyllableTypeField) >= kWord_End &&
 				   (curCtrl & kPrimOrEmphStress) == 0 &&
-				   (next2Phon == _SIL_ || (Tables::GetFeatureFlags(next2Phon) & kVowelF) != 0)) {
+				   (next2Phon == _SIL_ || (Tables_GetFeatureFlags(next2Phon) & kVowelF) != 0)) {
 					_phonBuf1[outIdx + 1] = _UW_;
 				} else {
 					// Glottalize t before l or DH
@@ -1303,9 +1303,9 @@ namespace KonTalk {
 	enum Manner { kVoicedStop, kVoicelessStop, kVoicedFric, kVoicelessFric, kFlap, kVoicedAffricate, kVoicelessAffricate, kNasal, kLiquid, kGlide, kNoManner };
 
 	static Manner MannerOf(int16_t p) {
-		p = (int16_t)Tables::Analog(p);
+		p = (int16_t)Tables_Analog(p);
 		if(p == _DX_) return kFlap;
-		if(p >= _F_ && p <= _HH_) return (Tables::GetFeatureFlags(p) & kVoicedF) != 0 ? kVoicedFric : kVoicelessFric;
+		if(p >= _F_ && p <= _HH_) return (Tables_GetFeatureFlags(p) & kVoicedF) != 0 ? kVoicedFric : kVoicelessFric;
 		if(p == _CH_) return kVoicelessAffricate;
 		if(p == _JH_) return kVoicedAffricate;
 		if(p == _B_ || p == _D_ || p == _G_ || p == _DD_) return kVoicedStop;
@@ -1325,7 +1325,7 @@ namespace KonTalk {
 	}
 
 	bool AudioProcessor::VowelAt(int32_t i) {
-		int16_t p = (int16_t)Tables::Analog(GetPhon2(i));
+		int16_t p = (int16_t)Tables_Analog(GetPhon2(i));
 		return (p >= _IY_ && p <= _UR_) || p == _EL_ || p == _EN_ || (p >= _PT_AA_ && p <= _PT_UWN_);
 	}
 
@@ -1478,7 +1478,7 @@ namespace KonTalk {
 		for(int32_t i = 1; i < _phonBuf2InIndex; i++) {
 			int16_t	 curPhon    = GetPhon2(i);
 			int64_t	 curCtrl    = GetCtrl2(i);
-			uint32_t curFlags   = Tables::GetFeatureFlags(curPhon);
+			uint32_t curFlags   = Tables_GetFeatureFlags(curPhon);
 			bool	 curIsVowel = (curFlags & kVowelF) != 0;
 
 			// Singing duration
@@ -1496,7 +1496,7 @@ namespace KonTalk {
 				} else {
 					// Consonants before/after the note vowel use minimum duration
 					// so consonants are brief and the vowel sustains the note.
-					int32_t dd = Tables::GetMinimumDuration(curPhon) / kFrameTime;
+					int32_t dd = Tables_GetMinimumDuration(curPhon) / kFrameTime;
 					if(dd < 1) {
 						dd = 1;
 					}
@@ -1574,7 +1574,7 @@ namespace KonTalk {
 			{
 				double ms = EnglishDurationMs(i);
 				if(ms < 0.0) {
-					ms = Tables::GetMinimumDuration(curPhon);
+					ms = Tables_GetMinimumDuration(curPhon);
 				}
 				if((_phonCtrlBuf2[i] & kPortugueseWord) != 0 && !VowelAt(i) && curPhon != _PT_DX_ && curPhon != _PT_YN_ && curPhon != _PT_WN_ && curPhon != _PT_KH_) {
 					// Portuguese consonant scale per manner, in Manner order
@@ -1717,7 +1717,7 @@ namespace KonTalk {
 
 		for(int32_t i = 0; i < _phonBuf2InIndex; i++) {
 			int64_t	 curCtrl  = _phonCtrlBuf2[i];
-			uint32_t curFlags = Tables::GetFeatureFlags(_phonBuf2[i]);
+			uint32_t curFlags = Tables_GetFeatureFlags(_phonBuf2[i]);
 
 			if((curCtrl & kSilenceTypeField) != 0) {
 				flushClause();
@@ -1755,7 +1755,7 @@ namespace KonTalk {
 		for(int32_t index = 0; index < _phonBuf2InIndex; index++) {
 			int16_t	 curPhon  = _phonBuf2[index];
 			int64_t	 curCtrl  = _phonCtrlBuf2[index];
-			uint32_t curFlags = Tables::GetFeatureFlags(curPhon);
+			uint32_t curFlags = Tables_GetFeatureFlags(curPhon);
 
 			if((curCtrl & kSilenceTypeField) != 0) {
 				pState	    = kStart;
@@ -1840,7 +1840,7 @@ namespace KonTalk {
 			for(int32_t index = savedFirstWord; index < savedLastWord; index++) {
 				int16_t	 curPhon  = _phonBuf2[index];
 				int64_t	 curCtrl  = _phonCtrlBuf2[index];
-				uint32_t curFlags = Tables::GetFeatureFlags(curPhon);
+				uint32_t curFlags = Tables_GetFeatureFlags(curPhon);
 
 				if((curCtrl & kJapaneseMora) != 0) continue;
 
@@ -1918,7 +1918,7 @@ namespace KonTalk {
 	}
 
 	uint32_t AudioProcessor::PhonemeFeatureFlagsSafe(int16_t p) {
-		return Tables::GetFeatureFlags(p);
+		return Tables_GetFeatureFlags(p);
 	}
 
 	// Calc_Ramp_Steps
@@ -1986,7 +1986,7 @@ namespace KonTalk {
 		for(int32_t i = 0; i < _phonBuf2InIndex; i++) {
 			int16_t	 curPhon    = GetPhon2(i);
 			int64_t	 curCtrl    = GetCtrl2(i);
-			uint32_t curFlags   = Tables::GetFeatureFlags(curPhon);
+			uint32_t curFlags   = Tables_GetFeatureFlags(curPhon);
 			int64_t	 curStress  = curCtrl & kStressField;
 			int64_t	 curSylType = curCtrl & kSyllableTypeField;
 			int32_t	 curDur	    = _durBuf[i];
@@ -2216,7 +2216,7 @@ namespace KonTalk {
 				continue;
 			}
 
-			uint32_t curFlags = Tables::GetFeatureFlags(cur);
+			uint32_t curFlags = Tables_GetFeatureFlags(cur);
 			if((curFlags & kHasReleaseF) == 0 || (curFlags & kNasalF) != 0) {
 				continue;
 			}
@@ -2236,7 +2236,7 @@ namespace KonTalk {
 			_phonBuf2InIndex++;
 
 			int16_t	 prevPhon     = i > 0 ? _phonBuf2[i - 1] : static_cast<int16_t>(_SIL_);
-			uint32_t prevFlags    = Tables::GetFeatureFlags(prevPhon);
+			uint32_t prevFlags    = Tables_GetFeatureFlags(prevPhon);
 			bool	 useIX	      = (cur == _T_ || cur == _D_) || ((prevFlags & kFrontF) != 0);
 			_phonBuf2[i + 1]      = useIX ? _IX_ : _AX_;
 			_phonCtrlBuf2[i + 1]  = _phonCtrlBuf2[i] | kPlosive_Release;
@@ -2265,7 +2265,7 @@ namespace KonTalk {
 				continue;
 			}
 			int16_t vow = _phonBuf2[i + 2];
-			if((Tables::GetFeatureFlags(vow) & kVowelF) == 0 || _phonBuf2InIndex >= _phonBuf2Limit) {
+			if((Tables_GetFeatureFlags(vow) & kVowelF) == 0 || _phonBuf2InIndex >= _phonBuf2Limit) {
 				continue;
 			}
 			for(int32_t k = _phonBuf2InIndex; k > i + 1; k--) {
@@ -2292,11 +2292,11 @@ namespace KonTalk {
 			if(_phonBuf2[i] != _PT_DX_ || (_phonCtrlBuf2[i] & kPortugueseWord) == 0) {
 				continue;
 			}
-			if((Tables::GetFeatureFlags(_phonBuf2[i - 1]) & kVowelF) == 0) {
+			if((Tables_GetFeatureFlags(_phonBuf2[i - 1]) & kVowelF) == 0) {
 				continue;
 			}
 			int16_t next = i + 1 < _phonBuf2InIndex ? _phonBuf2[i + 1] : static_cast<int16_t>(_SIL_);
-			if(next != _SIL_ && (Tables::GetFeatureFlags(next) & kVowelF) != 0) {
+			if(next != _SIL_ && (Tables_GetFeatureFlags(next) & kVowelF) != 0) {
 				continue;
 			}
 			if(_phonBuf2InIndex >= _phonBuf2Limit) {

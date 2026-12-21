@@ -7,7 +7,7 @@
 #include "../include/PhonemeDefs.hpp"
 #include "../include/SynthData.hpp"
 #include "../include/VoiceData.hpp"
-#include "../include/Tables.hpp"
+#include "../include/Tables.h"
 #include "../include/Frame.hpp"
 #include "../include/PitchInterpolator.hpp"
 

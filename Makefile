@@ -16,7 +16,6 @@ ASSETS_TAR := build/assets.tar
 
 # Library sources (all files shared by both targets)
 LIB_SRCS := \
-    src/Tables.cpp \
     src/Synthesizer.cpp \
     src/IdentityProfiles.c \
     src/Tables.c \

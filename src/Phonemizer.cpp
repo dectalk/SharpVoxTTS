@@ -1,6 +1,6 @@
 #include "../include/Phonemizer.hpp"
 #include "../include/AudioProcessor.hpp"
-#include "../include/Tables.hpp"
+#include "../include/Tables.h"
 #include "../include/LetterToSoundNRL.hpp"
 #include "../include/LetterToSoundFlite.hpp"
 #include "../include/DictionaryReader.hpp"
@@ -2076,7 +2076,7 @@ namespace KonTalk {
 			}
 			size_t last = spans.empty() ? 0 : spans.size() - 1, nVowels = 0;
 			for(size_t i = spans.empty() ? 0 : spans[last].first; !spans.empty() && i < spans[last].second && i < tokens.size(); ++i) {
-				nVowels += (Tables::GetFeatureFlags(tokens[i].Phon) & kVowelF) != 0;
+				nVowels += (Tables_GetFeatureFlags(tokens[i].Phon) & kVowelF) != 0;
 			}
 			if(LastEndPunct == _Exclam_ && nCaps == 0 && nVowels >= 2) {
 				for(size_t i = spans[last].first; i < spans[last].second && i < tokens.size(); ++i) {

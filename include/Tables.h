@@ -1,6 +1,7 @@
 #ifndef SHARPVOX_TABLES_H
 #define SHARPVOX_TABLES_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 // Control block types
@@ -273,6 +274,35 @@ extern const int16_t Tables_FemaleNoiseAmplitudeTable[];
 extern const uint32_t Tables_ReciprocalTable[];
 extern const int16_t Tables_MaleEnvelopeTable[];
 extern const int16_t Tables_FemaleEnvelopeTable[];
+
+int32_t Tables_PhonemeLanguage(int32_t id);
+// Spanish IDs resolve to their English or Portuguese counterpart for everything but F1-F3 and B1-B3
+int32_t Tables_Analog(int32_t id);
+int32_t Tables_PhonemeLocalIndex(int32_t id);
+
+// Per-language table dispatch helpers (do not index arrays directly in engine code).
+uint32_t Tables_GetFeatureFlags(int32_t id);
+int16_t Tables_GetMinimumDuration(int32_t id);
+int16_t Tables_GetMaximumDuration(int32_t id);
+int16_t Tables_GetForwardRank(int32_t id);
+int16_t Tables_GetBackwardRank(int32_t id);
+int16_t Tables_GetPitch(int32_t id);
+int16_t Tables_GetAmplitudeVoicing(bool male, int32_t id);
+int16_t Tables_GetNoiseIndex(int32_t id);
+
+// Per-language formant dispatch helpers
+int16_t Tables_GetMaleFormant1(int32_t id);
+int16_t Tables_GetMaleFormant2(int32_t id);
+int16_t Tables_GetMaleFormant3(int32_t id);
+int16_t Tables_GetMaleBandwidth1(int32_t id);
+int16_t Tables_GetMaleBandwidth2(int32_t id);
+int16_t Tables_GetMaleBandwidth3(int32_t id);
+int16_t Tables_GetFemaleFormant1(int32_t id);
+int16_t Tables_GetFemaleFormant2(int32_t id);
+int16_t Tables_GetFemaleFormant3(int32_t id);
+int16_t Tables_GetFemaleBandwidth1(int32_t id);
+int16_t Tables_GetFemaleBandwidth2(int32_t id);
+int16_t Tables_GetFemaleBandwidth3(int32_t id);
 
 #ifdef __cplusplus
 }

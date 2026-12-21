@@ -1,7 +1,7 @@
 #include "../include/PitchInterpolator.hpp"
 #include "../include/SynthData.hpp"
 #include "../include/VoiceData.hpp"
-#include "../include/Tables.hpp"
+#include "../include/Tables.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -356,7 +356,7 @@ namespace KonTalk {
 			if(content.empty() || (ctrl & kBoundryTypeField) == kWord_Start) {
 				content.push_back((ctrl & kContent_Word) != 0);
 			}
-			if((Tables::GetFeatureFlags(GetPhon(i)) & kVowelF) != 0) {
+			if((Tables_GetFeatureFlags(GetPhon(i)) & kVowelF) != 0) {
 				vowels.push_back({i, (int32_t)content.size() - 1, (ctrl & kPrimOrEmphStress) != 0});
 			}
 		}
@@ -434,7 +434,7 @@ namespace KonTalk {
 				}
 			}
 			int32_t  before	     = v.phon > 0 ? GetPhon(v.phon - 1) : static_cast<int16_t>(_SIL_);
-			uint32_t beforeFlags = Tables::GetFeatureFlags(before);
+			uint32_t beforeFlags = Tables_GetFeatureFlags(before);
 			int32_t  vowel	     = GetPhon(v.phon);
 			if(before == _SIL_) {
 				pull = kAfterSilence;
@@ -503,8 +503,8 @@ namespace KonTalk {
 			if(!accent && std::fabs(end + pull.end - on - pull.onset) < kArchLevelSpan) {
 				// level vowel arches up, peak past middle, larger on longer vowel and sonorant coda
 				int32_t stop = to;
-				if((Tables::GetFeatureFlags(GetPhon(v.phon + 1)) & (kLiqGlideF | kNasalF)) != 0 && v.phon + 2 < _plan.PhonBufInIndex &&
-				   (Tables::GetFeatureFlags(GetPhon(v.phon + 2)) & kVowelF) == 0) {
+				if((Tables_GetFeatureFlags(GetPhon(v.phon + 1)) & (kLiqGlideF | kNasalF)) != 0 && v.phon + 2 < _plan.PhonBufInIndex &&
+				   (Tables_GetFeatureFlags(GetPhon(v.phon + 2)) & kVowelF) == 0) {
 					stop = _phonStartFrame[v.phon + 2];
 				}
 				double ms    = (double)(stop - from) * kFrameTime;
@@ -517,7 +517,7 @@ namespace KonTalk {
 		// Japanese stretches run on pulses alone
 		for(int32_t i = 0; i < _plan.PhonBufInIndex; i++) {
 			bool mora = (GetPhonCtrl(i) & kJapaneseMora) != 0;
-			if(mora && (Tables::GetFeatureFlags(GetPhon(i)) & kVowelF) != 0) {
+			if(mora && (Tables_GetFeatureFlags(GetPhon(i)) & kVowelF) != 0) {
 				_commands.push_back({_phonStartFrame[i], 0.0});
 				_pulls.push_back({_phonStartFrame[i], 0.0});
 			}
@@ -584,7 +584,7 @@ namespace KonTalk {
 			if(isEnd) {
 				int32_t nuclei = 0;
 				for(int32_t j = (int32_t)wordBegin; j < i; ++j) {
-					if((Tables::GetFeatureFlags(GetPhon(j)) & kVowelF) != 0) {
+					if((Tables_GetFeatureFlags(GetPhon(j)) & kVowelF) != 0) {
 						++nuclei;
 					}
 				}
@@ -592,7 +592,7 @@ namespace KonTalk {
 					_wordNuclei[j]	   = nuclei;
 					int16_t p	   = GetPhon(j);
 					// anchor the final fall on the last stressed nuclear vowel
-					if((Tables::GetFeatureFlags(p) & kVowelF) != 0 && (GetPhonCtrl(j) & kPrimOrEmphStress) != 0) {
+					if((Tables_GetFeatureFlags(p) & kVowelF) != 0 && (GetPhonCtrl(j) & kPrimOrEmphStress) != 0) {
 						lastVowelIdx = j;
 					}
 				}
@@ -614,7 +614,7 @@ namespace KonTalk {
 			}
 			// stretch the fall to the end of the last voiced phone
 			for(int32_t i = n - 1; i > lastVowelIdx; --i) {
-				if(GetPhon(i) != _SIL_ && (Tables::GetFeatureFlags(GetPhon(i)) & kVoicedF) != 0) {
+				if(GetPhon(i) != _SIL_ && (Tables_GetFeatureFlags(GetPhon(i)) & kVoicedF) != 0) {
 					_lastVowelDur = _phonStartFrame[i + 1] - _lastVowelStartFrame;
 					break;
 				}
@@ -659,7 +659,7 @@ namespace KonTalk {
 				phonIdx++;
 			}
 			// final fall excluded so mean does not cancel it
-			if(phonIdx < _plan.PhonBufInIndex && !(_lastVowelDur > 0 && f >= _lastVowelStartFrame) && (Tables::GetFeatureFlags(GetPhon(phonIdx)) & kVoicedF) != 0) {
+			if(phonIdx < _plan.PhonBufInIndex && !(_lastVowelDur > 0 && f >= _lastVowelStartFrame) && (Tables_GetFeatureFlags(GetPhon(phonIdx)) & kVoicedF) != 0) {
 				sum += off;
 				voicedCount++;
 			}
@@ -780,11 +780,11 @@ namespace KonTalk {
 				_phonDurDelay = 0;
 
 				int32_t curPhon = GetPhon(_phonIndexTarg);
-				uint32_t curFlags  = Tables::GetFeatureFlags(curPhon);
+				uint32_t curFlags  = Tables_GetFeatureFlags(curPhon);
 				int32_t	 nextPhon  = GetPhon(_phonIndexTarg + 1);
-				uint32_t nextFlags = Tables::GetFeatureFlags(nextPhon);
+				uint32_t nextFlags = Tables_GetFeatureFlags(nextPhon);
 
-				int32_t phonPitchOffset = Tables::GetPitch(curPhon) >> 1;
+				int32_t phonPitchOffset = Tables_GetPitch(curPhon) >> 1;
 
 				if((nextFlags & kVoicedF) == 0) {
 					_phonDurDelay = 25 / kFrameTime; // 5

@@ -154,7 +154,7 @@ namespace KonTalk {
 
 	// Phoneme feature flags; returns 0 for out-of-range phoneme indices
 	uint32_t SpeechRenderer::PF(int32_t p) const {
-		return p >= 0 ? Tables::GetFeatureFlags(p) : 0u;
+		return p >= 0 ? Tables_GetFeatureFlags(p) : 0u;
 	}
 
 	// Phoneme control field; returns 0 for out-of-range indices
@@ -227,7 +227,7 @@ namespace KonTalk {
 	// bandwidths are the passive correlate of this source change.
 	void SpeechRenderer::InsertBurst() {
 		if((_curPhonFlags & kPlosiveF) != 0) {
-			int32_t burstDur = Tables_BurstDurationTable[Tables::Analog(_curPhon)] / kFrameTime;
+			int32_t burstDur = Tables_BurstDurationTable[Tables_Analog(_curPhon)] / kFrameTime;
 			if(_curPhon == _G_) {
 				// a weak burst loses the place cue, G reads as B or D
 				for(int32_t i = kAp2; i <= kAB; i++) {
@@ -299,7 +299,7 @@ namespace KonTalk {
 				if((_curPhonFlags & kVoicedF) != 0) {
 					// voice bar through the closure, voicing proper resumes with the frication
 					_cb[kAV].onset_END_TIME = closureDur;
-					_cb[kAV].onset_VAL	= Tables::GetAmplitudeVoicing(_male, _D_);
+					_cb[kAV].onset_VAL	= Tables_GetAmplitudeVoicing(_male, _D_);
 				}
 			}
 		}
@@ -587,11 +587,11 @@ namespace KonTalk {
 		int32_t vowRank, consRank;
 
 		if(bType == C_V_type) {
-			vowRank	 = Tables::GetForwardRank(vow);
-			consRank = Tables::GetBackwardRank(cons);
+			vowRank	 = Tables_GetForwardRank(vow);
+			consRank = Tables_GetBackwardRank(cons);
 		} else {
-			vowRank	 = Tables::GetBackwardRank(vow);
-			consRank = Tables::GetForwardRank(cons);
+			vowRank	 = Tables_GetBackwardRank(vow);
+			consRank = Tables_GetForwardRank(cons);
 		}
 
 		// Only apply locus adjustment when the adjacent segment is a consonant at a
@@ -604,7 +604,7 @@ namespace KonTalk {
 		if(cons == _ES_GAMMA_) {
 			cons = _G_;
 		}
-		cons = Tables::Analog(cons);
+		cons = Tables_Analog(cons);
 		if(cons == _PT_DX_) {
 			cons = _DX_;
 		} else if(cons == _PT_KH_) {
@@ -726,7 +726,7 @@ namespace KonTalk {
 			return;
 		}
 
-		int32_t maxDur = Tables::GetMaximumDuration(_curPhon) / kFrameTime;
+		int32_t maxDur = Tables_GetMaximumDuration(_curPhon) / kFrameTime;
 		_curPhonMaxDur = maxDur > 0 ? maxDur : 1;
 
 		// 16.16 fixed-point ratio of actual duration to canonical max duration.
@@ -796,7 +796,7 @@ namespace KonTalk {
 			}
 			// velar stop before a back vowel is articulated further back, its F2 tracks the vowel
 			if((cf & (kStopF | kVelar)) == (kStopF | kVelar) && _curBlockIndex == kF2 && (nf & kVowelF) != 0 &&
-			   Tables::GetForwardRank(next) == kBackR) {
+			   Tables_GetForwardRank(next) == kBackR) {
 				int32_t vf = GetVoiceFormantValue(kF2, next);
 				if(vf < kNoValue) {
 					vf = _envelopeListTable[vf & 0x7FFF];
@@ -806,7 +806,7 @@ namespace KonTalk {
 				}
 			}
 			// N before a front vowel: the tongue body is already fronted, a rising F2 from the murmur reads as M
-			if(cur == _N_ && _curBlockIndex == kF2 && (nf & kVowelF) != 0 && Tables::GetForwardRank(next) == kFrontR) {
+			if(cur == _N_ && _curBlockIndex == kF2 && (nf & kVowelF) != 0 && Tables_GetForwardRank(next) == kFrontR) {
 				int32_t vf = GetVoiceFormantValue(kF2, next);
 				if(vf < kNoValue) {
 					vf = _envelopeListTable[vf & 0x7FFF];
@@ -816,7 +816,7 @@ namespace KonTalk {
 				}
 			}
 			// N/EN before non-front vowels: BW2 is wider due to nasal coupling
-			if((cur == _N_ || cur == _EN_) && _curBlockIndex == kBW2 && Tables::GetForwardRank(next) != kFrontR) {
+			if((cur == _N_ || cur == _EN_) && _curBlockIndex == kBW2 && Tables_GetForwardRank(next) != kFrontR) {
 				tv += 60;
 			}
 			// Before/after a Y-glide, NG raises BW3 to full nasal bandwidth
@@ -832,7 +832,7 @@ namespace KonTalk {
 			}
 		} else if(bt == kSourceAmpType) {
 			if(_curBlockIndex == kAV) {
-				tv = Tables::GetAmplitudeVoicing(_male, cur);
+				tv = Tables_GetAmplitudeVoicing(_male, cur);
 				// nasal murmur sits well below the vowels. the
 				// pause final nasals ("-ing.") hold their target level for their whole length, so they take a lighter cut, as does syllabic EN.
 				if((ctrl & kJapaneseMora) == 0) {
@@ -860,7 +860,7 @@ namespace KonTalk {
 					tv = 40;
 				}
 			} else if(cur == _HH_) {
-				tv = (int16_t)(Tables::GetForwardRank(next) == kFrontR ? 48 : 62);
+				tv = (int16_t)(Tables_GetForwardRank(next) == kFrontR ? 48 : 62);
 				if((ctrl & kStressField) == 0) {
 					tv -= 1;
 				}
@@ -872,11 +872,11 @@ namespace KonTalk {
 				tv = 0;
 			}
 		} else if(bt == kResonAmpType) {
-			tv = Tables::GetNoiseIndex(cur);
+			tv = Tables_GetNoiseIndex(cur);
 			if(tv == kNoValue) {
 				tv = 0;
 			} else {
-				int32_t rank = (next == _SIL_) ? Tables::GetBackwardRank(prev) : Tables::GetForwardRank(next);
+				int32_t rank = (next == _SIL_) ? Tables_GetBackwardRank(prev) : Tables_GetForwardRank(next);
 				// only four rows exist: round vowels share the back row, row 3 holds the variant before a consonant
 				if(rank == kRoundR) {
 					rank = kBackR;
@@ -893,7 +893,7 @@ namespace KonTalk {
 					// a coda D is barely released, a strong burst reads as a second stop
 					tv = (int16_t)std::max(0, tv - 18);
 				}
-				if((cf & kVelar) != 0 && (((nf & kLiqGlideF) != 0 && next != _Y_) || ((nf & kVowelF) != 0 && Tables::GetForwardRank(next) == kBackR)) && _curBlockIndex >= kAp3) {
+				if((cf & kVelar) != 0 && (((nf & kLiqGlideF) != 0 && next != _Y_) || ((nf & kVowelF) != 0 && Tables_GetForwardRank(next) == kBackR)) && _curBlockIndex >= kAp3) {
 					// velar burst before a liquid or back vowel is compact near 1-1.5 kHz (lip rounding), before Y it stays fronted and high
 					tv = 0;
 				}
@@ -935,17 +935,17 @@ namespace KonTalk {
 		bool male = (_voice.VoiceType == 0);
 		switch(bi) {
 			case kF1:
-				return male ? Tables::GetMaleFormant1(phonemeId) : Tables::GetFemaleFormant1(phonemeId);
+				return male ? Tables_GetMaleFormant1(phonemeId) : Tables_GetFemaleFormant1(phonemeId);
 			case kF2:
-				return male ? Tables::GetMaleFormant2(phonemeId) : Tables::GetFemaleFormant2(phonemeId);
+				return male ? Tables_GetMaleFormant2(phonemeId) : Tables_GetFemaleFormant2(phonemeId);
 			case kF3:
-				return male ? Tables::GetMaleFormant3(phonemeId) : Tables::GetFemaleFormant3(phonemeId);
+				return male ? Tables_GetMaleFormant3(phonemeId) : Tables_GetFemaleFormant3(phonemeId);
 			case kBW1:
-				return male ? Tables::GetMaleBandwidth1(phonemeId) : Tables::GetFemaleBandwidth1(phonemeId);
+				return male ? Tables_GetMaleBandwidth1(phonemeId) : Tables_GetFemaleBandwidth1(phonemeId);
 			case kBW2:
-				return male ? Tables::GetMaleBandwidth2(phonemeId) : Tables::GetFemaleBandwidth2(phonemeId);
+				return male ? Tables_GetMaleBandwidth2(phonemeId) : Tables_GetFemaleBandwidth2(phonemeId);
 			case kBW3:
-				return male ? Tables::GetMaleBandwidth3(phonemeId) : Tables::GetFemaleBandwidth3(phonemeId);
+				return male ? Tables_GetMaleBandwidth3(phonemeId) : Tables_GetFemaleBandwidth3(phonemeId);
 			default:
 				return 0;
 		}
@@ -1327,7 +1327,7 @@ namespace KonTalk {
 						// IY after N opens at its full F2, a rising start reads as an L or NG release
 						headLevel = cb.curP_START_Targ;
 					}
-					if((_prevPhon == _DX_ || Tables::Analog(_prevPhon) == _PT_DX_) && _curBlockIndex == kF1) {
+					if((_prevPhon == _DX_ || Tables_Analog(_prevPhon) == _PT_DX_) && _curBlockIndex == kF1) {
 						// F1 jumps back as the tap releases
 						headLevel = (last + 2 * cb.curP_START_Targ) / 3;
 						headTime  = 15 / kFrameTime;
@@ -1369,7 +1369,7 @@ namespace KonTalk {
 					if(headTime > _curPhonDur - core) headTime = _curPhonDur - core;
 					if(headTime < 0) headTime = 0;
 					int32_t room = _curPhonDur - headTime - core;
-					bool	vcLocus = _nextPhon != _SIL_ && (_nextPhonFlags & kVowelF) == 0 && Tables::GetForwardRank(_nextPhon) == kConsonantR;
+					bool	vcLocus = _nextPhon != _SIL_ && (_nextPhonFlags & kVowelF) == 0 && Tables_GetForwardRank(_nextPhon) == kConsonantR;
 					if(vcLocus) {
 						// VC: run the locus transition inside the vowel so it lands before the closure
 						// diphthongs too, else the place cue for "drapes" falls in the silent closure
@@ -1396,7 +1396,7 @@ namespace KonTalk {
 							tailTime     = std::min(tailTime, vcMs / kFrameTime);
 							tailLevel    = cb.curP_END_Targ + (tailLevel - cb.curP_END_Targ) / 2;
 						}
-						if((_nextPhon == _DX_ || Tables::Analog(_nextPhon) == _PT_DX_) && _curBlockIndex == kF1) {
+						if((_nextPhon == _DX_ || Tables_Analog(_nextPhon) == _PT_DX_) && _curBlockIndex == kF1) {
 							// a tap barely disturbs the vowel, F1 holds until contact
 							tailLevel = cb.curP_END_Targ;
 						}
@@ -1437,7 +1437,7 @@ namespace KonTalk {
 							tailLevel = cb.curP_END_Targ * 60 / 100;
 							tailTime  = _curPhonDur / 2;
 						}
-						if(f1 && (_nextPhon == _DX_ || Tables::Analog(_nextPhon) == _PT_DX_)) {
+						if(f1 && (_nextPhon == _DX_ || Tables_Analog(_nextPhon) == _PT_DX_)) {
 							// tap barely disturbs vowel, F1 holds until contact
 							tailLevel = cb.curP_END_Targ;
 						}
@@ -1452,7 +1452,7 @@ namespace KonTalk {
 						// the tongue is in place when voicing starts, a glide out of the fricative reads as a schwa
 						headTime = 15 / kFrameTime;
 					}
-					if((_curPhon == _DX_ || Tables::Analog(_curPhon) == _PT_DX_) && _curBlockIndex == kF1 && headTime > 10 / kFrameTime) {
+					if((_curPhon == _DX_ || Tables_Analog(_curPhon) == _PT_DX_) && _curBlockIndex == kF1 && headTime > 10 / kFrameTime) {
 						// F1 drops with the contact
 						headTime = 10 / kFrameTime;
 					}
@@ -1588,7 +1588,7 @@ namespace KonTalk {
 					// F1 couples to the nasal cavity instantly (velum opens abruptly);
 					// F2/F3 require the full phoneme duration to reach nasal resonance position
 					_transTime = (_curBlockIndex == kF1) ? 0 : _curPhonDur;
-					if((_curPhon == _N_ || _curPhon == _EN_) && Tables::GetBackwardRank(_prevPhon) == kFrontR) {
+					if((_curPhon == _N_ || _curPhon == _EN_) && Tables_GetBackwardRank(_prevPhon) == kFrontR) {
 						// Front-vowel context shifts N/EN onset F2 and F3 downward
 						if(_curBlockIndex == kF2) {
 							_transLevel -= (_prevPhonFlags & kYGlideEndF) != 0 ? 200 : 100;
@@ -1601,7 +1601,7 @@ namespace KonTalk {
 				}
 			}
 
-			if((_curPhonFlags & kPlosFricF) == 0 && Tables::GetBackwardRank(_prevPhon) != kConsonantR && _transTime > 0) {
+			if((_curPhonFlags & kPlosFricF) == 0 && Tables_GetBackwardRank(_prevPhon) != kConsonantR && _transTime > 0) {
 				// Scale transition time by duration ratio: shorter vowels have faster
 				// formant transitions because there is less time to reach the target.
 				_transTime = 1 + (int32_t)((_curPhonPctOfMaxDur1 * _transTime) >> 16);
@@ -1644,7 +1644,7 @@ namespace KonTalk {
 				// After a nasal, BW1 needs extra widening time because the velum is still
 				// partially open at the start of the following oral phoneme
 				_transLevel = cb.curP_START_Targ;
-				if(_curBlockIndex == kBW2 && (_prevPhon == _N_ || _prevPhon == _EN_) && Tables::GetForwardRank(_curPhon) != kFrontR) {
+				if(_curBlockIndex == kBW2 && (_prevPhon == _N_ || _prevPhon == _EN_) && Tables_GetForwardRank(_curPhon) != kFrontR) {
 					_transLevel += 60;
 					_transTime = 60 / kFrameTime;
 				} else if(_curBlockIndex == kBW1) {
@@ -1824,7 +1824,7 @@ namespace KonTalk {
 				}
 				if((_curPhonFlags & kNasalF) != 0) {
 					_transTime = (_curBlockIndex == kF1) ? 0 : _curPhonDur;
-					if((_curPhon == _N_ || _curPhon == _EN_) && Tables::GetForwardRank(_nextPhon) == kFrontR) {
+					if((_curPhon == _N_ || _curPhon == _EN_) && Tables_GetForwardRank(_nextPhon) == kFrontR) {
 						if(_curBlockIndex == kF2) {
 							_transLevel -= 100;
 							if((_nextPhonFlags & kYGlideStartF) != 0) {
@@ -1839,7 +1839,7 @@ namespace KonTalk {
 				}
 			}
 
-			if((_curPhonFlags & kPlosFricF) == 0 && Tables::GetForwardRank(_nextPhon) != kConsonantR && _transTime > 0) {
+			if((_curPhonFlags & kPlosFricF) == 0 && Tables_GetForwardRank(_nextPhon) != kConsonantR && _transTime > 0) {
 				_transTime = 1 + (int32_t)((_curPhonPctOfMaxDur2 * _transTime) >> 16);
 			}
 		} else if(bt == kFNZType) {
@@ -1867,7 +1867,7 @@ namespace KonTalk {
 			}
 			if((_nextPhonFlags & kNasalF) != 0) {
 				_transLevel = cb.curP_END_Targ;
-				if(_curBlockIndex == kBW2 && (_nextPhon == _N_ || _nextPhon == _EN_) && Tables::GetForwardRank(_curPhon) != kFrontR) {
+				if(_curBlockIndex == kBW2 && (_nextPhon == _N_ || _nextPhon == _EN_) && Tables_GetForwardRank(_curPhon) != kFrontR) {
 					_transLevel += 60;
 					_transTime = 60 / kFrameTime;
 				} else if(_curBlockIndex == kBW1) {
@@ -1914,7 +1914,7 @@ namespace KonTalk {
 				ampT = cb.curP_END_Targ - 10;
 				if((_curPhonFlags & kPlosiveF) != 0) {
 					_transTime = 15 / kFrameTime;
-					if((_curPhonFlags & kStopF) != 0 || _curPhon == _DX_ || Tables::Analog(_curPhon) == _PT_DX_ || _curPhon == _QX_ || _curPhon == _DD_) {
+					if((_curPhonFlags & kStopF) != 0 || _curPhon == _DX_ || Tables_Analog(_curPhon) == _PT_DX_ || _curPhon == _QX_ || _curPhon == _DD_) {
 						ampT = cb.curP_END_Targ;
 					}
 				}
