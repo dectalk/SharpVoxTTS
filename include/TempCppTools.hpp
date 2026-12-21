@@ -65,6 +65,16 @@ inline std::string TempCppTools_SegText(const TextCommands_Segment& seg) {
 	return seg.Text ? std::string(seg.Text, arrlenu(seg.Text)) : std::string();
 }
 
+// Copies an stb_ds byte array into a vector and frees it, NULL gives an empty vector
+inline std::vector<uint8_t> TempCppTools_TakeBytes(uint8_t* array) {
+	std::vector<uint8_t> out;
+	if(array != NULL) {
+		out.assign(array, array + arrlenu(array));
+		arrfree(array);
+	}
+	return out;
+}
+
 // Copies an stb_ds char array into a string and frees it, NULL gives an empty string
 inline std::string TempCppTools_TakeString(char* array) {
 	std::string out;

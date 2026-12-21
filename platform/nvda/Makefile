@@ -43,6 +43,7 @@ LIB_SRCS := \
     $(ROOT)/src/RomanceNormalizer.c \
     $(ROOT)/src/EnglishNormalizer.c \
     $(ROOT)/src/EnglishWords.c \
+    $(ROOT)/src/EnglishSpelling.c \
     $(ROOT)/src/SpanishNumbers.c \
     $(ROOT)/src/Helpers.c \
     $(ROOT)/src/Language.c \

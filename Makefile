@@ -45,6 +45,7 @@ LIB_SRCS := \
     src/RomanceNormalizer.c \
     src/EnglishNormalizer.c \
     src/EnglishWords.c \
+    src/EnglishSpelling.c \
     src/SpanishNumbers.c \
     src/Helpers.c \
     src/Language.c \

@@ -47,9 +47,6 @@ namespace KonTalk {
 		DictionaryReaderState					   _dict;
 		std::function<const uint8_t*(const std::string&, size_t&)> _symbols;
 
-		// For all-caps words absent from the dict, inject letter phonemes directly
-		// no dict lookup, no LTS. Each letter becomes its own word-boundary token.
-		std::vector<uint8_t> SpellOutAcronym(const std::string& upper);
 		// numbers, letters and symbols written out for the active language
 		std::string NormalizeForLanguage(const std::string& text) const;
 
