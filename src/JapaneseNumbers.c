@@ -207,38 +207,31 @@ static char* JapaneseNumbers_ReadUnsigned(const char* intDigits, size_t intLengt
     return out;
 }
 
-// full width digit or separator at s[i] to ASCII, advances i past it
-static bool JapaneseNumbers_FoldChar(const char* s, size_t length, size_t* index, char* out) {
-    size_t i = *index;
-    if(i > length || length - i < 3) {
-        return false;
+// full width ASCII letters, digits and number symbols (U+FF0x-U+FF5x, U+FFE5, U+2212) to ASCII, returns bytes consumed
+static size_t JapaneseNumbers_FoldChar(const char* s, size_t length, size_t i, char** out) {
+    if(length - i < 3) {
+        return 0;
     }
     const unsigned char b0 = (unsigned char)s[i];
     const unsigned char b1 = (unsigned char)s[i + 1];
     const unsigned char b2 = (unsigned char)s[i + 2];
-    if(b0 != 0xEF || b1 != 0xBC) {
-        return false;
+    uint32_t		cp = ((uint32_t)(b0 & 0x0F) << 12) | ((uint32_t)(b1 & 0x3F) << 6) | (b2 & 0x3F);
+    if((b0 & 0xF0) != 0xE0) {
+        return 0;
     }
-    if(b2 >= 0x90 && b2 <= 0x99) { // U+FF10-U+FF19 full-width digits
-        *out   = (char)('0' + (b2 - 0x90));
-        *index = i + 3;
-        return true;
+    if((cp >= 0xFF10 && cp <= 0xFF19) || (cp >= 0xFF21 && cp <= 0xFF3A) || (cp >= 0xFF41 && cp <= 0xFF5A)) {
+        arrput(*out, (char)(cp - 0xFF00 + 0x20));
+        return 3;
     }
-    switch(b2) {
-        case 0x8C:
-            *out   = ',';
-            *index = i + 3;
-            return true; // U+FF0C fullwidth comma
-        case 0x8D:
-            *out   = '-';
-            *index = i + 3;
-            return true; // U+FF0D fullwidth minus
-        case 0x8E:
-            *out   = '.';
-            *index = i + 3;
-            return true; // U+FF0E fullwidth period
-        default:
-            return false;
+    switch(cp) {
+        case 0xFF05: arrput(*out, '%'); return 3;
+        case 0xFF0C: arrput(*out, ','); return 3;
+        case 0xFF0D: arrput(*out, '-'); return 3;
+        case 0x2212: arrput(*out, '-'); return 3;
+        case 0xFF0E: arrput(*out, '.'); return 3;
+        case 0xFF1A: arrput(*out, ':'); return 3;
+        case 0xFFE5: JapaneseNumbers_AppendString(out, "\xc2\xa5"); return 3;
+        default: return 0;
     }
 }
 
@@ -246,16 +239,82 @@ static char* JapaneseNumbers_FoldFullNumberChars(const char* text, size_t length
     char* out = NULL;
     arrsetcap(out, length);
     for(size_t i = 0; i < length;) {
-        char   folded = 0;
-        size_t next   = i;
-        if(JapaneseNumbers_FoldChar(text, length, &next, &folded)) {
-            arrput(out, folded);
-            i = next;
+        size_t used = JapaneseNumbers_FoldChar(text, length, i, &out);
+        if(used > 0) {
+            i += used;
         } else {
             arrput(out, text[i++]);
         }
     }
     return out;
+}
+
+// units read after a number, longest first so km is not taken as m
+static const JapaneseNumbers_Ending JapaneseNumbers_kUnits[] = {
+    {"km", "きろめーとる"}, {"kg", "きろぐらむ"}, {"cm", "せんちめーとる"}, {"mm", "みりめーとる"}, {"ml", "みりりっとる"},
+    {"mL", "みりりっとる"}, {"GB", "ぎがばいと"}, {"MB", "めがばいと"}, {"KB", "きろばいと"}, {"kB", "きろばいと"},
+    {"m", "めーとる"}, {"g", "ぐらむ"}, {"L", "りっとる"}};
+
+static size_t JapaneseNumbers_ReadUnit(const char* s, size_t length, size_t pos, char** out) {
+    for(size_t k = 0; k < sizeof(JapaneseNumbers_kUnits) / sizeof(JapaneseNumbers_kUnits[0]); k++) {
+        size_t n = strlen(JapaneseNumbers_kUnits[k].from);
+        if(length - pos >= n && memcmp(s + pos, JapaneseNumbers_kUnits[k].from, n) == 0 &&
+           !(pos + n < length && JapaneseNumbers_IsAsciiAlnum(s[pos + n]))) {
+            JapaneseNumbers_AppendString(out, JapaneseNumbers_kUnits[k].to);
+            return n;
+        }
+    }
+    return 0;
+}
+
+static const char* const JapaneseNumbers_kMinuteOnes[] = {
+    "", "いっぷん", "にふん", "さんぷん", "よんぷん", "ごふん", "ろっぷん", "ななふん", "はっぷん", "きゅうふん"};
+
+// H:MM clock time at pos, read as hours ji and minutes fun with their sound changes
+static bool JapaneseNumbers_ReadTime(const char* s, size_t length, size_t pos, size_t* end, char** out) {
+    size_t p = pos;
+    while(p < length && JapaneseNumbers_IsDigit(s[p])) {
+        p++;
+    }
+    if(p - pos < 1 || p - pos > 2 || p + 3 > length || s[p] != ':' || !JapaneseNumbers_IsDigit(s[p + 1]) ||
+       !JapaneseNumbers_IsDigit(s[p + 2]) || (p + 3 < length && JapaneseNumbers_IsDigit(s[p + 3]))) {
+        return false;
+    }
+    int32_t hour   = p - pos == 2 ? (s[pos] - '0') * 10 + (s[pos + 1] - '0') : s[pos] - '0';
+    int32_t minute = (s[p + 1] - '0') * 10 + (s[p + 2] - '0');
+    if(hour > 24 || minute > 59) {
+        return false;
+    }
+    // 4, 7 and 9 o'clock take yo, shichi and ku
+    int32_t ones = hour % 10;
+    if(hour >= 10) {
+        JapaneseNumbers_AppendString(out, JapaneseNumbers_kTens[hour / 10]);
+    }
+    if(ones == 4) {
+        JapaneseNumbers_AppendString(out, "よ");
+    } else if(ones == 7) {
+        JapaneseNumbers_AppendString(out, "しち");
+    } else if(ones == 9) {
+        JapaneseNumbers_AppendString(out, "く");
+    } else if(ones != 0 || hour == 0) {
+        JapaneseNumbers_AppendString(out, JapaneseNumbers_kDigitKana[ones]);
+    }
+    JapaneseNumbers_AppendString(out, "じ");
+    if(minute > 0) {
+        if(minute >= 10) {
+            const char* tens = JapaneseNumbers_kTens[minute / 10];
+            // a round ten geminates, juu to jup
+            if(minute % 10 == 0) {
+                JapaneseNumbers_AppendN(out, tens, strlen(tens) - strlen("う"));
+                JapaneseNumbers_AppendString(out, "っぷん");
+            } else {
+                JapaneseNumbers_AppendString(out, tens);
+            }
+        }
+        JapaneseNumbers_AppendString(out, JapaneseNumbers_kMinuteOnes[minute % 10]);
+    }
+    *end = p + 3;
+    return true;
 }
 
 char* JapaneseNumbers_ToKana(const char* number, size_t length) {
@@ -305,8 +364,20 @@ char* JapaneseNumbers_ReplaceNumbers(const char* text, size_t length) {
             negative = true;
             pos++;
         }
+        // yen sign before the amount is read after it
+        bool yen = false;
+        if(!negative && foldedLength - pos > 2 && (unsigned char)folded[pos] == 0xC2 && (unsigned char)folded[pos + 1] == 0xA5 &&
+           JapaneseNumbers_IsDigit(folded[pos + 2])) {
+            yen = true;
+            pos += 2;
+        }
         if(!JapaneseNumbers_IsDigit(folded[pos])) {
             arrput(out, folded[i++]);
+            continue;
+        }
+        size_t timeEnd = pos;
+        if(!negative && !yen && JapaneseNumbers_ReadTime(folded, foldedLength, pos, &timeEnd, &out)) {
+            i = timeEnd;
             continue;
         }
         char*  intDigits = NULL;
@@ -323,6 +394,15 @@ char* JapaneseNumbers_ReplaceNumbers(const char* text, size_t length) {
         arrfree(body);
         arrfree(intDigits);
         arrfree(fracDigits);
+        if(end < foldedLength && folded[end] == '%') {
+            JapaneseNumbers_AppendString(&out, "ぱーせんと");
+            end++;
+        } else if(end < foldedLength) {
+            end += JapaneseNumbers_ReadUnit(folded, foldedLength, end, &out);
+        }
+        if(yen) {
+            JapaneseNumbers_AppendString(&out, "えん");
+        }
         i = end;
     }
     arrfree(folded);
