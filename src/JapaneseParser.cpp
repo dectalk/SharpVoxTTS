@@ -854,7 +854,7 @@ namespace KonTalk {
 			}
 		}
 
-		// Vowel devoicing, /u/ and /i/ after voiceless onsets or phrase-finally.
+		// Vowel devoicing, /u/ and /i/ between voiceless consonants, phrase-finally only in desu/masu.
 		// /u/ reduces more than /i/, consecutive devoiced moras suppressed.
 		// Spirant exception chains, s->s/sh, f->f/h, h->f/h resist. (Maekawa/CSJ)
 		{
@@ -918,10 +918,20 @@ namespace KonTalk {
 					continue;
 				}
 				bool phraseFinal = (nextCons == 0xFF);
-				// /u/ devoices with just a voiceless onset (weak rounding bleeds through).
-				// /i/ requires voiceless on both sides (tongue/jaw work protects voicing).
-				bool needsBothSides = (phon == J_IY);
-				if(needsBothSides && !phraseFinal && !isVoiceless(nextCons)) {
+				// a final mora keeps its voicing (and its consonant release) except the su of desu/masu
+				if(phraseFinal) {
+					bool politeSu = phon == J_UH && onset == J_S && j >= 3 &&
+							((out[j - 2].Phon == J_EH && out[j - 3].Phon == J_D) ||
+							 (out[j - 2].Phon == J_AA && out[j - 3].Phon == J_M));
+					if(!politeSu) {
+						prevDevoiced = false;
+						continue;
+					}
+				} else if(!isVoiceless(nextCons)) {
+					// /u/ before a voiced consonant stays voiced but short
+					if(phon == J_UH) {
+						out[j].UserDur = 40;
+					}
 					prevDevoiced = false;
 					continue;
 				}
