@@ -15,6 +15,7 @@
 #include "../include/PortugueseNumbers.h"
 #include "../include/RomanceNormalizer.h"
 #include "../include/EnglishNormalizer.h"
+#include "../include/EnglishWords.h"
 #include "../include/TempCppTools.hpp"
 #include "../include/JapaneseTokenizer.h"
 #include <sstream>
@@ -53,190 +54,6 @@ namespace KonTalk {
 		return stream;
 	}
 
-	// Subject pronouns: receive kPronounWord on every phoneme so the backend can
-	// apply vocal-confidence emphasis (pitch accent + vowel lengthening).
-	static const char* const PronounWordsTableArr[] = {
-	    "i", "you", "he", "she", "it", "we", "they"};
-
-	// Function words do NOT receive kContent_Word, primary dict stress is
-	// suppressed so they don't drive pitch peaks in the BackEnd pitch algorithm.
-	// Mirrors POS-based content/function distinction.
-	static const char* const FunctionWordsTableArr[] = {
-	    // articles / determiners
-	    "a",
-	    "an",
-	    "the",
-	    // prepositions
-	    "of",
-	    "in",
-	    "on",
-	    "at",
-	    "by",
-	    "for",
-	    "to",
-	    "up",
-	    "as",
-	    "into",
-	    "from",
-	    "with",
-	    "about",
-	    "over",
-	    "under",
-	    "out",
-	    "off",
-	    "than",
-	    // coordinating conjunctions
-	    "and",
-	    "or",
-	    "but",
-	    "nor",
-	    "yet",
-	    "so",
-	    // subordinating conjunctions
-	    "if",
-	    "that",
-	    "than",
-	    "when",
-	    "while",
-	    "because",
-	    "though",
-	    "although",
-	    "unless",
-	    "until",
-	    "since",
-	    "after",
-	    "before",
-	    // auxiliaries & copula
-	    "be",
-	    "am",
-	    "is",
-	    "are",
-	    "was",
-	    "were",
-	    "been",
-	    "being",
-	    "have",
-	    "has",
-	    "had",
-	    "do",
-	    "does",
-	    "did",
-	    "will",
-	    "would",
-	    "could",
-	    "should",
-	    "may",
-	    "might",
-	    "shall",
-	    "can",
-	    "must",
-	    "ought",
-	    // subject / object pronouns
-	    "i",
-	    "he",
-	    "she",
-	    "we",
-	    "they",
-	    "you",
-	    "it",
-	    "me",
-	    "him",
-	    "her",
-	    "us",
-	    "them",
-	    // possessive determiners
-	    "my",
-	    "your",
-	    "his",
-	    "its",
-	    "our",
-	    "their",
-	    // other function words
-	    "not",
-	    "no",
-	    "there",
-	    "here",
-	};
-
-	static bool IsFunctionWord(const std::string& w) {
-		for(const char* s : FunctionWordsTableArr)
-			if(w == s) return true;
-		return false;
-	}
-
-	// words after which have/has/had is a main verb rather than an auxiliary
-	static const char* const MainVerbHaveCueArr[] = {
-	    "A",
-	    "AN",
-	    "THE",
-	    "MY",
-	    "YOUR",
-	    "HIS",
-	    "HER",
-	    "ITS",
-	    "OUR",
-	    "THEIR",
-	    "THIS",
-	    "THAT",
-	    "THESE",
-	    "THOSE",
-	    "SOME",
-	    "ANY",
-	    "NO",
-	    "MANY",
-	    "MUCH",
-	    "ENOUGH",
-	    "LOTS",
-	    "TO",
-	};
-
-	// content/function/light classification for one word of a span
-	static void ClassifyWord(const std::vector<std::string>& ctxWords, int32_t idx,
-				 const std::string& wordLower, bool& isContent) {
-		isContent = !IsFunctionWord(wordLower);
-		if(!isContent && (wordLower == "have" || wordLower == "has" || wordLower == "had") && idx + 1 < (int32_t)ctxWords.size()) {
-			for(const char* cue : MainVerbHaveCueArr) {
-				if(ctxWords[idx + 1] == cue) {
-					isContent = true;
-					break;
-				}
-			}
-		}
-	}
-
-	// word kinds pitched apart from other function words
-	static int64_t PitchWordOf(const std::vector<std::string>& ctxWords, int32_t idx, bool isContent) {
-		if(isContent) {
-			return 0;
-		}
-		auto in = [](const std::string& w, const char* set) { return std::strstr(set, (" " + w + " ").c_str()) != nullptr; };
-		auto content = [&](int32_t i) {
-			if(i < 0 || i >= (int32_t)ctxWords.size()) {
-				return false;
-			}
-			std::string w = ctxWords[i];
-			std::transform(w.begin(), w.end(), w.begin(), [](unsigned char c) { return (char)std::tolower(c); });
-			return !IsFunctionWord(w);
-		};
-		const std::string& word = ctxWords[idx];
-		if(in(word, " NOT NO NEVER NOR NOTHING ") || (word.size() > 3 && word.compare(word.size() - 3, 3, "N'T") == 0)) {
-			return kPitchNegative;
-		}
-		if(word == "TO") {
-			return kPitchTo;
-		}
-		bool afterVerb = content(idx - 1) || (idx > 0 && in(ctxWords[idx - 1], " OF IN FOR ON WITH FROM BY AT TO INTO OVER ABOUT "));
-		// IT and YOU before verb or auxiliary are subjects, as in "the book you read"
-		bool nextVerb  = content(idx + 1) || (idx + 1 < (int32_t)ctxWords.size() && in(ctxWords[idx + 1], " AM ARE IS WAS WERE WILL CAN COULD WOULD SHOULD MAY MIGHT MUST DO DID DOES HAVE HAD HAS "));
-		bool object    = in(word, " HIM ME US THEM ") || (word == "HER" && !content(idx + 1)) || (in(word, " IT YOU ") && afterVerb && !nextVerb);
-		return object ? kPitchObject : 0;
-	}
-
-	static bool IsPronounWord(const std::string& w) {
-		for(const char* s : PronounWordsTableArr)
-			if(w == s) return true;
-		return false;
-	}
 
 	// Hardcoded letter pronunciations - A-Z indexed by (char - 'A').
 	// Stress opcode placed immediately before the stressed vowel.
@@ -1077,14 +894,9 @@ namespace KonTalk {
 				if(stream.empty()) {
 					stream = WordToPhonStream(upper);
 				}
-				std::string wordLower = word;
-				for(char& c : wordLower) {
-					c = (char)std::tolower((unsigned char)c);
-				}
-				bool isContent;
-				ClassifyWord(ctxWords, wordIdx, wordLower, isContent);
+				bool isContent = EnglishWords_IsContent(ctxWordPtrs.data(), ctxWordPtrs.size(), wordIdx);
 				AppendWordTokens(tokens, stream, isContent,
-						 IsPronounWord(wordLower), PitchWordOf(ctxWords, wordIdx, isContent));
+						 EnglishWords_IsPronoun(ctxWordPtrs[wordIdx]), EnglishWords_PitchWord(ctxWordPtrs.data(), ctxWordPtrs.size(), wordIdx, isContent));
 				wordIdx++;
 			} else if(t.kind == TokKind::Japanese) {
 				AppendJapanese(tokens, normalized.substr(t.pos, t.len));
@@ -1170,12 +982,7 @@ namespace KonTalk {
 					}
 				} else if(t.kind == TokKind::Word) {
 					std::string word      = normalized.substr(t.pos, t.len);
-					std::string wordLower = word;
-					for(char& c : wordLower) {
-						c = (char)std::tolower((unsigned char)c);
-					}
-					bool isContent;
-					ClassifyWord(ctxWords, wordIdx, wordLower, isContent);
+					bool isContent = EnglishWords_IsContent(ctxWordPtrs.data(), ctxWordPtrs.size(), wordIdx);
 					auto stream = ResolveHeteronym(ctxWordPtrs, wordIdx);
 					if(stream.empty()) {
 						std::string upper = word;
@@ -1185,7 +992,7 @@ namespace KonTalk {
 						stream = WordToPhonStream(upper);
 					}
 					AppendWordTokens(tokens, stream, isContent,
-							 IsPronounWord(wordLower), PitchWordOf(ctxWords, wordIdx, isContent));
+							 EnglishWords_IsPronoun(ctxWordPtrs[wordIdx]), EnglishWords_PitchWord(ctxWordPtrs.data(), ctxWordPtrs.size(), wordIdx, isContent));
 					wordIdx++;
 				} else if(t.kind == TokKind::Japanese) {
 					AppendJapanese(tokens, normalized.substr(t.pos, t.len));
