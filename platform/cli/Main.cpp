@@ -17,7 +17,7 @@
 #include "../../include/AssetArchive.h"
 #include "../../include/LibraryData.h"
 #include "../../include/TtsEngine.hpp"
-#include "../../include/VoicePresets.hpp"
+#include "../../include/VoicePresets.h"
 #include "../../include/JapaneseTokenizer.hpp"
 #include "WavWriter.hpp"
 #ifdef HAVE_ALSA
@@ -355,7 +355,7 @@ int main(int argc, char* argv[]) {
     VoiceData voice;
     VoiceData_Init(&voice);
     bool voiceLoaded = TryLoadVoiceJson(voicePreset, voice);
-    if (!voiceLoaded && voicePreset == "dan" && VoicePresets::TryGet(voicePreset, voice)) {
+    if (!voiceLoaded && voicePreset == "dan" && VoicePresets_TryGet(voicePreset.c_str(), &voice)) {
         voiceLoaded = true;
     }
     if (!voiceLoaded) {

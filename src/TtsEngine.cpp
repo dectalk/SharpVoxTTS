@@ -8,7 +8,7 @@
 #include "../include/VoiceData.h"
 #include "../include/SynthData.hpp"
 #include "../include/PitchInterpolator.hpp"
-#include "../include/VoicePresets.hpp"
+#include "../include/VoicePresets.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -421,7 +421,7 @@ namespace KonTalk {
 				_fe.BaseEffort = (uint8_t)clamp11<int32_t>(cmd.Value, 1, 100);
 				break;
 			case EmbeddedCmd::VoiceCommand::Kind::Voice:
-				if(VoicePresets::TryGet(cmd.VoiceName, _voice)) {
+				if(VoicePresets_TryGet(cmd.VoiceName.c_str(), &_voice)) {
 					RebuildPipeline();
 					_klattsch.Reset(_voice);
 				}
@@ -436,7 +436,7 @@ namespace KonTalk {
 			{
 				bool changed = false;
 				for(const auto& p : cmd.Params)
-					changed |= VoicePresets::SetParam(_voice, p.first, p.second);
+					changed |= VoicePresets_SetParam(&_voice, p.first.c_str(), p.second);
 				if(changed) {
 					RebuildPipeline();
 					_klattsch.Reset(_voice);

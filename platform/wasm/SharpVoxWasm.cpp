@@ -10,7 +10,7 @@
 
 #include "../../platform/lib/SharpVox.hpp"
 #include "../../include/AudioProcessor.hpp"
-#include "../../include/VoicePresets.hpp"
+#include "../../include/VoicePresets.h"
 
 using namespace KonTalk;
 using namespace emscripten;
@@ -484,7 +484,7 @@ public:
             VoiceData_Init(&v);
             ok = true;
         } else {
-            ok = VoicePresets::TryGet(val, v);
+            ok = VoicePresets_TryGet(val.c_str(), &v);
         }
         if (!ok) {
             js_update_status(("unknown voice: " + val).c_str());

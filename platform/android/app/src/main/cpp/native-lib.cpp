@@ -4,7 +4,7 @@
 #include <cstring>
 
 #include "SharpVox.hpp"
-#include "VoicePresets.hpp"
+#include "VoicePresets.h"
 
 #define MAX_BUFFER (10 * 60) * 22050
 static short samples[MAX_BUFFER];
@@ -99,7 +99,7 @@ extern "C" JNIEXPORT jint JNICALL
 Java_dev_bytesizedfox_sharpvoxapp_App_nativeGetVoicePitchHz(JNIEnv* /*env*/, jobject /*obj*/) {
     VoiceData voice;
     VoiceData_Init(&voice);
-    if (KonTalk::VoicePresets::TryGet(current_voice, voice)) {
+    if (VoicePresets_TryGet(current_voice.c_str(), &voice)) {
         return voice.PitchHz;
     }
     return TempCppTools_BaselineVoice().PitchHz;
@@ -110,7 +110,7 @@ static void applyPendingVoice() {
 
     VoiceData voice;
     VoiceData_Init(&voice);
-    if (KonTalk::VoicePresets::TryGet(pending_voice, voice)) {
+    if (VoicePresets_TryGet(pending_voice.c_str(), &voice)) {
         voice.Rate = g_speaker->Rate;
     } else {
         VoiceData_Init(&voice);

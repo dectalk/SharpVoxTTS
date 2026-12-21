@@ -37,7 +37,7 @@ SHARPVOX_API float sharpvox_get_volume(SharpVoxHandle h);
 // Loads a voice preset by name; returns its default pitch in Hz, or 0 if unknown
 SHARPVOX_API int32_t sharpvox_set_voice(SharpVoxHandle h, const char* name);
 
-// Sets a voice param by its VoicePresets::SetParam name; returns 0 if unknown
+// Sets a voice param by its VoicePresets_SetParam name; returns 0 if unknown
 SHARPVOX_API int sharpvox_set_param(SharpVoxHandle h, const char* name, float value);
 // Reads back intonation, tract or breath; returns 0 for other names
 SHARPVOX_API int sharpvox_get_param(SharpVoxHandle h, const char* name, float* out);

@@ -23,7 +23,7 @@
 #endif
 
 #include "../lib/SharpVox.hpp"
-#include "VoicePresets.hpp"
+#include "VoicePresets.h"
 
 #define MINIAUDIO_IMPLEMENTATION
 #include "vendor/miniaudio.h"
@@ -203,7 +203,7 @@ bool WriteWav(const wxString& path, const std::string& text, int sampleRate) {
 	speaker.ApplyVoiceInPlace();
 	VoiceData v;
 	VoiceData_Init(&v);
-	if(VoicePresets::TryGet(settings.voice, v)) {
+	if(VoicePresets_TryGet(settings.voice.c_str(), &v)) {
 		v.Rate = settings.rate;
 		speaker.ApplyVoiceData(v);
 	}
@@ -553,7 +553,7 @@ void Speak() {
 	speaker.SampleRate	 = kSampleRate;
 	speaker.Rate		 = settings.rate;
 	speaker.ApplyVoiceInPlace();
-	if(VoicePresets::TryGet(settings.voice, v)) {
+	if(VoicePresets_TryGet(settings.voice.c_str(), &v)) {
 		v.Rate = settings.rate;
 		speaker.ApplyVoiceData(v);
 	}

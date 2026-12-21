@@ -13,7 +13,7 @@
 #endif
 
 #include "../lib/SharpVox.hpp"
-#include "../../include/VoicePresets.hpp"
+#include "../../include/VoicePresets.h"
 
 struct SharpVoxCtx {
     KonTalk::SharpVoxSpeaker speaker;
@@ -177,7 +177,7 @@ int32_t sharpvox_set_voice(SharpVoxHandle h, const char* name) {
     if (!h || !name) return 0;
     VoiceData voice;
     VoiceData_Init(&voice);
-    if (!KonTalk::VoicePresets::TryGet(name, voice)) return 0;
+    if (!VoicePresets_TryGet(name, &voice)) return 0;
     auto* ctx = static_cast<SharpVoxCtx*>(h);
     ctx->lock();
     ctx->pend_voice = voice;
@@ -195,7 +195,7 @@ int sharpvox_set_param(SharpVoxHandle h, const char* name, float value) {
     if (!h || !name) return 0;
     auto* ctx = static_cast<SharpVoxCtx*>(h);
     ctx->lock();
-    bool ok = KonTalk::VoicePresets::SetParam(ctx->pend_voice, name, value);
+    bool ok = VoicePresets_SetParam(&ctx->pend_voice, name, value);
     if (ok) {
         if (ctx->is_speaking()) {
             ctx->params_dirty = true;

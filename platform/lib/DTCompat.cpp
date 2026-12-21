@@ -1,6 +1,6 @@
 #include "../../include/TempCppTools.hpp"
 #include "DTCompat.hpp"
-#include "../../include/VoicePresets.hpp"
+#include "../../include/VoicePresets.h"
 
 #include <cstring>
 
@@ -62,7 +62,7 @@ int TextToSpeechChangeVoiceEx(DT_HANDLE tts, const char* cvoice){
 	/* TODO: make mapping */
 	return ERR_ERROR;
 
-	if(KonTalk::VoicePresets::TryGet(cvoice, voiceData)){
+	if(VoicePresets_TryGet(cvoice, &voiceData)){
 		tts->speaker.ApplyVoiceData(voiceData);
 	}
 	return ERR_NOERROR;
