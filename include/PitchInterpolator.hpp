@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <vector>
 #include "PhonemeDefs.h"
-#include "SynthData.hpp"
+#include "SynthData.h"
 #include "VoiceData.h"
 #include "FujisakiPitchModel.hpp"
 

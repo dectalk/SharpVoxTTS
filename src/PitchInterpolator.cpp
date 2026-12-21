@@ -1,5 +1,6 @@
 #include "../include/PitchInterpolator.hpp"
-#include "../include/SynthData.hpp"
+#include "../include/SynthData.h"
+#include "../include/stb_ds.h"
 #include "../include/VoiceData.h"
 #include "../include/Tables.h"
 #include <algorithm>
@@ -113,7 +114,7 @@ namespace KonTalk {
 		_hzGlide	    = false;
 		_curPhonCtrlSinging = GetPhonCtrl(phonIndex);
 
-		int64_t ctrl = (phonIndex >= 0 && phonIndex < (int32_t)_plan.PhonCtrlBuf.size())
+		int64_t ctrl = (phonIndex >= 0 && phonIndex < (int32_t)arrlenu(_plan.PhonCtrlBuf))
 				   ? _plan.PhonCtrlBuf[phonIndex]
 				   : 0;
 
@@ -121,7 +122,7 @@ namespace KonTalk {
 			_musicalNoteActive = false;
 		}
 
-		int16_t note = (phonIndex >= 0 && phonIndex < (int32_t)_plan.UserNoteBuf.size())
+		int16_t note = (phonIndex >= 0 && phonIndex < (int32_t)arrlenu(_plan.UserNoteBuf))
 				   ? _plan.UserNoteBuf[phonIndex]
 				   : (int16_t)0;
 
@@ -130,7 +131,7 @@ namespace KonTalk {
 				if(note < 0) {
 					int32_t targetPitch = HzToPitch(-note);
 					int32_t curPitch    = (int32_t)(_portamentoAccum >> 16);
-					int32_t frames	    = (phonIndex < (int32_t)_plan.DurBuf.size()) ? _plan.DurBuf[phonIndex] : 1;
+					int32_t frames	    = (phonIndex < (int32_t)arrlenu(_plan.DurBuf)) ? _plan.DurBuf[phonIndex] : 1;
 					if(frames < 1) {
 						frames = 1;
 					}
@@ -422,7 +423,7 @@ namespace KonTalk {
 					size *= zone == 2 ? (question ? 1.0 : kSpanishNuclearScale) : kSpanishHeadScale;
 				}
 				// effort widens accent range, loud speech swings further and soft speech flattens
-				int32_t eff = v.phon < (int32_t)_plan.EffortBuf.size() && _plan.EffortBuf[v.phon] != 0 ? _plan.EffortBuf[v.phon] : 50;
+				int32_t eff = v.phon < (int32_t)arrlenu(_plan.EffortBuf) && _plan.EffortBuf[v.phon] != 0 ? _plan.EffortBuf[v.phon] : 50;
 				size *= std::max(0.5, 1.0 + kEffortAccentRange * (eff - 50) / 50.0);
 				rule.onset  = kFunction[1].onset + size * (rule.onset - kFunction[1].onset);
 				rule.end    = kFunction[1].end + size * (rule.end - kFunction[1].end);
@@ -570,7 +571,7 @@ namespace KonTalk {
 			int32_t acc = 0;
 			for(int32_t i = 0; i < n; ++i) {
 				_phonStartFrame[i] = acc;
-				acc += (i < (int32_t)_plan.DurBuf.size()) ? _plan.DurBuf[i] : 0;
+				acc += (i < (int32_t)arrlenu(_plan.DurBuf)) ? _plan.DurBuf[i] : 0;
 			}
 			_phonStartFrame[n] = acc;
 		}
@@ -603,9 +604,9 @@ namespace KonTalk {
 			}
 		}
 
-		if(lastVowelIdx >= 0 && lastVowelIdx < (int32_t)_plan.DurBuf.size()) {
+		if(lastVowelIdx >= 0 && lastVowelIdx < (int32_t)arrlenu(_plan.DurBuf)) {
 			for(int32_t i = 0; i < lastVowelIdx; ++i) {
-				if(i < (int32_t)_plan.DurBuf.size()) {
+				if(i < (int32_t)arrlenu(_plan.DurBuf)) {
 					_lastVowelStartFrame += _plan.DurBuf[i];
 				}
 			}
@@ -769,7 +770,7 @@ namespace KonTalk {
 		FirePitchEvents();
 
 		if(!_singing) {
-			int32_t userPitch = (_phonIndexTarg >= 0 && _phonIndexTarg < (int32_t)_plan.UserPitchBuf.size())
+			int32_t userPitch = (_phonIndexTarg >= 0 && _phonIndexTarg < (int32_t)arrlenu(_plan.UserPitchBuf))
 						? _plan.UserPitchBuf[_phonIndexTarg]
 						: 0;
 			int32_t intonBase = ComputeIntonationOffset(userPitch);
@@ -778,7 +779,7 @@ namespace KonTalk {
 			if(_timeIntoPhonTarg > _curPhonDurCc + _phonDurDelay && _phonIndexTarg < _plan.PhonBufInIndex) {
 				_timeIntoPhonTarg -= _curPhonDurCc;
 				_phonIndexTarg++;
-				_curPhonDurCc = (_phonIndexTarg < (int32_t)_plan.DurBuf.size()) ? _plan.DurBuf[_phonIndexTarg] : 0;
+				_curPhonDurCc = (_phonIndexTarg < (int32_t)arrlenu(_plan.DurBuf)) ? _plan.DurBuf[_phonIndexTarg] : 0;
 				_phonDurDelay = 0;
 
 				int32_t curPhon = GetPhon(_phonIndexTarg);

@@ -15,7 +15,7 @@
 #include "../include/KlattschParser.hpp"
 #include "../include/Phonemizer.hpp"
 #include "../include/VoiceData.h"
-#include "../include/SynthData.hpp"
+#include "../include/SynthData.h"
 
 namespace KonTalk {
 

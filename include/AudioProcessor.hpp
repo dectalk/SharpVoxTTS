@@ -4,7 +4,8 @@
 #include <cstdint>
 #include <vector>
 #include "../include/PhonemeDefs.h"
-#include "../include/SynthData.hpp"
+#include "../include/SynthData.h"
+#include "../include/TempCppTools.hpp"
 #include "../include/VoiceData.h"
 #include "../include/Tables.h"
 
@@ -44,14 +45,14 @@ namespace KonTalk {
 		explicit AudioProcessor(const VoiceData& voice);
 
 		// Full pipeline: text phonemes  ClausePlan.
-		ClausePlan Process(const std::vector<PhonemeToken>& tokens,
+		TempCppTools_ClausePlan Process(const std::vector<PhonemeToken>& tokens,
 				   int16_t			    endPunctuation = _Period_);
 
 		// Streaming path for singing segments.
 		// Bypasses all large working buffers  builds the ClausePlan directly
 		// from the token list in O(n) time and O(n) memory.  All tokens are expected
 		// to carry kSingingPhon; unrecognised SIL tokens are handled gracefully.
-		ClausePlan ProcessSinging(const std::vector<PhonemeToken>& tokens);
+		TempCppTools_ClausePlan ProcessSinging(const std::vector<PhonemeToken>& tokens);
 
 	    private:
 		// Private implementation constants
@@ -214,7 +215,7 @@ namespace KonTalk {
 		void	       InitRateParams();
 		void	       InitPitchParams();
 		static int16_t HzToPitch(int16_t hz);
-		ClausePlan     BuildClausePlan();
+		TempCppTools_ClausePlan BuildClausePlan();
 
 		// Inline helpers
 		int16_t	 GetPhon2(int32_t i);

@@ -5,7 +5,7 @@
 #include <functional>
 #include <vector>
 #include "../include/PhonemeDefs.h"
-#include "../include/SynthData.hpp"
+#include "../include/SynthData.h"
 #include "../include/VoiceData.h"
 #include "../include/Tables.h"
 #include "../include/Frame.h"

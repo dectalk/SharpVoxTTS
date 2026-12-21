@@ -1,5 +1,6 @@
 #include "../include/SpeechRenderer.hpp"
 #include "../include/AudioProcessor.hpp"
+#include "../include/stb_ds.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -135,8 +136,8 @@ namespace KonTalk {
 		_prev2Phon	= GP(index - 2);
 		_prev2PhonFlags = PF(_prev2Phon);
 		_prev2PhonCtrl	= PC(index - 2);
-		_curPhonDur	= (index >= 0 && index < (int32_t)_plan->DurBuf.size()) ? _plan->DurBuf[index] : 0;
-		_nextPhonDur	= (index + 1 < (int32_t)_plan->DurBuf.size()) ? _plan->DurBuf[index + 1] : 0;
+		_curPhonDur	= (index >= 0 && index < (int32_t)arrlenu(_plan->DurBuf)) ? _plan->DurBuf[index] : 0;
+		_nextPhonDur	= (index + 1 < (int32_t)arrlenu(_plan->DurBuf)) ? _plan->DurBuf[index + 1] : 0;
 	}
 
 	// Pause long enough to inhale, a missing pause (end of input) counts as one
@@ -146,7 +147,7 @@ namespace KonTalk {
 
 	// Safe phoneme buffer access; returns SIL for out-of-range indices
 	int32_t SpeechRenderer::GP(int32_t i) const {
-		if(i >= 0 && i < (int32_t)_plan->PhonBuf.size()) {
+		if(i >= 0 && i < (int32_t)arrlenu(_plan->PhonBuf)) {
 			return _plan->PhonBuf[i];
 		}
 		return _SIL_;
@@ -159,7 +160,7 @@ namespace KonTalk {
 
 	// Phoneme control field; returns 0 for out-of-range indices
 	int32_t SpeechRenderer::PC(int32_t i) const {
-		if(i >= 0 && i < (int32_t)_plan->PhonCtrlBuf.size()) {
+		if(i >= 0 && i < (int32_t)arrlenu(_plan->PhonCtrlBuf)) {
 			return (int32_t)_plan->PhonCtrlBuf[i];
 		}
 		return 0;
@@ -1012,7 +1013,7 @@ namespace KonTalk {
 		return t <= 0 ? 1 : (int32_t)t;
 	}
 
-	// High-rate intelligibility (Janse et al. 2003). See RateLin in SynthData.hpp.
+	// High-rate intelligibility (Janse et al. 2003). See RateLin in SynthData.h.
 	// Scales a fixed transition length toward the linear tempo. Full or zero-length
 	// transitions pass through so held segments are not disturbed.
 	int32_t SpeechRenderer::LinearizeTransTime(int32_t t) {

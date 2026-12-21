@@ -6,7 +6,7 @@
 #include "../include/TextCommands.hpp"
 #include "../include/Phonemizer.hpp"
 #include "../include/VoiceData.h"
-#include "../include/SynthData.hpp"
+#include "../include/SynthData.h"
 #include "../include/PitchInterpolator.hpp"
 #include "../include/VoicePresets.h"
 #include <algorithm>
@@ -114,7 +114,7 @@ namespace KonTalk {
 			if(seg.IsKlattsch()) {
 				tokens = _klattsch.CompileToTokens(KlattschParser::Tokenize(seg.klattschText));
 			} else if(seg.IsSinging()) {
-				AppendPitchFrameRecords(_be.ProcessSinging(seg.singing), records);
+				AppendPitchFrameRecords(_be.ProcessSinging(seg.singing).p, records);
 				continue;
 			} else {
 				// Just take the first sentence for now if multi-sentence
@@ -133,7 +133,7 @@ namespace KonTalk {
 				}
 			}
 
-			AppendPitchFrameRecords(_be.Process(tokens, endPunct), records);
+			AppendPitchFrameRecords(_be.Process(tokens, endPunct).p, records);
 		}
 		return records;
 	}
@@ -170,7 +170,7 @@ namespace KonTalk {
 			}
 			if(seg.IsSinging()) {
 				auto plan = _be.ProcessSinging(seg.singing);
-				ProcessSentenceStreamingFromPlan(plan, cb);
+				ProcessSentenceStreamingFromPlan(plan.p, cb);
 				continue;
 			}
 			_fe.TextToSentenceTokens(seg.plainText,
@@ -185,7 +185,7 @@ namespace KonTalk {
 	void TtsEngine::ProcessSentenceStreaming(const std::vector<PhonemeToken>& tokens, int16_t endPunct,
 						 std::function<void(const int16_t*, int32_t)> onBuffer) {
 		auto plan = _be.Process(tokens, endPunct);
-		ProcessSentenceStreamingFromPlan(plan, onBuffer);
+		ProcessSentenceStreamingFromPlan(plan.p, onBuffer);
 	}
 
 	void TtsEngine::ProcessSentenceStreamingFromPlan(const ClausePlan&			      plan,
@@ -328,13 +328,13 @@ namespace KonTalk {
 			if(seg.IsKlattsch()) {
 				auto tokens = _klattsch.CompileToTokens(KlattschParser::Tokenize(seg.klattschText));
 				if(!tokens.empty()) {
-					speakPlan(_be.Process(tokens, 0), false);
+					speakPlan(_be.Process(tokens, 0).p, false);
 				}
 				continue;
 			}
 
 			if(seg.IsSinging()) {
-				speakPlan(_be.ProcessSinging(seg.singing), false);
+				speakPlan(_be.ProcessSinging(seg.singing).p, false);
 				continue;
 			}
 
@@ -342,7 +342,7 @@ namespace KonTalk {
 						 [&](const std::vector<PhonemeToken>& tokens, int16_t endPunct, bool isLast) {
 							 if(endPunct == 0 && si == lastContent && isLast)
 								 endPunct = _Period_;
-							 speakPlan(_be.Process(tokens, endPunct), true);
+							 speakPlan(_be.Process(tokens, endPunct).p, true);
 						 });
 		}
 

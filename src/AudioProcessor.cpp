@@ -199,7 +199,7 @@ namespace KonTalk {
 	// Public entry point.
 	// Runs the full pipeline and returns a ClausePlan ready for SpeechRenderer.
 
-	ClausePlan AudioProcessor::Process(const std::vector<PhonemeToken>& tokens,
+	TempCppTools_ClausePlan AudioProcessor::Process(const std::vector<PhonemeToken>& tokens,
 					   int16_t			    endPunctuation) {
 		_endPunctuation = endPunctuation;
 		_singing	= false;
@@ -355,7 +355,7 @@ namespace KonTalk {
 	}
 
 	// Snapshots computed buffers and PitchState into a ClausePlan for minimal allocation replay.
-	ClausePlan AudioProcessor::BuildClausePlan() {
+	TempCppTools_ClausePlan AudioProcessor::BuildClausePlan() {
 		int32_t count = _phonBuf2InIndex + 1; // +1 for lookahead SIL slot
 
 		// Move the working buffers out instead of copying; ClearBuffers
@@ -444,7 +444,7 @@ namespace KonTalk {
 		pitch.NewSentence	= 1;
 		pitch.SpeechRate	= _speechRate;
 
-		return ClausePlan::Create(
+		return TempCppTools_MakePlan(
 		    /*phonBufInIndex=*/_phonBuf2InIndex,
 		    /*phonBuf=*/std::move(phonBuf),
 		    /*controls=*/std::move(controls),
@@ -463,7 +463,7 @@ namespace KonTalk {
 		    /*pitchBufTime=*/std::move(pitchTime),
 		    /*pitchBufFlags=*/std::move(pitchFlags),
 		    /*pitchBufDuration=*/std::move(pitchDuration),
-		    /*pitch=*/std::move(pitch),
+		    /*pitch=*/pitch,
 		    /*endPunctuation=*/_endPunctuation);
 	}
 
@@ -480,7 +480,7 @@ namespace KonTalk {
 	// Duration mirrors ModDuration's kSingingPhon branch exactly.
 	// The pitch buffer is left empty; PitchInterpolator's singing branch uses
 	// only _portamentoAccum and UserNote, never the pitch event queue.
-	ClausePlan AudioProcessor::ProcessSinging(const std::vector<PhonemeToken>& tokens) {
+	TempCppTools_ClausePlan AudioProcessor::ProcessSinging(const std::vector<PhonemeToken>& tokens) {
 		const int32_t n	      = (int32_t)tokens.size();
 		const int32_t count   = n + 2;	   // slot 0 = initial SIL, n tokens, terminal SIL
 		const int32_t vecSize = count + 1; // +1 lookahead SIL sentinel
@@ -605,7 +605,7 @@ namespace KonTalk {
 		// erroneously non-zero.
 		std::vector<int16_t> pitchSentinel(1, 0);
 
-		return ClausePlan::Create(
+		return TempCppTools_MakePlan(
 		    /*phonBufInIndex=*/count,
 		    /*phonBuf=*/std::move(phonBuf),
 		    /*controls=*/std::move(controls),

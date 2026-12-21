@@ -119,6 +119,39 @@ typedef struct PitchState {
 // Zeroes every field
 void PitchState_Init(PitchState* p);
 
+// One clause ready to render, buffers are stb_ds arrays owned by the plan
+typedef struct ClausePlan {
+    int32_t  PhonBufInIndex;
+    int16_t* PhonBuf;
+    int64_t* PhonCtrlBuf;
+    int32_t* DurBuf;
+    int16_t* UserPitchBuf;
+    int16_t* UserNoteBuf;
+    uint8_t* AspirationBuf;
+    uint8_t* TiltBuf;
+    uint8_t* EffortBuf;
+    uint8_t* VibDepthBuf;
+    uint8_t* VibRateBuf;
+    uint8_t* TremDepthBuf;
+    uint8_t* TremRateBuf;
+
+    uint32_t PitchBufInIndex;
+    int16_t* PitchBufFreq;
+    int16_t* PitchBufTime;
+    int16_t* PitchBufFlags;
+    int16_t* PitchBufDuration;
+
+    // Clause-terminating punctuation (_Period_, _Quest_, ...; 0 = none)
+    int16_t EndPunctuation;
+
+    PitchState Pitch;
+} ClausePlan;
+
+// Zeroes every field, buffers start unallocated
+void ClausePlan_Init(ClausePlan* plan);
+// Releases the buffers, the plan needs Init before reuse
+void ClausePlan_Free(ClausePlan* plan);
+
 #ifdef __cplusplus
 }
 #endif
