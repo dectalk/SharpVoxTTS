@@ -52,7 +52,7 @@ LIB_SRCS := \
     $(ROOT)/src/Frame.c
 
 WRAP_SRCS := \
-    $(ROOT)/platform/lib/SharpVox.cpp
+    $(ROOT)/platform/lib/SharpVox.c
 
 ALL_SRCS := $(LIB_SRCS) $(WRAP_SRCS) sharpvox_capi.cpp
 OBJS     := $(addprefix $(BDIR)/, $(notdir $(patsubst %.c,%.c.o,$(patsubst %.cpp,%.cpp.o,$(ALL_SRCS))))) $(BDIR)/assets.o
@@ -78,9 +78,9 @@ $(BDIR)/%.cpp.o: $(ROOT)/src/%.cpp
 	@mkdir -p $(BDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-$(BDIR)/%.cpp.o: $(ROOT)/platform/lib/%.cpp
+$(BDIR)/%.c.o: $(ROOT)/platform/lib/%.c
 	@mkdir -p $(BDIR)
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BDIR)/%.cpp.o: %.cpp
 	@mkdir -p $(BDIR)

@@ -3,7 +3,7 @@
 #include <string>
 #include <cstring>
 
-#include "SharpVox.hpp"
+#include "SharpVox.h"
 #include "VoicePresets.h"
 
 #define MAX_BUFFER (10 * 60) * 22050
@@ -12,7 +12,7 @@ static int total_size = 0;
 static int halting = 0;
 static int callback_enabled = 0;
 
-static KonTalk::SharpVoxSpeaker* g_speaker = nullptr;
+static SharpVoxSpeakerState* g_speaker = nullptr;
 
 struct CallbackInfo {
     JavaVM* jvm = nullptr;
@@ -22,7 +22,7 @@ struct CallbackInfo {
 };
 static CallbackInfo g_callbackInfo;
 
-static void onBuffer(KonTalk::SharpVoxSpeaker* /*speaker*/, const int16_t* buf, int32_t len, void* /*userdata*/) {
+static void onBuffer(SharpVoxSpeakerState* /*speaker*/, const int16_t* buf, int32_t len, void* /*userdata*/) {
     if (halting) return;
 
     if (total_size + len <= MAX_BUFFER) {
@@ -54,7 +54,8 @@ static void onBuffer(KonTalk::SharpVoxSpeaker* /*speaker*/, const int16_t* buf, 
 extern "C" JNIEXPORT void JNICALL
 Java_dev_bytesizedfox_sharpvoxapp_App_nativeInit(JNIEnv* /*env*/, jobject /*obj*/) {
     if (!g_speaker) {
-        g_speaker = new KonTalk::SharpVoxSpeaker();
+        g_speaker = new SharpVoxSpeakerState();
+        SharpVoxSpeaker_Init(g_speaker);
     }
     total_size = 0;
     halting = 0;
@@ -124,7 +125,7 @@ static void applyPendingVoice() {
         if (hz > 1000) hz = 1000;
         voice.PitchHz = (int16_t)hz;
     }
-    g_speaker->ApplyVoiceData(voice);
+    SharpVoxSpeaker_ApplyVoiceData(g_speaker, &voice);
     pending_voice.clear();
 }
 
@@ -140,7 +141,7 @@ Java_dev_bytesizedfox_sharpvoxapp_App_nativeSpeak(JNIEnv* env, jobject /*obj*/, 
     callback_enabled = enableCallback;
 
     applyPendingVoice();
-    g_speaker->Speak(text_cpp, onBuffer, nullptr);
+    SharpVoxSpeaker_Speak(g_speaker, text_cpp.c_str(), onBuffer, nullptr);
 
     jsize length = total_size;
     jshortArray result = env->NewShortArray(length);

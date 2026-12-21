@@ -24,16 +24,14 @@
 #include "8.xpm"
 #include "9.xpm"
 
-#include "SharpVox.hpp"
+#include "SharpVox.h"
 #include "miniaudio.h"
 #include <cstring>
 #include <stb_ds.h>
 
 MwWidget window, testwindow, mainBox, textInput;
 
-using namespace::SharpVox;
-
-SharpVoxSpeaker speaker;
+SharpVoxSpeakerState speaker;
 
 char *currentVoice = "jack";
 
@@ -105,7 +103,7 @@ void onStop(MwWidget handle, void* client, void* user){
     forceStop();
 }
 
-static void speak(SharpVoxSpeaker& speaker, std::string text) {
+static void speak(SharpVoxSpeakerState& speaker, std::string text) {
     // stop previous audio so we can start immediately
     forceStop();
 
@@ -113,7 +111,7 @@ static void speak(SharpVoxSpeaker& speaker, std::string text) {
 
 	// set sample rate of tts to match miniaudio
 	speaker.SampleRate = 24000;
-	speaker.ApplyVoiceInPlace();
+	SharpVoxSpeaker_ApplyVoiceInPlace(&speaker);
 
 	// build input string with voice option
 	std::string bufftext = "[:voice ";
@@ -122,7 +120,7 @@ static void speak(SharpVoxSpeaker& speaker, std::string text) {
 	bufftext += text;
 
     // actually do the speaking
-    speaker.Speak(bufftext.c_str(), [](SharpVoxSpeaker* /*speaker*/, const short* buf, int len, void* ud) {
+    SharpVoxSpeaker_Speak(&speaker, bufftext.c_str(), [](SharpVoxSpeakerState* /*speaker*/, const short* buf, int len, void* ud) {
         if(g_wave == NULL){
     		g_wave = (short *) malloc(len * 2);
     		memcpy(g_wave, buf, len * 2);
@@ -194,6 +192,7 @@ void makeVoiceBar(MwWidget parent) {
 }
 
 int main() {
+    SharpVoxSpeaker_Init(&speaker);
     // audio init
     config = ma_device_config_init(ma_device_type_playback);
 	config.playback.format = ma_format_s16;

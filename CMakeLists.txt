@@ -5,7 +5,7 @@ include(GNUInstallDirs)
 
 option(SHARPVOX_INSTALL "Generate install rules for sharpvox" ${PROJECT_IS_TOP_LEVEL})
 
-file(GLOB SOURCES src/*.cpp src/*.c platform/lib/*.cpp)
+file(GLOB SOURCES src/*.c platform/lib/*.c)
 include(cmake/SharpVoxAssets.cmake)
 list(APPEND SOURCES ${SHARPVOX_ASSETS_SOURCE})
 
@@ -51,7 +51,7 @@ if(SHARPVOX_INSTALL)
 		DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/sharpvox/include
 		FILES_MATCHING PATTERN "*.h" PATTERN "*.hpp"
 	)
-	install(FILES platform/lib/SharpVox.hpp platform/lib/DTCompat.h
+	install(FILES platform/lib/SharpVox.h platform/lib/DTCompat.h
 		DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/sharpvox/platform/lib
 	)
 	if(TARGET sharpvox-cli)

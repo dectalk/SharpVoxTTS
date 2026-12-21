@@ -72,8 +72,8 @@ endif
 CLI_OBJS := $(CLI_SRCS:.cpp=.o)
 
 # Shared library sources
-SHLIB_SRCS := platform/lib/SharpVox.cpp platform/lib/DTCompat.cpp
-SHLIB_OBJS := $(SHLIB_SRCS:.cpp=.o)
+SHLIB_SRCS := platform/lib/SharpVox.c platform/lib/DTCompat.c
+SHLIB_OBJS := $(SHLIB_SRCS:.c=.o)
 
 # Output targets
 CLI_BIN    := sharpvox
@@ -87,7 +87,7 @@ TIMING_PROBE_BIN  := tests/midi_timing_probe
 
 # WASM sources (same engine + speaker + wasm interop)
 WASM_SRCS := $(LIB_SRCS) \
-    platform/lib/SharpVox.cpp \
+    platform/lib/SharpVox.c \
     platform/wasm/SharpVoxWasm.cpp
 
 WASM_OUT  := platform/wasm/wwwroot/js/sharpvox.js
@@ -157,8 +157,8 @@ platform/cli/%.o: platform/cli/%.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 # Shared-library objects need -fPIC
-platform/lib/%.o: platform/lib/%.cpp
-	$(CXX) $(CXXFLAGS) -fPIC -c $< -o $@
+platform/lib/%.o: platform/lib/%.c
+	$(CC) $(CFLAGS) -fPIC -c $< -o $@
 
 -include $(LIB_OBJS:.o=.d) $(CLI_OBJS:.o=.d) $(SHLIB_OBJS:.o=.d)
 

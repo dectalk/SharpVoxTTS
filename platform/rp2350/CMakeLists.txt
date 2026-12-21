@@ -45,7 +45,7 @@ include(${ROOT}/cmake/SharpVoxAssets.cmake)
 add_executable(sharptalk_demo
     main.cpp
     # API layer; main.cpp must go through this, not TtsEngine directly.
-    ${ROOT}/platform/lib/SharpVox.cpp
+    ${ROOT}/platform/lib/SharpVox.c
     ${ROOT}/src/Synthesizer.c
     ${ROOT}/src/SynthData.c
     ${ROOT}/src/IdentityProfiles.c

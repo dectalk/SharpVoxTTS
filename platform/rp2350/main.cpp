@@ -11,12 +11,11 @@
 #include "hardware/clocks.h"
 
 // main lib
-#include "SharpVox.hpp"
+#include "SharpVox.h"
 
 #include "pico/audio_pwm.h"
 #include "ws2812.pio.h"
 
-using namespace KonTalk;
 
 #define UART_ID          uart0
 #define BAUD_RATE        9600
@@ -74,10 +73,8 @@ static void spkrInit() {
     audio_pwm_set_enabled(true);
 }
 
-struct StopSynthesis {};
-
 static uint32_t gWritten = 0;
-static const PhonemeEvent* gPendingEvents = nullptr;
+static const SharpVoxSpeaker_PhonemeEvent* gPendingEvents = nullptr;
 static int32_t gPendingCount = 0;
 
 static void fireDueEvents() {
@@ -86,7 +83,7 @@ static void fireDueEvents() {
             ledBlink();
             printf("WORD START\n");
         }
-        const char* name = SharpVoxSpeaker::PhonemeName(gPendingEvents->Phoneme);
+        const char* name = SharpVoxSpeaker_PhonemeName(gPendingEvents->Phoneme);
         if (name) {
             printf("PHON %s\n", name);
         } else {
@@ -97,10 +94,13 @@ static void fireDueEvents() {
     }
 }
 
-static void onChunk(SharpVoxSpeaker*, const int16_t* buf, int32_t len,
-                    const PhonemeEvent* events, int32_t count,
-                    const FormantEvent*, int32_t, void*) {
-    if (stopRequested) throw StopSynthesis{};
+static void onChunk(SharpVoxSpeakerState* speaker, const int16_t* buf, int32_t len,
+                    const SharpVoxSpeaker_PhonemeEvent* events, int32_t count,
+                    const SharpVoxSpeaker_FormantEvent*, int32_t, void*) {
+    if (stopRequested) {
+        SharpVoxSpeaker_Stop(speaker);
+        return;
+    }
     gPendingEvents = events;
     gPendingCount = count;
 
@@ -109,7 +109,10 @@ static void onChunk(SharpVoxSpeaker*, const int16_t* buf, int32_t len,
         fireDueEvents();
         audio_buffer_t* ab;
         while (!(ab = take_audio_buffer(audioPool, false))) {
-            if (stopRequested) throw StopSynthesis{};
+            if (stopRequested) {
+                SharpVoxSpeaker_Stop(speaker);
+                return;
+            }
             fireDueEvents();  // sink keeps consuming while we wait
         }
         int32_t n = ab->max_sample_count;
@@ -124,18 +127,17 @@ static void onChunk(SharpVoxSpeaker*, const int16_t* buf, int32_t len,
     fireDueEvents();  // zero-length chunks carry trailing boundary events
 }
 
-static void speakLine(SharpVoxSpeaker& speaker, const std::string& text) {
+static void speakLine(SharpVoxSpeakerState& speaker, const std::string& text) {
     gWritten = 0;
-    try {
-        speaker.SpeakWithEvents(text, onChunk, nullptr);
-    } catch (const StopSynthesis&) {}
+    SharpVoxSpeaker_SpeakWithEvents(&speaker, text.c_str(), onChunk, nullptr);
 }
 
 static void core1TtsTask() {
     ledInit();
     spkrInit();
 
-    SharpVoxSpeaker speaker;
+    SharpVoxSpeakerState speaker;
+    SharpVoxSpeaker_Init(&speaker);
     speaker.AudioVolume = 2.5; // runs a little quiet so boosting it
 
     multicore_fifo_push_blocking(1);

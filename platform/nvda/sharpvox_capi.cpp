@@ -12,7 +12,7 @@
 #include <atomic>
 #endif
 
-#include "../lib/SharpVox.hpp"
+#include "../lib/SharpVox.h"
 #include "../../include/VoicePresets.h"
 
 static VoiceData BaselineVoice() {
@@ -22,7 +22,7 @@ static VoiceData BaselineVoice() {
 }
 
 struct SharpVoxCtx {
-    KonTalk::SharpVoxSpeaker speaker;
+    SharpVoxSpeakerState speaker;
 
     SharpVoxAudioCallback cb = nullptr;
     void* cb_userdata = nullptr;
@@ -63,7 +63,7 @@ struct SharpVoxCtx {
         VoiceData v = pend_voice;
         v.Rate = static_cast<int16_t>(pend_rate);
         v.PitchHz = static_cast<int16_t>(pend_pitch);
-        speaker.ApplyVoiceData(v);
+        SharpVoxSpeaker_ApplyVoiceData(&speaker, &v);
         params_dirty = false;
     }
 };
@@ -72,17 +72,21 @@ extern "C" {
 
 SharpVoxHandle sharpvox_create(void) {
     try {
-        return new SharpVoxCtx;
+        SharpVoxCtx* ctx = new SharpVoxCtx;
+        SharpVoxSpeaker_Init(&ctx->speaker);
+        return ctx;
     } catch (...) {
         return nullptr;
     }
 }
 
 void sharpvox_destroy(SharpVoxHandle h) {
+    if (!h) return;
+    SharpVoxSpeaker_Free(&static_cast<SharpVoxCtx*>(h)->speaker);
     delete static_cast<SharpVoxCtx*>(h);
 }
 
-static void speak_adapter(KonTalk::SharpVoxSpeaker* /*sp*/, const int16_t* buf,
+static void speak_adapter(SharpVoxSpeakerState* /*sp*/, const int16_t* buf,
                            int32_t len, void* ud) {
     auto* ctx = static_cast<SharpVoxCtx*>(ud);
     if (ctx->cb) {
@@ -103,7 +107,7 @@ void sharpvox_speak(SharpVoxHandle h, const char* utf8,
     ctx->set_speaking(true);
     ctx->unlock();
 
-    ctx->speaker.Speak(std::string(utf8), speak_adapter, ctx);
+    SharpVoxSpeaker_Speak(&ctx->speaker, utf8, speak_adapter, ctx);
 
     ctx->lock();
     ctx->cb = nullptr;

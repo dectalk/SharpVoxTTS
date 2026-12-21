@@ -4,7 +4,7 @@ project("sharpvox")
 
 set(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../")
 file(GLOB ENGINE_SOURCES "${REPO_ROOT}/src/*.cpp" "${REPO_ROOT}/src/*.c")
-file(GLOB LIB_SOURCES "${REPO_ROOT}/platform/lib/*.cpp")
+file(GLOB LIB_SOURCES "${REPO_ROOT}/platform/lib/*.c")
 
 include("${REPO_ROOT}/cmake/SharpVoxAssets.cmake")
 

@@ -20,21 +20,7 @@
 #define DT_EXTERN extern
 #endif
 
-#if defined(__cplusplus) && defined(BLD_SHARPVOX)
-#include "SharpVox.hpp"
-
-typedef class DTHandle* DT_HANDLE;
-
-class DTHandle {
-public:
-	KonTalk::SharpVoxSpeaker speaker;
-
-	short* (*callback)(short*, long, int) = nullptr;
-	short* (*callback_ex)(DT_HANDLE, short*, long, int) = nullptr;
-};
-#else
 typedef void* DT_HANDLE;
-#endif
 
 #ifdef __cplusplus
 extern "C" {

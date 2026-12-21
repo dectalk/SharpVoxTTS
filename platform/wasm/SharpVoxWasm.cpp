@@ -8,11 +8,10 @@
 #include <vector>
 #include <stdexcept>
 
-#include "../../platform/lib/SharpVox.hpp"
+#include "../../platform/lib/SharpVox.h"
 #include "../../include/AudioProcessor.h"
 #include "../../include/VoicePresets.h"
 
-using namespace KonTalk;
 using namespace emscripten;
 
 //  JS callbacks (all run in worker context  communicate via postMessage) 
@@ -183,9 +182,27 @@ static void visemeFor(int16_t ph, const char*& v1, const char*& v2) {
 
 //  Interop class 
 
+static std::vector<SharpVoxSpeaker_PhonemeEvent> PhonemeEventList(const SharpVoxSpeakerState* s) {
+    int32_t n = 0;
+    const SharpVoxSpeaker_PhonemeEvent* e = SharpVoxSpeaker_PhonemeEvents(s, &n);
+    return std::vector<SharpVoxSpeaker_PhonemeEvent>(e, e + n);
+}
+
+static std::vector<std::string> PhonemizeWordList(SharpVoxSpeakerState* s, const std::string& word) {
+    std::vector<std::string> out;
+    int32_t n = 0;
+    char* names = SharpVoxSpeaker_PhonemizeWord(s, word.c_str(), &n);
+    for (const char* p = names; n-- > 0; p += std::strlen(p) + 1) out.push_back(p);
+    SharpVoxSpeaker_FreePhonemes(names);
+    return out;
+}
+
 class SharpVoxInterop {
 public:
-    SharpVoxInterop() {}
+    SharpVoxInterop() { SharpVoxSpeaker_Init(&_speaker); }
+    ~SharpVoxInterop() { SharpVoxSpeaker_Free(&_speaker); }
+    SharpVoxInterop(const SharpVoxInterop&) = delete;
+    SharpVoxInterop& operator=(const SharpVoxInterop&) = delete;
 
     void Initialize() { syncAllParamsToUi(); }
 
@@ -201,7 +218,7 @@ public:
             // clang-format off
             if      (name == "sampleRate")     { _sampleRate = iv; return; }
             else if (name == "OutputVolume")   { _outputVolume = fv; return; }
-            else if (name == "TractScale")     { _speaker.SetTractScale(fv); return; }
+            else if (name == "TractScale")     { SharpVoxSpeaker_SetTractScale(&_speaker, fv); return; }
             else if (name == "klBaseF0")       { _speaker.KlBaseF0 = fv; return; }
             else if (name == "klRate")         { _speaker.KlRate = fv; return; }
             else if (name == "klAsp")          { _speaker.KlAsp = fv; return; }
@@ -209,52 +226,52 @@ public:
             else if (name == "klEffort")       { _speaker.KlEffort = fv; return; }
             else if (name == "Rate")           { _speaker.Rate = iv; }
             else if (name == "PitchHz")        { _speaker.PitchHz = iv; }
-            else if (name == "VoiceType")      { _speaker.SetFemale(iv != 0); }
-            else if (name == "VGain")          { _speaker.SetVoicingGain(iv); }
-            else if (name == "AGain")          { _speaker.SetAspirationGain(iv); }
-            else if (name == "ACycle")         { _speaker.SetAspirationCycle(iv); }
-            else if (name == "TremoloDepth")   { _speaker.SetTremoloDepth(iv); }
-            else if (name == "TremoloRate")    { _speaker.SetTremoloRate(iv); }
-            else if (name == "VibratoDepth")   { _speaker.SetVibratoDepth(iv); }
-            else if (name == "VibratoDepth1")  { _speaker.SetVibratoDepth1(iv); }
-            else if (name == "VibratoDepth2")  { _speaker.SetVibratoDepth2(iv); }
-            else if (name == "VibratoRate")    { _speaker.SetVibratoRate(iv); }
-            else if (name == "Jitter")         { _speaker.SetJitter(iv); }
-            else if (name == "Shimmer")        { _speaker.SetShimmer(iv); }
-            else if (name == "Diplophonia")    { _speaker.SetDiplophonia(iv); }
-            else if (name == "FryAmount")      { _speaker.SetFryAmount(iv); }
-            else if (name == "SubglottalAmt")  { _speaker.SetSubglottalAmt(iv); }
-            else if (name == "BreathAmt")      { _speaker.SetBreathAmt(iv); }
-            else if (name == "OpenQuotient")   { _speaker.SetOpenQuotient(iv); }
-            else if (name == "OQStressLink")   { _speaker.SetOQStressLink(iv); }
-            else if (name == "OQF0Link")       { _speaker.SetOQF0Link(iv); }
-            else if (name == "LarynxOffset")   { _speaker.SetLarynxOffset(iv); }
-            else if (name == "PharyngealAmt")  { _speaker.SetPharyngealAmt(iv); }
-            else if (name == "PitchOffsetHz")  { _speaker.SetPitchOffsetHz(iv); }
-            else if (name == "LipRounding")    { _speaker.SetLipRounding(iv); }
-            else if (name == "OnsetHardness")  { _speaker.SetOnsetHardness(iv); }
-            else if (name == "NGain")          { _speaker.SetNGain(iv); }
-            else if (name == "F4Freq")         { _speaker.SetF4Freq(iv); }
-            else if (name == "F4BW")           { _speaker.SetF4BW(iv); }
-            else if (name == "F5Freq")         { _speaker.SetF5Freq(iv); }
-            else if (name == "F5BW")           { _speaker.SetF5BW(iv); }
-            else if (name == "BwGain1")        { _speaker.SetBwGain1(iv); }
-            else if (name == "BwGain2")        { _speaker.SetBwGain2(iv); }
-            else if (name == "BwGain3")        { _speaker.SetBwGain3(iv); }
-            else if (name == "NasalBase")      { _speaker.SetNasalBase(iv); }
-            else if (name == "NasalTarg")      { _speaker.SetNasalTarg(iv); }
-            else if (name == "NasalBW")        { _speaker.SetNasalBW(iv); }
-            else if (name == "PitchRange")     { _speaker.SetPitchRange(iv); }
-            else if (name == "StressGain")     { _speaker.SetStressGain(iv); }
-            else if (name == "Intonation")     { _speaker.SetIntonation(iv); }
-            else if (name == "RiseAmt1")       { _speaker.SetRiseAmt1(iv); }
-            else if (name == "Assertiveness")  { _speaker.SetAssertiveness(iv); }
-            else if (name == "BaselineFall")   { _speaker.SetBaselineFall(iv); }
-            else if (name == "UptalkAmt")      { _speaker.SetUptalkAmt(iv); }
-            else if (name == "StressEarly")    { _speaker.SetStressEarly(iv); }
-            else if (name == "BreakStrength")  { _speaker.SetBreakStrength(iv); }
-            else if (name == "EmphasisBoost")  { _speaker.SetEmphasisBoost(iv); }
-            else if (name == "VocalConfidence"){ _speaker.SetVocalConfidence(iv); }
+            else if (name == "VoiceType")      { SharpVoxSpeaker_SetFemale(&_speaker, iv != 0); }
+            else if (name == "VGain")          { SharpVoxSpeaker_SetVoicingGain(&_speaker, iv); }
+            else if (name == "AGain")          { SharpVoxSpeaker_SetAspirationGain(&_speaker, iv); }
+            else if (name == "ACycle")         { SharpVoxSpeaker_SetAspirationCycle(&_speaker, iv); }
+            else if (name == "TremoloDepth")   { SharpVoxSpeaker_SetTremoloDepth(&_speaker, iv); }
+            else if (name == "TremoloRate")    { SharpVoxSpeaker_SetTremoloRate(&_speaker, iv); }
+            else if (name == "VibratoDepth")   { SharpVoxSpeaker_SetVibratoDepth(&_speaker, iv); }
+            else if (name == "VibratoDepth1")  { SharpVoxSpeaker_SetVibratoDepth1(&_speaker, iv); }
+            else if (name == "VibratoDepth2")  { SharpVoxSpeaker_SetVibratoDepth2(&_speaker, iv); }
+            else if (name == "VibratoRate")    { SharpVoxSpeaker_SetVibratoRate(&_speaker, iv); }
+            else if (name == "Jitter")         { SharpVoxSpeaker_SetJitter(&_speaker, iv); }
+            else if (name == "Shimmer")        { SharpVoxSpeaker_SetShimmer(&_speaker, iv); }
+            else if (name == "Diplophonia")    { SharpVoxSpeaker_SetDiplophonia(&_speaker, iv); }
+            else if (name == "FryAmount")      { SharpVoxSpeaker_SetFryAmount(&_speaker, iv); }
+            else if (name == "SubglottalAmt")  { SharpVoxSpeaker_SetSubglottalAmt(&_speaker, iv); }
+            else if (name == "BreathAmt")      { SharpVoxSpeaker_SetBreathAmt(&_speaker, iv); }
+            else if (name == "OpenQuotient")   { SharpVoxSpeaker_SetOpenQuotient(&_speaker, iv); }
+            else if (name == "OQStressLink")   { SharpVoxSpeaker_SetOQStressLink(&_speaker, iv); }
+            else if (name == "OQF0Link")       { SharpVoxSpeaker_SetOQF0Link(&_speaker, iv); }
+            else if (name == "LarynxOffset")   { SharpVoxSpeaker_SetLarynxOffset(&_speaker, iv); }
+            else if (name == "PharyngealAmt")  { SharpVoxSpeaker_SetPharyngealAmt(&_speaker, iv); }
+            else if (name == "PitchOffsetHz")  { SharpVoxSpeaker_SetPitchOffsetHz(&_speaker, iv); }
+            else if (name == "LipRounding")    { SharpVoxSpeaker_SetLipRounding(&_speaker, iv); }
+            else if (name == "OnsetHardness")  { SharpVoxSpeaker_SetOnsetHardness(&_speaker, iv); }
+            else if (name == "NGain")          { SharpVoxSpeaker_SetNGain(&_speaker, iv); }
+            else if (name == "F4Freq")         { SharpVoxSpeaker_SetF4Freq(&_speaker, iv); }
+            else if (name == "F4BW")           { SharpVoxSpeaker_SetF4BW(&_speaker, iv); }
+            else if (name == "F5Freq")         { SharpVoxSpeaker_SetF5Freq(&_speaker, iv); }
+            else if (name == "F5BW")           { SharpVoxSpeaker_SetF5BW(&_speaker, iv); }
+            else if (name == "BwGain1")        { SharpVoxSpeaker_SetBwGain1(&_speaker, iv); }
+            else if (name == "BwGain2")        { SharpVoxSpeaker_SetBwGain2(&_speaker, iv); }
+            else if (name == "BwGain3")        { SharpVoxSpeaker_SetBwGain3(&_speaker, iv); }
+            else if (name == "NasalBase")      { SharpVoxSpeaker_SetNasalBase(&_speaker, iv); }
+            else if (name == "NasalTarg")      { SharpVoxSpeaker_SetNasalTarg(&_speaker, iv); }
+            else if (name == "NasalBW")        { SharpVoxSpeaker_SetNasalBW(&_speaker, iv); }
+            else if (name == "PitchRange")     { SharpVoxSpeaker_SetPitchRange(&_speaker, iv); }
+            else if (name == "StressGain")     { SharpVoxSpeaker_SetStressGain(&_speaker, iv); }
+            else if (name == "Intonation")     { SharpVoxSpeaker_SetIntonation(&_speaker, iv); }
+            else if (name == "RiseAmt1")       { SharpVoxSpeaker_SetRiseAmt1(&_speaker, iv); }
+            else if (name == "Assertiveness")  { SharpVoxSpeaker_SetAssertiveness(&_speaker, iv); }
+            else if (name == "BaselineFall")   { SharpVoxSpeaker_SetBaselineFall(&_speaker, iv); }
+            else if (name == "UptalkAmt")      { SharpVoxSpeaker_SetUptalkAmt(&_speaker, iv); }
+            else if (name == "StressEarly")    { SharpVoxSpeaker_SetStressEarly(&_speaker, iv); }
+            else if (name == "BreakStrength")  { SharpVoxSpeaker_SetBreakStrength(&_speaker, iv); }
+            else if (name == "EmphasisBoost")  { SharpVoxSpeaker_SetEmphasisBoost(&_speaker, iv); }
+            else if (name == "VocalConfidence"){ SharpVoxSpeaker_SetVocalConfidence(&_speaker, iv); }
             // clang-format on
         } catch (...) {}
     }
@@ -273,10 +290,10 @@ public:
             Ctx ctx { this, 0 };
 
             js_init_audio(_sampleRate);
-            _speaker.SpeakWithEvents(buildSynText(text),
-                [](SharpVoxSpeaker* /*speaker*/, const int16_t* buf, int32_t len,
-                   const PhonemeEvent* /*events*/, int32_t /*count*/,
-                   const FormantEvent* /*formants*/, int32_t /*formantCount*/, void* ud) {
+            SharpVoxSpeaker_SpeakWithEvents(&_speaker, buildSynText(text).c_str(),
+                [](SharpVoxSpeakerState* /*speaker*/, const int16_t* buf, int32_t len,
+                   const SharpVoxSpeaker_PhonemeEvent* /*events*/, int32_t /*count*/,
+                   const SharpVoxSpeaker_FormantEvent* /*formants*/, int32_t /*formantCount*/, void* ud) {
                     auto* c = static_cast<Ctx*>(ud);
                     if (std::fabs(c->self->_outputVolume - 1.0f) > 0.001f) {
                         std::vector<int16_t> chunk(buf, buf + len);
@@ -289,7 +306,7 @@ public:
                 },
                 &ctx);
 
-            const auto& allEvents = _speaker.PhonemeEvents();
+            const auto& allEvents = PhonemeEventList(&_speaker);
             buildPhonemeJson(allEvents.data(), (int32_t)allEvents.size());
             js_update_phonemes(_codesJson.c_str(), -1);
 
@@ -319,7 +336,7 @@ public:
             struct AudCtx { SharpVoxInterop* self; };
             AudCtx audCtx { this };
             js_init_audio(_sampleRate);
-            _speaker.Speak(buf, [](SharpVoxSpeaker* /*speaker*/, const int16_t* chunk, int32_t len, void* ud) {
+            SharpVoxSpeaker_Speak(&_speaker, buf, [](SharpVoxSpeakerState* /*speaker*/, const int16_t* chunk, int32_t len, void* ud) {
                 auto* c = static_cast<AudCtx*>(ud);
                 if (std::fabs(c->self->_outputVolume - 1.0f) > 0.001f) {
                     std::vector<int16_t> tmp(chunk, chunk + len);
@@ -344,7 +361,7 @@ public:
             prepareEngine();
             _speaker.KlattschMode = false;
             std::vector<int16_t> samples;
-            _speaker.Speak(buildSynText(text), [](SharpVoxSpeaker* /*speaker*/, const int16_t* buf, int32_t len, void* ud) {
+            SharpVoxSpeaker_Speak(&_speaker, buildSynText(text).c_str(), [](SharpVoxSpeakerState* /*speaker*/, const int16_t* buf, int32_t len, void* ud) {
                 auto* s = static_cast<std::vector<int16_t>*>(ud);
                 s->insert(s->end(), buf, buf + len);
             }, &samples);
@@ -358,7 +375,7 @@ public:
         if (text.empty()) return;
         try {
             _speaker.SampleRate = _sampleRate;
-            _speaker.ApplyVoiceInPlace();
+            SharpVoxSpeaker_ApplyVoiceInPlace(&_speaker);
             _speaker.KlattschMode = false;
 
             std::vector<int16_t> samples;
@@ -371,17 +388,17 @@ public:
             struct Ctx { SharpVoxInterop* self; std::vector<int16_t>* samples; };
             Ctx ctx { this, &samples };
 
-            _speaker.SpeakWithEvents(buildSynText(text),
-                [](SharpVoxSpeaker* /*speaker*/, const int16_t* buf, int32_t len,
-                   const PhonemeEvent* /*events*/, int32_t /*count*/,
-                   const FormantEvent* /*formants*/, int32_t /*formantCount*/, void* ud) {
+            SharpVoxSpeaker_SpeakWithEvents(&_speaker, buildSynText(text).c_str(),
+                [](SharpVoxSpeakerState* /*speaker*/, const int16_t* buf, int32_t len,
+                   const SharpVoxSpeaker_PhonemeEvent* /*events*/, int32_t /*count*/,
+                   const SharpVoxSpeaker_FormantEvent* /*formants*/, int32_t /*formantCount*/, void* ud) {
                     auto* c = static_cast<Ctx*>(ud);
                     c->samples->insert(c->samples->end(), buf, buf + len);
                 },
                 &ctx);
 
             // Process phoneme events from the speaker's stored list
-            const auto& events = _speaker.PhonemeEvents();
+            const auto& events = PhonemeEventList(&_speaker);
             for (const auto& e : events) {
                 const char* v1; const char* v2;
                 visemeFor(e.Phoneme, v1, v2);
@@ -442,10 +459,10 @@ public:
             _speaker.KlattschMode = false;
 
             std::vector<int16_t> samples;
-            _speaker.SpeakWithEvents(text,
-                [](SharpVoxSpeaker* /*speaker*/, const int16_t* buf, int32_t len,
-                   const PhonemeEvent* /*events*/, int32_t /*count*/,
-                   const FormantEvent* /*formants*/, int32_t /*formantCount*/, void* ud) {
+            SharpVoxSpeaker_SpeakWithEvents(&_speaker, text.c_str(),
+                [](SharpVoxSpeakerState* /*speaker*/, const int16_t* buf, int32_t len,
+                   const SharpVoxSpeaker_PhonemeEvent* /*events*/, int32_t /*count*/,
+                   const SharpVoxSpeaker_FormantEvent* /*formants*/, int32_t /*formantCount*/, void* ud) {
                     auto* s = static_cast<std::vector<int16_t>*>(ud);
                     s->insert(s->end(), buf, buf + len);
                 },
@@ -453,7 +470,7 @@ public:
 
             std::string codesJson = "[", timesJson = "[";
             bool first = true;
-            for (const auto& e : _speaker.PhonemeEvents()) {
+            for (const auto& e : PhonemeEventList(&_speaker)) {
                 const char* name = e.Phoneme == _SIL_ ? "SIL" : phonemeName(e.Phoneme);
                 if (!name) { continue; }
                 if (!first) { codesJson += ','; timesJson += ','; }
@@ -511,42 +528,42 @@ public:
         };
         KS("Rate", _speaker.Rate);
         KS("PitchHz", _speaker.PitchHz);
-        KF("TractScale", _speaker.GetTractScale());
-        KS("VoiceType", _speaker.GetFemale() ? 1 : 0);
-        KS("VoicingGain",    _speaker.GetVoicingGain());
-        KS("AspirationGain", _speaker.GetAspirationGain());
-        KS("AspirationCycle",_speaker.GetAspirationCycle());
-        KS("TremoloDepth",   _speaker.GetTremoloDepth());
-        KS("TremoloRate",    _speaker.GetTremoloRate());
-        KS("VibratoDepth",   _speaker.GetVibratoDepth1());
-        KS("VibratoDepth2",  _speaker.GetVibratoDepth2());
-        KS("VibratoRate",    _speaker.GetVibratoRate());
-        KS("Jitter",         _speaker.GetJitter());
-        KS("Shimmer",        _speaker.GetShimmer());
-        KS("Diplophonia",    _speaker.GetDiplophonia());
-        KS("FryAmount",      _speaker.GetFryAmount());
-        KS("SubglottalAmt",  _speaker.GetSubglottalAmt());
-        KS("BreathAmt",      _speaker.GetBreathAmt());
-        KS("IdentityProfile", _speaker.GetIdentityProfile());
-        KS("OpenQuotient",   _speaker.GetOpenQuotient());
-        KS("OQStressLink",   _speaker.GetOQStressLink());
-        KS("OQF0Link",       _speaker.GetOQF0Link());
-        KS("LarynxOffset",   _speaker.GetLarynxOffset());
-        KS("PharyngealAmt",  _speaker.GetPharyngealAmt());
-        KS("PitchOffsetHz",  _speaker.GetPitchOffsetHz());
-        KS("LipRounding",    _speaker.GetLipRounding());
-        KS("OnsetHardness",  _speaker.GetOnsetHardness());
-        KS("NGain",   _speaker.GetNGain());
-        KS("F4Freq",  _speaker.GetF4Freq());  KS("F4BW",  _speaker.GetF4BW());
-        KS("F5Freq",  _speaker.GetF5Freq());  KS("F5BW",  _speaker.GetF5BW());
-        KS("BwGain1", _speaker.GetBwGain1()); KS("BwGain2", _speaker.GetBwGain2()); KS("BwGain3", _speaker.GetBwGain3());
-        KS("NasalBase", _speaker.GetNasalBase()); KS("NasalTarg", _speaker.GetNasalTarg()); KS("NasalBW", _speaker.GetNasalBW());
-        KS("PitchRange",   _speaker.GetPitchRange());
-        KS("StressGain",   _speaker.GetStressGain());
-        KS("Intonation",   _speaker.GetIntonation());
-        KS("RiseAmt1",      _speaker.GetRiseAmt1());
-        KS("Assertiveness", _speaker.GetAssertiveness());
-        KS("BaselineFall",  _speaker.GetBaselineFall());
+        KF("TractScale", SharpVoxSpeaker_GetTractScale(&_speaker));
+        KS("VoiceType", SharpVoxSpeaker_GetFemale(&_speaker) ? 1 : 0);
+        KS("VoicingGain",    SharpVoxSpeaker_GetVoicingGain(&_speaker));
+        KS("AspirationGain", SharpVoxSpeaker_GetAspirationGain(&_speaker));
+        KS("AspirationCycle",SharpVoxSpeaker_GetAspirationCycle(&_speaker));
+        KS("TremoloDepth",   SharpVoxSpeaker_GetTremoloDepth(&_speaker));
+        KS("TremoloRate",    SharpVoxSpeaker_GetTremoloRate(&_speaker));
+        KS("VibratoDepth",   SharpVoxSpeaker_GetVibratoDepth1(&_speaker));
+        KS("VibratoDepth2",  SharpVoxSpeaker_GetVibratoDepth2(&_speaker));
+        KS("VibratoRate",    SharpVoxSpeaker_GetVibratoRate(&_speaker));
+        KS("Jitter",         SharpVoxSpeaker_GetJitter(&_speaker));
+        KS("Shimmer",        SharpVoxSpeaker_GetShimmer(&_speaker));
+        KS("Diplophonia",    SharpVoxSpeaker_GetDiplophonia(&_speaker));
+        KS("FryAmount",      SharpVoxSpeaker_GetFryAmount(&_speaker));
+        KS("SubglottalAmt",  SharpVoxSpeaker_GetSubglottalAmt(&_speaker));
+        KS("BreathAmt",      SharpVoxSpeaker_GetBreathAmt(&_speaker));
+        KS("IdentityProfile", SharpVoxSpeaker_GetIdentityProfile(&_speaker));
+        KS("OpenQuotient",   SharpVoxSpeaker_GetOpenQuotient(&_speaker));
+        KS("OQStressLink",   SharpVoxSpeaker_GetOQStressLink(&_speaker));
+        KS("OQF0Link",       SharpVoxSpeaker_GetOQF0Link(&_speaker));
+        KS("LarynxOffset",   SharpVoxSpeaker_GetLarynxOffset(&_speaker));
+        KS("PharyngealAmt",  SharpVoxSpeaker_GetPharyngealAmt(&_speaker));
+        KS("PitchOffsetHz",  SharpVoxSpeaker_GetPitchOffsetHz(&_speaker));
+        KS("LipRounding",    SharpVoxSpeaker_GetLipRounding(&_speaker));
+        KS("OnsetHardness",  SharpVoxSpeaker_GetOnsetHardness(&_speaker));
+        KS("NGain",   SharpVoxSpeaker_GetNGain(&_speaker));
+        KS("F4Freq",  SharpVoxSpeaker_GetF4Freq(&_speaker));  KS("F4BW",  SharpVoxSpeaker_GetF4BW(&_speaker));
+        KS("F5Freq",  SharpVoxSpeaker_GetF5Freq(&_speaker));  KS("F5BW",  SharpVoxSpeaker_GetF5BW(&_speaker));
+        KS("BwGain1", SharpVoxSpeaker_GetBwGain1(&_speaker)); KS("BwGain2", SharpVoxSpeaker_GetBwGain2(&_speaker)); KS("BwGain3", SharpVoxSpeaker_GetBwGain3(&_speaker));
+        KS("NasalBase", SharpVoxSpeaker_GetNasalBase(&_speaker)); KS("NasalTarg", SharpVoxSpeaker_GetNasalTarg(&_speaker)); KS("NasalBW", SharpVoxSpeaker_GetNasalBW(&_speaker));
+        KS("PitchRange",   SharpVoxSpeaker_GetPitchRange(&_speaker));
+        KS("StressGain",   SharpVoxSpeaker_GetStressGain(&_speaker));
+        KS("Intonation",   SharpVoxSpeaker_GetIntonation(&_speaker));
+        KS("RiseAmt1",      SharpVoxSpeaker_GetRiseAmt1(&_speaker));
+        KS("Assertiveness", SharpVoxSpeaker_GetAssertiveness(&_speaker));
+        KS("BaselineFall",  SharpVoxSpeaker_GetBaselineFall(&_speaker));
         sb += "\n}";
         js_download_file("voice.json", sb.c_str());
     }
@@ -573,52 +590,52 @@ public:
 
         addI("pitch",           _speaker.PitchHz,                   (int32_t)def.PitchHz);
         addI("rate",            _speaker.Rate,                      (int32_t)def.Rate);
-        addI("voicetype",       _speaker.GetFemale() ? 1 : 0,       (int32_t)def.VoiceType);
-        addF("tract",           _speaker.GetTractScale(),           def.TractScale);
-        addI("vgain",           _speaker.GetVoicingGain(),          (int32_t)def.VGain);
-        addI("again",           _speaker.GetAspirationGain(),       (int32_t)def.AGain);
-        addI("acycle",          _speaker.GetAspirationCycle(),      (int32_t)def.ACycle);
-        addI("tremolodepth",    _speaker.GetTremoloDepth(),         (int32_t)def.TremoloDepth);
-        addI("tremolorate",     _speaker.GetTremoloRate(),          (int32_t)def.TremoloRate);
-        addI("vibratodepth1",   _speaker.GetVibratoDepth1(),        (int32_t)def.VibratoDepth1Raw);
-        addI("vibratodepth2",   _speaker.GetVibratoDepth2(),        (int32_t)def.VibratoDepth2Raw);
-        addI("vibratofreq",     _speaker.GetVibratoRate(),          (int32_t)def.VibratoFreqRaw);
-        addI("jitter",          _speaker.GetJitter(),               (int32_t)def.Jitter);
-        addI("shimmer",         _speaker.GetShimmer(),              (int32_t)def.Shimmer);
-        addI("diplophonia",     _speaker.GetDiplophonia(),          (int32_t)def.Diplophonia);
-        addI("fry",             _speaker.GetFryAmount(),            (int32_t)def.FryAmount);
-        addI("subglottal",      _speaker.GetSubglottalAmt(),        (int32_t)def.SubglottalAmt);
-        addI("breath",          _speaker.GetBreathAmt(),            (int32_t)def.BreathAmt);
-        addI("oq",              _speaker.GetOpenQuotient(),         (int32_t)def.OpenQuotient);
-        addI("oqstresslink",    _speaker.GetOQStressLink(),         (int32_t)def.OQStressLink);
-        addI("oqf0link",        _speaker.GetOQF0Link(),             (int32_t)def.OQF0Link);
-        addI("larynx",          _speaker.GetLarynxOffset(),         (int32_t)def.LarynxOffset);
-        addI("pharyngeal",      _speaker.GetPharyngealAmt(),        (int32_t)def.PharyngealAmt);
-        addI("pitchoffset",     _speaker.GetPitchOffsetHz(),        (int32_t)def.PitchOffsetHz);
-        addI("liprounding",     _speaker.GetLipRounding(),          (int32_t)def.LipRounding);
-        addI("onset",           _speaker.GetOnsetHardness(),        (int32_t)def.OnsetHardness);
-        addI("f4freq",          _speaker.GetF4Freq(),               (int32_t)def.F4Freq);
-        addI("f4bw",            _speaker.GetF4BW(),                 (int32_t)def.F4BW);
-        addI("f5freq",          _speaker.GetF5Freq(),               (int32_t)def.F5Freq);
-        addI("f5bw",            _speaker.GetF5BW(),                 (int32_t)def.F5BW);
-        addI("nasalbase",       _speaker.GetNasalBase(),            (int32_t)def.NasalBase);
-        addI("nasaltarg",       _speaker.GetNasalTarg(),            (int32_t)def.NasalTarg);
-        addI("nasalbw",         _speaker.GetNasalBW(),              (int32_t)def.NasalBW);
-        addI("ngain",           _speaker.GetNGain(),                (int32_t)def.NGain);
-        addI("bwgain1",         _speaker.GetBwGain1(),              (int32_t)def.BwGain1);
-        addI("bwgain2",         _speaker.GetBwGain2(),              (int32_t)def.BwGain2);
-        addI("bwgain3",         _speaker.GetBwGain3(),              (int32_t)def.BwGain3);
-        addI("pitchrange",      _speaker.GetPitchRange(),           (int32_t)def.PitchRange);
-        addI("stressgain",      _speaker.GetStressGain(),           (int32_t)def.StressGain);
-        addI("intonation",      _speaker.GetIntonation(),           (int32_t)def.Intonation);
-        addI("riseamt1",        _speaker.GetRiseAmt1(),             (int32_t)def.RiseAmt1);
-        addI("assertiveness",   _speaker.GetAssertiveness(),        (int32_t)(((int64_t)def.Assertiveness * 100) >> 16));
-        addI("baselinefall",    _speaker.GetBaselineFall(),         (int32_t)def.BaselineFall);
-        addI("uptalk",          _speaker.GetUptalkAmt(),            (int32_t)def.UptalkAmt);
-        addI("stressearly",     _speaker.GetStressEarly(),          (int32_t)def.StressEarly);
-        addI("breakstrength",   _speaker.GetBreakStrength(),        (int32_t)def.BreakStrength);
-        addI("emphasisboost",   _speaker.GetEmphasisBoost(),        (int32_t)def.EmphasisBoost);
-        addI("vocalconfidence", _speaker.GetVocalConfidence(),      (int32_t)def.VocalConfidence);
+        addI("voicetype",       SharpVoxSpeaker_GetFemale(&_speaker) ? 1 : 0,       (int32_t)def.VoiceType);
+        addF("tract",           SharpVoxSpeaker_GetTractScale(&_speaker),           def.TractScale);
+        addI("vgain",           SharpVoxSpeaker_GetVoicingGain(&_speaker),          (int32_t)def.VGain);
+        addI("again",           SharpVoxSpeaker_GetAspirationGain(&_speaker),       (int32_t)def.AGain);
+        addI("acycle",          SharpVoxSpeaker_GetAspirationCycle(&_speaker),      (int32_t)def.ACycle);
+        addI("tremolodepth",    SharpVoxSpeaker_GetTremoloDepth(&_speaker),         (int32_t)def.TremoloDepth);
+        addI("tremolorate",     SharpVoxSpeaker_GetTremoloRate(&_speaker),          (int32_t)def.TremoloRate);
+        addI("vibratodepth1",   SharpVoxSpeaker_GetVibratoDepth1(&_speaker),        (int32_t)def.VibratoDepth1Raw);
+        addI("vibratodepth2",   SharpVoxSpeaker_GetVibratoDepth2(&_speaker),        (int32_t)def.VibratoDepth2Raw);
+        addI("vibratofreq",     SharpVoxSpeaker_GetVibratoRate(&_speaker),          (int32_t)def.VibratoFreqRaw);
+        addI("jitter",          SharpVoxSpeaker_GetJitter(&_speaker),               (int32_t)def.Jitter);
+        addI("shimmer",         SharpVoxSpeaker_GetShimmer(&_speaker),              (int32_t)def.Shimmer);
+        addI("diplophonia",     SharpVoxSpeaker_GetDiplophonia(&_speaker),          (int32_t)def.Diplophonia);
+        addI("fry",             SharpVoxSpeaker_GetFryAmount(&_speaker),            (int32_t)def.FryAmount);
+        addI("subglottal",      SharpVoxSpeaker_GetSubglottalAmt(&_speaker),        (int32_t)def.SubglottalAmt);
+        addI("breath",          SharpVoxSpeaker_GetBreathAmt(&_speaker),            (int32_t)def.BreathAmt);
+        addI("oq",              SharpVoxSpeaker_GetOpenQuotient(&_speaker),         (int32_t)def.OpenQuotient);
+        addI("oqstresslink",    SharpVoxSpeaker_GetOQStressLink(&_speaker),         (int32_t)def.OQStressLink);
+        addI("oqf0link",        SharpVoxSpeaker_GetOQF0Link(&_speaker),             (int32_t)def.OQF0Link);
+        addI("larynx",          SharpVoxSpeaker_GetLarynxOffset(&_speaker),         (int32_t)def.LarynxOffset);
+        addI("pharyngeal",      SharpVoxSpeaker_GetPharyngealAmt(&_speaker),        (int32_t)def.PharyngealAmt);
+        addI("pitchoffset",     SharpVoxSpeaker_GetPitchOffsetHz(&_speaker),        (int32_t)def.PitchOffsetHz);
+        addI("liprounding",     SharpVoxSpeaker_GetLipRounding(&_speaker),          (int32_t)def.LipRounding);
+        addI("onset",           SharpVoxSpeaker_GetOnsetHardness(&_speaker),        (int32_t)def.OnsetHardness);
+        addI("f4freq",          SharpVoxSpeaker_GetF4Freq(&_speaker),               (int32_t)def.F4Freq);
+        addI("f4bw",            SharpVoxSpeaker_GetF4BW(&_speaker),                 (int32_t)def.F4BW);
+        addI("f5freq",          SharpVoxSpeaker_GetF5Freq(&_speaker),               (int32_t)def.F5Freq);
+        addI("f5bw",            SharpVoxSpeaker_GetF5BW(&_speaker),                 (int32_t)def.F5BW);
+        addI("nasalbase",       SharpVoxSpeaker_GetNasalBase(&_speaker),            (int32_t)def.NasalBase);
+        addI("nasaltarg",       SharpVoxSpeaker_GetNasalTarg(&_speaker),            (int32_t)def.NasalTarg);
+        addI("nasalbw",         SharpVoxSpeaker_GetNasalBW(&_speaker),              (int32_t)def.NasalBW);
+        addI("ngain",           SharpVoxSpeaker_GetNGain(&_speaker),                (int32_t)def.NGain);
+        addI("bwgain1",         SharpVoxSpeaker_GetBwGain1(&_speaker),              (int32_t)def.BwGain1);
+        addI("bwgain2",         SharpVoxSpeaker_GetBwGain2(&_speaker),              (int32_t)def.BwGain2);
+        addI("bwgain3",         SharpVoxSpeaker_GetBwGain3(&_speaker),              (int32_t)def.BwGain3);
+        addI("pitchrange",      SharpVoxSpeaker_GetPitchRange(&_speaker),           (int32_t)def.PitchRange);
+        addI("stressgain",      SharpVoxSpeaker_GetStressGain(&_speaker),           (int32_t)def.StressGain);
+        addI("intonation",      SharpVoxSpeaker_GetIntonation(&_speaker),           (int32_t)def.Intonation);
+        addI("riseamt1",        SharpVoxSpeaker_GetRiseAmt1(&_speaker),             (int32_t)def.RiseAmt1);
+        addI("assertiveness",   SharpVoxSpeaker_GetAssertiveness(&_speaker),        (int32_t)(((int64_t)def.Assertiveness * 100) >> 16));
+        addI("baselinefall",    SharpVoxSpeaker_GetBaselineFall(&_speaker),         (int32_t)def.BaselineFall);
+        addI("uptalk",          SharpVoxSpeaker_GetUptalkAmt(&_speaker),            (int32_t)def.UptalkAmt);
+        addI("stressearly",     SharpVoxSpeaker_GetStressEarly(&_speaker),          (int32_t)def.StressEarly);
+        addI("breakstrength",   SharpVoxSpeaker_GetBreakStrength(&_speaker),        (int32_t)def.BreakStrength);
+        addI("emphasisboost",   SharpVoxSpeaker_GetEmphasisBoost(&_speaker),        (int32_t)def.EmphasisBoost);
+        addI("vocalconfidence", SharpVoxSpeaker_GetVocalConfidence(&_speaker),      (int32_t)def.VocalConfidence);
 
         s += "]";
         return s;
@@ -646,46 +663,46 @@ public:
 
             _speaker.Rate    = (int32_t)getInt("Rate",    _speaker.Rate);
             _speaker.PitchHz = (int32_t)getInt("PitchHz", _speaker.PitchHz);
-            _speaker.SetTractScale(getFloat("TractScale", _speaker.GetTractScale()));
-            _speaker.SetFemale(getInt("VoiceType", 0) != 0);
-            _speaker.SetVoicingGain(getInt("VoicingGain",     _speaker.GetVoicingGain()));
-            _speaker.SetAspirationGain(getInt("AspirationGain",  _speaker.GetAspirationGain()));
-            _speaker.SetAspirationCycle(getInt("AspirationCycle", _speaker.GetAspirationCycle()));
-            _speaker.SetTremoloDepth(getInt("TremoloDepth", 0));
-            _speaker.SetTremoloRate(getInt("TremoloRate", 0));
-            _speaker.SetVibratoDepth(getInt("VibratoDepth", 14));
-            _speaker.SetVibratoDepth2(getInt("VibratoDepth2", _speaker.GetVibratoDepth2()));
-            _speaker.SetVibratoRate(getInt("VibratoRate", 65));
-            _speaker.SetJitter(getInt("Jitter", 0));
-            _speaker.SetShimmer(getInt("Shimmer", 0));
-            _speaker.SetDiplophonia(getInt("Diplophonia", 0));
-            _speaker.SetFryAmount(getInt("FryAmount", 0));
-            _speaker.SetSubglottalAmt(getInt("SubglottalAmt", 0));
-            _speaker.SetBreathAmt(getInt("BreathAmt", 0));
-            _speaker.SetIdentityProfile(getInt("IdentityProfile", 0));
-            _speaker.SetOpenQuotient(getInt("OpenQuotient", 50));
-            _speaker.SetOQStressLink(getInt("OQStressLink", 0));
-            _speaker.SetOQF0Link(getInt("OQF0Link", 0));
-            _speaker.SetLarynxOffset(getInt("LarynxOffset", 0));
-            _speaker.SetPharyngealAmt(getInt("PharyngealAmt", 0));
-            _speaker.SetPitchOffsetHz(getInt("PitchOffsetHz", 0));
-            _speaker.SetLipRounding(getInt("LipRounding", 0));
-            _speaker.SetOnsetHardness(getInt("OnsetHardness", 50));
-            _speaker.SetNGain(getInt("NGain",  _speaker.GetNGain()));
-            _speaker.SetF4Freq(getInt("F4Freq", _speaker.GetF4Freq())); _speaker.SetF4BW(getInt("F4BW", _speaker.GetF4BW()));
-            _speaker.SetF5Freq(getInt("F5Freq", _speaker.GetF5Freq())); _speaker.SetF5BW(getInt("F5BW", _speaker.GetF5BW()));
-            _speaker.SetBwGain1(getInt("BwGain1", _speaker.GetBwGain1()));
-            _speaker.SetBwGain2(getInt("BwGain2", _speaker.GetBwGain2()));
-            _speaker.SetBwGain3(getInt("BwGain3", _speaker.GetBwGain3()));
-            _speaker.SetNasalBase(getInt("NasalBase", _speaker.GetNasalBase()));
-            _speaker.SetNasalTarg(getInt("NasalTarg", _speaker.GetNasalTarg()));
-            _speaker.SetNasalBW(getInt("NasalBW", _speaker.GetNasalBW()));
-            _speaker.SetPitchRange(getInt("PitchRange",   _speaker.GetPitchRange()));
-            _speaker.SetStressGain(getInt("StressGain",   _speaker.GetStressGain()));
-            _speaker.SetIntonation(getInt("Intonation",   _speaker.GetIntonation()));
-            _speaker.SetRiseAmt1(getInt("RiseAmt1",       _speaker.GetRiseAmt1()));
-            _speaker.SetAssertiveness(getInt("Assertiveness", _speaker.GetAssertiveness()));
-            _speaker.SetBaselineFall(getInt("BaselineFall", _speaker.GetBaselineFall()));
+            SharpVoxSpeaker_SetTractScale(&_speaker, getFloat("TractScale", SharpVoxSpeaker_GetTractScale(&_speaker)));
+            SharpVoxSpeaker_SetFemale(&_speaker, getInt("VoiceType", 0) != 0);
+            SharpVoxSpeaker_SetVoicingGain(&_speaker, getInt("VoicingGain",     SharpVoxSpeaker_GetVoicingGain(&_speaker)));
+            SharpVoxSpeaker_SetAspirationGain(&_speaker, getInt("AspirationGain",  SharpVoxSpeaker_GetAspirationGain(&_speaker)));
+            SharpVoxSpeaker_SetAspirationCycle(&_speaker, getInt("AspirationCycle", SharpVoxSpeaker_GetAspirationCycle(&_speaker)));
+            SharpVoxSpeaker_SetTremoloDepth(&_speaker, getInt("TremoloDepth", 0));
+            SharpVoxSpeaker_SetTremoloRate(&_speaker, getInt("TremoloRate", 0));
+            SharpVoxSpeaker_SetVibratoDepth(&_speaker, getInt("VibratoDepth", 14));
+            SharpVoxSpeaker_SetVibratoDepth2(&_speaker, getInt("VibratoDepth2", SharpVoxSpeaker_GetVibratoDepth2(&_speaker)));
+            SharpVoxSpeaker_SetVibratoRate(&_speaker, getInt("VibratoRate", 65));
+            SharpVoxSpeaker_SetJitter(&_speaker, getInt("Jitter", 0));
+            SharpVoxSpeaker_SetShimmer(&_speaker, getInt("Shimmer", 0));
+            SharpVoxSpeaker_SetDiplophonia(&_speaker, getInt("Diplophonia", 0));
+            SharpVoxSpeaker_SetFryAmount(&_speaker, getInt("FryAmount", 0));
+            SharpVoxSpeaker_SetSubglottalAmt(&_speaker, getInt("SubglottalAmt", 0));
+            SharpVoxSpeaker_SetBreathAmt(&_speaker, getInt("BreathAmt", 0));
+            SharpVoxSpeaker_SetIdentityProfile(&_speaker, getInt("IdentityProfile", 0));
+            SharpVoxSpeaker_SetOpenQuotient(&_speaker, getInt("OpenQuotient", 50));
+            SharpVoxSpeaker_SetOQStressLink(&_speaker, getInt("OQStressLink", 0));
+            SharpVoxSpeaker_SetOQF0Link(&_speaker, getInt("OQF0Link", 0));
+            SharpVoxSpeaker_SetLarynxOffset(&_speaker, getInt("LarynxOffset", 0));
+            SharpVoxSpeaker_SetPharyngealAmt(&_speaker, getInt("PharyngealAmt", 0));
+            SharpVoxSpeaker_SetPitchOffsetHz(&_speaker, getInt("PitchOffsetHz", 0));
+            SharpVoxSpeaker_SetLipRounding(&_speaker, getInt("LipRounding", 0));
+            SharpVoxSpeaker_SetOnsetHardness(&_speaker, getInt("OnsetHardness", 50));
+            SharpVoxSpeaker_SetNGain(&_speaker, getInt("NGain",  SharpVoxSpeaker_GetNGain(&_speaker)));
+            SharpVoxSpeaker_SetF4Freq(&_speaker, getInt("F4Freq", SharpVoxSpeaker_GetF4Freq(&_speaker))); SharpVoxSpeaker_SetF4BW(&_speaker, getInt("F4BW", SharpVoxSpeaker_GetF4BW(&_speaker)));
+            SharpVoxSpeaker_SetF5Freq(&_speaker, getInt("F5Freq", SharpVoxSpeaker_GetF5Freq(&_speaker))); SharpVoxSpeaker_SetF5BW(&_speaker, getInt("F5BW", SharpVoxSpeaker_GetF5BW(&_speaker)));
+            SharpVoxSpeaker_SetBwGain1(&_speaker, getInt("BwGain1", SharpVoxSpeaker_GetBwGain1(&_speaker)));
+            SharpVoxSpeaker_SetBwGain2(&_speaker, getInt("BwGain2", SharpVoxSpeaker_GetBwGain2(&_speaker)));
+            SharpVoxSpeaker_SetBwGain3(&_speaker, getInt("BwGain3", SharpVoxSpeaker_GetBwGain3(&_speaker)));
+            SharpVoxSpeaker_SetNasalBase(&_speaker, getInt("NasalBase", SharpVoxSpeaker_GetNasalBase(&_speaker)));
+            SharpVoxSpeaker_SetNasalTarg(&_speaker, getInt("NasalTarg", SharpVoxSpeaker_GetNasalTarg(&_speaker)));
+            SharpVoxSpeaker_SetNasalBW(&_speaker, getInt("NasalBW", SharpVoxSpeaker_GetNasalBW(&_speaker)));
+            SharpVoxSpeaker_SetPitchRange(&_speaker, getInt("PitchRange",   SharpVoxSpeaker_GetPitchRange(&_speaker)));
+            SharpVoxSpeaker_SetStressGain(&_speaker, getInt("StressGain",   SharpVoxSpeaker_GetStressGain(&_speaker)));
+            SharpVoxSpeaker_SetIntonation(&_speaker, getInt("Intonation",   SharpVoxSpeaker_GetIntonation(&_speaker)));
+            SharpVoxSpeaker_SetRiseAmt1(&_speaker, getInt("RiseAmt1",       SharpVoxSpeaker_GetRiseAmt1(&_speaker)));
+            SharpVoxSpeaker_SetAssertiveness(&_speaker, getInt("Assertiveness", SharpVoxSpeaker_GetAssertiveness(&_speaker)));
+            SharpVoxSpeaker_SetBaselineFall(&_speaker, getInt("BaselineFall", SharpVoxSpeaker_GetBaselineFall(&_speaker)));
 
             syncAllParamsToUi();
             js_update_status("preset imported");
@@ -707,7 +724,7 @@ public:
             if(nl == std::string::npos) nl = words.size();
             word = words.substr(pos, nl - pos);
             if(!word.empty()) {
-                const std::vector<std::string> ph = _speaker.PhonemizeWord(word);
+                const std::vector<std::string> ph = PhonemizeWordList(&_speaker, word);
                 for(size_t i = 0; i < ph.size(); i++) {
                     if(i) out += ' ';
                     out += ph[i];
@@ -720,7 +737,7 @@ public:
     }
 
 private:
-    SharpVoxSpeaker _speaker;
+    SharpVoxSpeakerState _speaker;
     int   _sampleRate   = 24000;
     float _outputVolume = 1.0f;
     bool  _klattschMode = false;
@@ -731,7 +748,7 @@ private:
 
     void prepareEngine() {
         _speaker.SampleRate = _sampleRate;
-        _speaker.ApplyVoiceInPlace();
+        SharpVoxSpeaker_ApplyVoiceInPlace(&_speaker);
     }
 
     std::string buildSynText(const std::string& text) {
@@ -739,12 +756,12 @@ private:
         char buf[256];
         std::snprintf(buf, sizeof(buf), "b%.0f r%.0f v%.2f w%.1f h%.2f t%.2f g%.2f",
             (double)_speaker.KlBaseF0, (double)_speaker.KlRate,
-            (double)_speaker.VibratoDepthToKlattschHz(), (double)_speaker.GetVibratoRate() / 10.0,
+            (double)SharpVoxSpeaker_VibratoDepthToKlattschHz(&_speaker), (double)SharpVoxSpeaker_GetVibratoRate(&_speaker) / 10.0,
             (double)_speaker.KlAsp, (double)_speaker.KlTilt, (double)_speaker.KlEffort);
         return std::string("[:klattsch on] ") + buf + " " + text + " [:klattsch off]";
     }
 
-    void buildPhonemeJson(const PhonemeEvent* events, int32_t count) {
+    void buildPhonemeJson(const SharpVoxSpeaker_PhonemeEvent* events, int32_t count) {
         _phonCodes.clear();
         _codesJson = "[";
         _timesJson = "[";
@@ -772,58 +789,58 @@ private:
     }
 
     void applyVoiceData(const VoiceData& v) {
-        _speaker.SetPreset(VoicePreset::Custom);
+        SharpVoxSpeaker_SetPreset(&_speaker, SharpVoxSpeaker_kCustom);
         _speaker.Rate    = v.Rate;
         _speaker.PitchHz = v.PitchHz;
-        _speaker.SetFemale(v.VoiceType == 1);
-        _speaker.SetTractScale(v.TractScale);
-        _speaker.SetVoicingGain(v.VGain);
-        _speaker.SetAspirationGain(v.AGain);
-        _speaker.SetAspirationCycle(v.ACycle);
-        _speaker.SetTremoloDepth(v.TremoloDepth);
-        _speaker.SetTremoloRate(v.TremoloRate);
-        _speaker.SetVibratoDepth1(v.VibratoDepth1Raw);
-        _speaker.SetVibratoDepth2(v.VibratoDepth2Raw);
-        _speaker.SetVibratoRate(v.VibratoFreqRaw);
-        _speaker.SetJitter(v.Jitter);
-        _speaker.SetShimmer(v.Shimmer);
-        _speaker.SetDiplophonia(v.Diplophonia);
-        _speaker.SetFryAmount(v.FryAmount);
-        _speaker.SetSubglottalAmt(v.SubglottalAmt);
-        _speaker.SetBreathAmt(v.BreathAmt);
-        _speaker.SetIdentityProfile(v.IdentityProfile);
-        _speaker.SetOpenQuotient(v.OpenQuotient);
-        _speaker.SetOQStressLink(v.OQStressLink);
-        _speaker.SetOQF0Link(v.OQF0Link);
-        _speaker.SetLarynxOffset(v.LarynxOffset);
-        _speaker.SetPharyngealAmt(v.PharyngealAmt);
-        _speaker.SetPitchOffsetHz(v.PitchOffsetHz);
-        _speaker.SetLipRounding(v.LipRounding);
-        _speaker.SetOnsetHardness(v.OnsetHardness);
-        _speaker.SetNGain(v.NGain);
-        _speaker.SetF4Freq(v.F4Freq);
-        _speaker.SetF4BW(v.F4BW);
-        _speaker.SetF5Freq(v.F5Freq);
-        _speaker.SetF5BW(v.F5BW);
-        _speaker.SetBwGain1(v.BwGain1);
-        _speaker.SetBwGain2(v.BwGain2);
-        _speaker.SetBwGain3(v.BwGain3);
-        _speaker.SetNasalBase(v.NasalBase);
-        _speaker.SetNasalTarg(v.NasalTarg);
-        _speaker.SetNasalBW(v.NasalBW);
-        _speaker.SetPitchRange(v.PitchRange);
-        _speaker.SetStressGain(v.StressGain);
-        _speaker.SetIntonation(v.Intonation);
-        _speaker.SetRiseAmt(v.RiseAmt);
-        _speaker.SetFallAmt(v.FallAmt);
-        _speaker.SetRiseAmt1(v.RiseAmt1);
-        _speaker.SetAssertiveness((int32_t)(((int64_t)v.Assertiveness * 100) >> 16));
-        _speaker.SetBaselineFall(v.BaselineFall);
-        _speaker.SetUptalkAmt(v.UptalkAmt);
-        _speaker.SetStressEarly(v.StressEarly);
-        _speaker.SetBreakStrength(v.BreakStrength);
-        _speaker.SetEmphasisBoost(v.EmphasisBoost);
-        _speaker.SetVocalConfidence(v.VocalConfidence);
+        SharpVoxSpeaker_SetFemale(&_speaker, v.VoiceType == 1);
+        SharpVoxSpeaker_SetTractScale(&_speaker, v.TractScale);
+        SharpVoxSpeaker_SetVoicingGain(&_speaker, v.VGain);
+        SharpVoxSpeaker_SetAspirationGain(&_speaker, v.AGain);
+        SharpVoxSpeaker_SetAspirationCycle(&_speaker, v.ACycle);
+        SharpVoxSpeaker_SetTremoloDepth(&_speaker, v.TremoloDepth);
+        SharpVoxSpeaker_SetTremoloRate(&_speaker, v.TremoloRate);
+        SharpVoxSpeaker_SetVibratoDepth1(&_speaker, v.VibratoDepth1Raw);
+        SharpVoxSpeaker_SetVibratoDepth2(&_speaker, v.VibratoDepth2Raw);
+        SharpVoxSpeaker_SetVibratoRate(&_speaker, v.VibratoFreqRaw);
+        SharpVoxSpeaker_SetJitter(&_speaker, v.Jitter);
+        SharpVoxSpeaker_SetShimmer(&_speaker, v.Shimmer);
+        SharpVoxSpeaker_SetDiplophonia(&_speaker, v.Diplophonia);
+        SharpVoxSpeaker_SetFryAmount(&_speaker, v.FryAmount);
+        SharpVoxSpeaker_SetSubglottalAmt(&_speaker, v.SubglottalAmt);
+        SharpVoxSpeaker_SetBreathAmt(&_speaker, v.BreathAmt);
+        SharpVoxSpeaker_SetIdentityProfile(&_speaker, v.IdentityProfile);
+        SharpVoxSpeaker_SetOpenQuotient(&_speaker, v.OpenQuotient);
+        SharpVoxSpeaker_SetOQStressLink(&_speaker, v.OQStressLink);
+        SharpVoxSpeaker_SetOQF0Link(&_speaker, v.OQF0Link);
+        SharpVoxSpeaker_SetLarynxOffset(&_speaker, v.LarynxOffset);
+        SharpVoxSpeaker_SetPharyngealAmt(&_speaker, v.PharyngealAmt);
+        SharpVoxSpeaker_SetPitchOffsetHz(&_speaker, v.PitchOffsetHz);
+        SharpVoxSpeaker_SetLipRounding(&_speaker, v.LipRounding);
+        SharpVoxSpeaker_SetOnsetHardness(&_speaker, v.OnsetHardness);
+        SharpVoxSpeaker_SetNGain(&_speaker, v.NGain);
+        SharpVoxSpeaker_SetF4Freq(&_speaker, v.F4Freq);
+        SharpVoxSpeaker_SetF4BW(&_speaker, v.F4BW);
+        SharpVoxSpeaker_SetF5Freq(&_speaker, v.F5Freq);
+        SharpVoxSpeaker_SetF5BW(&_speaker, v.F5BW);
+        SharpVoxSpeaker_SetBwGain1(&_speaker, v.BwGain1);
+        SharpVoxSpeaker_SetBwGain2(&_speaker, v.BwGain2);
+        SharpVoxSpeaker_SetBwGain3(&_speaker, v.BwGain3);
+        SharpVoxSpeaker_SetNasalBase(&_speaker, v.NasalBase);
+        SharpVoxSpeaker_SetNasalTarg(&_speaker, v.NasalTarg);
+        SharpVoxSpeaker_SetNasalBW(&_speaker, v.NasalBW);
+        SharpVoxSpeaker_SetPitchRange(&_speaker, v.PitchRange);
+        SharpVoxSpeaker_SetStressGain(&_speaker, v.StressGain);
+        SharpVoxSpeaker_SetIntonation(&_speaker, v.Intonation);
+        SharpVoxSpeaker_SetRiseAmt(&_speaker, v.RiseAmt);
+        SharpVoxSpeaker_SetFallAmt(&_speaker, v.FallAmt);
+        SharpVoxSpeaker_SetRiseAmt1(&_speaker, v.RiseAmt1);
+        SharpVoxSpeaker_SetAssertiveness(&_speaker, (int32_t)(((int64_t)v.Assertiveness * 100) >> 16));
+        SharpVoxSpeaker_SetBaselineFall(&_speaker, v.BaselineFall);
+        SharpVoxSpeaker_SetUptalkAmt(&_speaker, v.UptalkAmt);
+        SharpVoxSpeaker_SetStressEarly(&_speaker, v.StressEarly);
+        SharpVoxSpeaker_SetBreakStrength(&_speaker, v.BreakStrength);
+        SharpVoxSpeaker_SetEmphasisBoost(&_speaker, v.EmphasisBoost);
+        SharpVoxSpeaker_SetVocalConfidence(&_speaker, v.VocalConfidence);
     }
 
     void syncAllParamsToUi() {
@@ -843,47 +860,47 @@ private:
         };
         KS("Rate",    _speaker.Rate);
         KS("PitchHz", _speaker.PitchHz);
-        KF("TractScale", _speaker.GetTractScale());
-        KS("VoiceType", _speaker.GetFemale() ? 1 : 0);
-        KS("VGain",  _speaker.GetVoicingGain());
-        KS("AGain",  _speaker.GetAspirationGain());
-        KS("ACycle", _speaker.GetAspirationCycle());
-        KS("TremoloDepth", _speaker.GetTremoloDepth());
-        KS("TremoloRate",  _speaker.GetTremoloRate());
-        KS("VibratoDepth", _speaker.GetVibratoDepth1());
-        KS("VibratoDepth2",_speaker.GetVibratoDepth2());
-        KS("VibratoRate",  _speaker.GetVibratoRate());
-        KS("Jitter",       _speaker.GetJitter());
-        KS("Shimmer",      _speaker.GetShimmer());
-        KS("Diplophonia",  _speaker.GetDiplophonia());
-        KS("FryAmount",    _speaker.GetFryAmount());
-        KS("SubglottalAmt",_speaker.GetSubglottalAmt());
-        KS("BreathAmt",    _speaker.GetBreathAmt());
-        KS("IdentityProfile", _speaker.GetIdentityProfile());
-        KS("OpenQuotient", _speaker.GetOpenQuotient());
-        KS("OQStressLink", _speaker.GetOQStressLink());
-        KS("OQF0Link",     _speaker.GetOQF0Link());
-        KS("LarynxOffset", _speaker.GetLarynxOffset());
-        KS("PharyngealAmt",_speaker.GetPharyngealAmt());
-        KS("PitchOffsetHz",_speaker.GetPitchOffsetHz());
-        KS("LipRounding",  _speaker.GetLipRounding());
-        KS("OnsetHardness",_speaker.GetOnsetHardness());
-        KS("NGain",   _speaker.GetNGain());
-        KS("F4Freq",  _speaker.GetF4Freq());  KS("F4BW",  _speaker.GetF4BW());
-        KS("F5Freq",  _speaker.GetF5Freq());  KS("F5BW",  _speaker.GetF5BW());
-        KS("BwGain1", _speaker.GetBwGain1()); KS("BwGain2", _speaker.GetBwGain2()); KS("BwGain3", _speaker.GetBwGain3());
-        KS("NasalBase", _speaker.GetNasalBase()); KS("NasalTarg", _speaker.GetNasalTarg()); KS("NasalBW", _speaker.GetNasalBW());
-        KS("PitchRange",   _speaker.GetPitchRange());
-        KS("StressGain",   _speaker.GetStressGain());
-        KS("Intonation",   _speaker.GetIntonation());
-        KS("RiseAmt1",      _speaker.GetRiseAmt1());
-        KS("Assertiveness", _speaker.GetAssertiveness());
-        KS("BaselineFall",  _speaker.GetBaselineFall());
-        KS("UptalkAmt",     _speaker.GetUptalkAmt());
-        KS("StressEarly",   _speaker.GetStressEarly());
-        KS("BreakStrength", _speaker.GetBreakStrength());
-        KS("EmphasisBoost", _speaker.GetEmphasisBoost());
-        KS("VocalConfidence", _speaker.GetVocalConfidence());
+        KF("TractScale", SharpVoxSpeaker_GetTractScale(&_speaker));
+        KS("VoiceType", SharpVoxSpeaker_GetFemale(&_speaker) ? 1 : 0);
+        KS("VGain",  SharpVoxSpeaker_GetVoicingGain(&_speaker));
+        KS("AGain",  SharpVoxSpeaker_GetAspirationGain(&_speaker));
+        KS("ACycle", SharpVoxSpeaker_GetAspirationCycle(&_speaker));
+        KS("TremoloDepth", SharpVoxSpeaker_GetTremoloDepth(&_speaker));
+        KS("TremoloRate",  SharpVoxSpeaker_GetTremoloRate(&_speaker));
+        KS("VibratoDepth", SharpVoxSpeaker_GetVibratoDepth1(&_speaker));
+        KS("VibratoDepth2",SharpVoxSpeaker_GetVibratoDepth2(&_speaker));
+        KS("VibratoRate",  SharpVoxSpeaker_GetVibratoRate(&_speaker));
+        KS("Jitter",       SharpVoxSpeaker_GetJitter(&_speaker));
+        KS("Shimmer",      SharpVoxSpeaker_GetShimmer(&_speaker));
+        KS("Diplophonia",  SharpVoxSpeaker_GetDiplophonia(&_speaker));
+        KS("FryAmount",    SharpVoxSpeaker_GetFryAmount(&_speaker));
+        KS("SubglottalAmt",SharpVoxSpeaker_GetSubglottalAmt(&_speaker));
+        KS("BreathAmt",    SharpVoxSpeaker_GetBreathAmt(&_speaker));
+        KS("IdentityProfile", SharpVoxSpeaker_GetIdentityProfile(&_speaker));
+        KS("OpenQuotient", SharpVoxSpeaker_GetOpenQuotient(&_speaker));
+        KS("OQStressLink", SharpVoxSpeaker_GetOQStressLink(&_speaker));
+        KS("OQF0Link",     SharpVoxSpeaker_GetOQF0Link(&_speaker));
+        KS("LarynxOffset", SharpVoxSpeaker_GetLarynxOffset(&_speaker));
+        KS("PharyngealAmt",SharpVoxSpeaker_GetPharyngealAmt(&_speaker));
+        KS("PitchOffsetHz",SharpVoxSpeaker_GetPitchOffsetHz(&_speaker));
+        KS("LipRounding",  SharpVoxSpeaker_GetLipRounding(&_speaker));
+        KS("OnsetHardness",SharpVoxSpeaker_GetOnsetHardness(&_speaker));
+        KS("NGain",   SharpVoxSpeaker_GetNGain(&_speaker));
+        KS("F4Freq",  SharpVoxSpeaker_GetF4Freq(&_speaker));  KS("F4BW",  SharpVoxSpeaker_GetF4BW(&_speaker));
+        KS("F5Freq",  SharpVoxSpeaker_GetF5Freq(&_speaker));  KS("F5BW",  SharpVoxSpeaker_GetF5BW(&_speaker));
+        KS("BwGain1", SharpVoxSpeaker_GetBwGain1(&_speaker)); KS("BwGain2", SharpVoxSpeaker_GetBwGain2(&_speaker)); KS("BwGain3", SharpVoxSpeaker_GetBwGain3(&_speaker));
+        KS("NasalBase", SharpVoxSpeaker_GetNasalBase(&_speaker)); KS("NasalTarg", SharpVoxSpeaker_GetNasalTarg(&_speaker)); KS("NasalBW", SharpVoxSpeaker_GetNasalBW(&_speaker));
+        KS("PitchRange",   SharpVoxSpeaker_GetPitchRange(&_speaker));
+        KS("StressGain",   SharpVoxSpeaker_GetStressGain(&_speaker));
+        KS("Intonation",   SharpVoxSpeaker_GetIntonation(&_speaker));
+        KS("RiseAmt1",      SharpVoxSpeaker_GetRiseAmt1(&_speaker));
+        KS("Assertiveness", SharpVoxSpeaker_GetAssertiveness(&_speaker));
+        KS("BaselineFall",  SharpVoxSpeaker_GetBaselineFall(&_speaker));
+        KS("UptalkAmt",     SharpVoxSpeaker_GetUptalkAmt(&_speaker));
+        KS("StressEarly",   SharpVoxSpeaker_GetStressEarly(&_speaker));
+        KS("BreakStrength", SharpVoxSpeaker_GetBreakStrength(&_speaker));
+        KS("EmphasisBoost", SharpVoxSpeaker_GetEmphasisBoost(&_speaker));
+        KS("VocalConfidence", SharpVoxSpeaker_GetVocalConfidence(&_speaker));
         KF("klBaseF0",  _speaker.KlBaseF0);
         KF("klRate",    _speaker.KlRate);
         KF("klAsp",     _speaker.KlAsp);

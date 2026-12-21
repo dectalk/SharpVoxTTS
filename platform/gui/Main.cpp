@@ -22,13 +22,12 @@
 #include <unistd.h>
 #endif
 
-#include "../lib/SharpVox.hpp"
+#include "../lib/SharpVox.h"
 #include "VoicePresets.h"
 
 #define MINIAUDIO_IMPLEMENTATION
 #include "vendor/miniaudio.h"
 
-using namespace KonTalk;
 
 static void UseExecutableDirectory() {
 	char path[4096];
@@ -176,7 +175,7 @@ const char* GreetingFor(const std::string& lang) {
 // timelines filled by the synthesis thread, read by the frame loop
 std::mutex		timelineLock;
 std::vector<float>	wordTimes;
-std::vector<PhonemeEvent> phonemes;
+std::vector<SharpVoxSpeaker_PhonemeEvent> phonemes;
 
 std::thread	  worker;
 std::atomic<int>  generation{0};
@@ -184,8 +183,10 @@ std::atomic<bool> synthesizing{false};
 
 // built on first use, not as a global: its constructor loads the Japanese dictionary into
 // a static in another file, which a later static initializer would wipe
-SharpVoxSpeaker& Speaker() {
-	static SharpVoxSpeaker speaker;
+SharpVoxSpeakerState& Speaker() {
+	static SharpVoxSpeakerState speaker;
+	static bool ready = (SharpVoxSpeaker_Init(&speaker), true);
+	(void)ready;
 	return speaker;
 }
 
@@ -197,15 +198,15 @@ struct WavCtx {
 };
 
 bool WriteWav(const wxString& path, const std::string& text, int sampleRate) {
-	SharpVoxSpeaker& speaker = Speaker();
+	SharpVoxSpeakerState& speaker = Speaker();
 	speaker.SampleRate	 = sampleRate;
 	speaker.Rate		 = settings.rate;
-	speaker.ApplyVoiceInPlace();
+	SharpVoxSpeaker_ApplyVoiceInPlace(&speaker);
 	VoiceData v;
 	VoiceData_Init(&v);
 	if(VoicePresets_TryGet(settings.voice.c_str(), &v)) {
 		v.Rate = settings.rate;
-		speaker.ApplyVoiceData(v);
+		SharpVoxSpeaker_ApplyVoiceData(&speaker, &v);
 	}
 
 	wxFile file(path, wxFile::write);
@@ -231,7 +232,7 @@ bool WriteWav(const wxString& path, const std::string& text, int sampleRate) {
 	bool ok = file.Write(header, sizeof(header));
 	WavCtx ctx{&file, 0, ok};
 	if(ok) {
-		speaker.Speak(text, [](SharpVoxSpeaker*, const int16_t* buf, int32_t len, void* ud) {
+		SharpVoxSpeaker_Speak(&speaker, text.c_str(), [](SharpVoxSpeakerState*, const int16_t* buf, int32_t len, void* ud) {
 			auto* c = static_cast<WavCtx*>(ud);
 			if(!c->ok) {
 				return;
@@ -265,8 +266,8 @@ struct ChunkCtx {
 	int gen;
 };
 
-void OnChunk(SharpVoxSpeaker*, const int16_t* buf, int32_t len, const PhonemeEvent* ev, int32_t evCount,
-	     const FormantEvent*, int32_t, void* user) {
+void OnChunk(SharpVoxSpeakerState*, const int16_t* buf, int32_t len, const SharpVoxSpeaker_PhonemeEvent* ev, int32_t evCount,
+	     const SharpVoxSpeaker_FormantEvent*, int32_t, void* user) {
 	// a stop or a newer request makes this run stale, its audio is dropped
 	if(((ChunkCtx*)user)->gen != generation.load()) {
 		return;
@@ -549,20 +550,20 @@ void Speak() {
 	}
 	VoiceData		v;
 	VoiceData_Init(&v);
-	SharpVoxSpeaker& speaker = Speaker();
+	SharpVoxSpeakerState& speaker = Speaker();
 	speaker.SampleRate	 = kSampleRate;
 	speaker.Rate		 = settings.rate;
-	speaker.ApplyVoiceInPlace();
+	SharpVoxSpeaker_ApplyVoiceInPlace(&speaker);
 	if(VoicePresets_TryGet(settings.voice.c_str(), &v)) {
 		v.Rate = settings.rate;
-		speaker.ApplyVoiceData(v);
+		SharpVoxSpeaker_ApplyVoiceData(&speaker, &v);
 	}
 	int gen	     = generation.load();
 	talking	     = true;
 	synthesizing = true;
 	worker	     = std::thread([speechText = SpeechText(text), gen]() {
 		ChunkCtx ctx{gen};
-		Speaker().SpeakWithEvents(speechText, OnChunk, &ctx);
+		SharpVoxSpeaker_SpeakWithEvents(&Speaker(), speechText.c_str(), OnChunk, &ctx);
 		synthesizing = false;
 	});
 }
@@ -583,7 +584,7 @@ void Tick() {
 	{
 		std::lock_guard<std::mutex> g(timelineLock);
 		word = Before(wordTimes, t, [](float x) { return (double)x; });
-		ph   = Before(phonemes, t, [](const PhonemeEvent& e) { return (double)e.TimeSeconds; });
+		ph   = Before(phonemes, t, [](const SharpVoxSpeaker_PhonemeEvent& e) { return (double)e.TimeSeconds; });
 		if(ph >= 0) phon = phonemes[ph].Phoneme;
 	}
 	if(!synthesizing && !is_speaking()) {
