@@ -32,7 +32,7 @@ namespace KonTalk {
 			outVoice		 = VoiceData::baseline_voice();
 			outVoice.IdentityProfile = 1;
 			outVoice.F4Freq       = 3550;
-			outVoice.F5Freq       = 4500;
+			outVoice.F5Freq       = 5500;
 			return true;
 		} else if(lower == "v" || lower == "val") {
 			outVoice = VoiceData::baseline_voice();
