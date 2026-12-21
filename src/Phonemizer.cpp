@@ -11,7 +11,7 @@
 #include "../include/JapaneseNumbers.h"
 #include "../include/JapaneseParser.h"
 #include "../include/PortugueseParser.hpp"
-#include "../include/SpanishParser.hpp"
+#include "../include/SpanishParser.h"
 #include "../include/SpanishNumbers.h"
 #include "../include/PortugueseNumbers.h"
 #include "../include/RomanceNormalizer.h"
@@ -1898,14 +1898,14 @@ namespace KonTalk {
 			if(pt && t.kind == TokKind::Digits) {
 				const std::string number = normalized.substr(t.pos, t.len);
 				if(Lang == Language::Spanish) {
-					SpanishParser::AppendWord(tokens, TempCppTools_TakeString(SpanishNumbers_ToWords(number.data(), number.size())));
+					TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, TempCppTools_TakeString(SpanishNumbers_ToWords(number.data(), number.size())));
 				} else {
 					PortugueseParser::AppendWord(tokens, TempCppTools_TakeString(PortugueseNumbers_ToWords(number.data(), number.size())));
 				}
 				continue;
 			} else if(pt && t.kind == TokKind::Word) {
 				if(Lang == Language::Spanish) {
-					SpanishParser::AppendWord(tokens, normalized.substr(t.pos, t.len));
+					TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, normalized.substr(t.pos, t.len));
 				} else {
 					PortugueseParser::AppendWord(tokens, normalized.substr(t.pos, t.len));
 				}
@@ -2006,12 +2006,12 @@ namespace KonTalk {
 				if(pt && t.kind == TokKind::Digits) {
 					if(Lang == Language::Spanish) {
 						const std::string number = normalized.substr(t.pos, t.len);
-						SpanishParser::AppendWord(tokens, TempCppTools_TakeString(SpanishNumbers_ToWords(number.data(), number.size())));
+						TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, TempCppTools_TakeString(SpanishNumbers_ToWords(number.data(), number.size())));
 					}
 					continue; // portuguese numbers are not read yet
 				} else if(pt && t.kind == TokKind::Word) {
 					if(Lang == Language::Spanish) {
-						SpanishParser::AppendWord(tokens, normalized.substr(t.pos, t.len));
+						TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, normalized.substr(t.pos, t.len));
 					} else {
 						PortugueseParser::AppendWord(tokens, normalized.substr(t.pos, t.len));
 					}

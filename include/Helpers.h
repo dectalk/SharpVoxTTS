@@ -5,6 +5,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+// char32_t for U"" literals, C11 spells it uint_least32_t and not every libc ships uchar.h
+#ifndef __cplusplus
+typedef uint_least32_t char32_t;
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif

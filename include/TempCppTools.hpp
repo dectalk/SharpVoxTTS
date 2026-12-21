@@ -11,6 +11,19 @@
 #include <string>
 #include <vector>
 
+// Runs a C AppendWord on a vector, passing its last token along as context
+inline void TempCppTools_AppendWord(std::vector<PhonemeToken>& tokens, void (*append)(PhonemeToken**, const char*, size_t),
+				    const std::string& word) {
+	PhonemeToken* tmp = NULL;
+	if(!tokens.empty()) {
+		arrput(tmp, tokens.back());
+	}
+	size_t had = arrlenu(tmp);
+	append(&tmp, word.data(), word.size());
+	tokens.insert(tokens.end(), tmp + had, tmp + arrlenu(tmp));
+	arrfree(tmp);
+}
+
 // Copies an stb_ds char array into a string and frees it, NULL gives an empty string
 inline std::string TempCppTools_TakeString(char* array) {
 	std::string out;

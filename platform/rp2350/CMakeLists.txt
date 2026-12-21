@@ -61,7 +61,7 @@ add_executable(sharptalk_demo
     ${ROOT}/src/JapaneseTokenizer.c
     ${ROOT}/src/JapaneseAccent.c
     ${ROOT}/src/PortugueseParser.cpp
-    ${ROOT}/src/SpanishParser.cpp
+    ${ROOT}/src/SpanishParser.c
     ${ROOT}/src/JapaneseDict.c
     ${ROOT}/src/JapaneseNumbers.c
     ${ROOT}/src/PortugueseNumbers.c
