@@ -1,6 +1,7 @@
 #include "../include/SpanishNumbers.hpp"
 
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -81,6 +82,21 @@ namespace KonTalk {
 				return s.substr(0, s.size() - 3) + "un";
 			}
 			return s;
+		}
+
+		// uno becomes un before units and common masculine counting nouns
+		bool BeforeMasculineUnit(const std::string& s, size_t pos) {
+			static const char* const kUnits[] = {"peso", "dólar", "euro", "centavo", "grado", "año", "día", "mes", "minuto", "segundo", "kilo", "metro", "litro"};
+			while(pos < s.size() && s[pos] == ' ') {
+				pos++;
+			}
+			for(const char* unit : kUnits) {
+				const size_t len = std::strlen(unit);
+				if(s.compare(pos, len, unit) == 0) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		// 0..999.
@@ -175,9 +191,9 @@ namespace KonTalk {
 			return out.empty() ? "cero" : out;
 		}
 
-		// Unsigned number at pos, with optional dot thousands groups and a comma or dot decimal point
+		// Unsigned number at pos, Mexican style, comma thousands groups and a dot (or ungrouped comma) decimal point
 		bool ParseUnsigned(const std::string& s, size_t pos, size_t& end, std::string& intDigits,
-				   std::string& fracDigits, bool& hasPoint) {
+				   std::string& fracDigits, char& point) {
 			size_t	    p = pos;
 			std::string first;
 			while(p < s.size() && IsDigit(s[p])) {
@@ -187,12 +203,12 @@ namespace KonTalk {
 				return false;
 			}
 			intDigits = first;
-			// dots count as thousands separators only with 1-3 first digits and three-digit groups
-			if(p < s.size() && s[p] == '.' && first.size() <= 3 && first[0] != '0') {
+			// commas count as thousands separators only with 1-3 first digits and three-digit groups
+			if(p < s.size() && s[p] == ',' && first.size() <= 3 && first[0] != '0') {
 				size_t	    q = p;
 				std::string collected;
 				bool	    ok = true;
-				while(q < s.size() && s[q] == '.') {
+				while(q < s.size() && s[q] == ',') {
 					if(q + 3 >= s.size() || !IsDigit(s[q + 1]) || !IsDigit(s[q + 2]) || !IsDigit(s[q + 3]) ||
 					   (q + 4 < s.size() && IsDigit(s[q + 4]))) {
 						ok = false;
@@ -206,7 +222,7 @@ namespace KonTalk {
 					p = q;
 				}
 			}
-			hasPoint = false;
+			point = 0;
 			fracDigits.clear();
 			if(p < s.size() && (s[p] == ',' || s[p] == '.')) {
 				size_t	    q = p + 1;
@@ -215,7 +231,7 @@ namespace KonTalk {
 					frac += s[q++];
 				}
 				if(!frac.empty()) {
-					hasPoint   = true;
+					point	   = s[p];
 					fracDigits = frac;
 					p	   = q;
 				}
@@ -224,10 +240,10 @@ namespace KonTalk {
 			return true;
 		}
 
-		std::string ReadUnsigned(const std::string& intDigits, const std::string& fracDigits, bool hasPoint) {
+		std::string ReadUnsigned(const std::string& intDigits, const std::string& fracDigits, char point) {
 			std::string out = ReadInteger(intDigits);
-			if(hasPoint) {
-				out += " coma ";
+			if(point != 0) {
+				out += point == '.' ? " punto " : " coma ";
 				out += DigitString(fracDigits);
 			}
 			return out;
@@ -245,16 +261,16 @@ namespace KonTalk {
 			pos++;
 		}
 		std::string intDigits, fracDigits;
-		bool	    hasPoint = false;
-		size_t	    end	     = pos;
-		if(!ParseUnsigned(number, pos, end, intDigits, fracDigits, hasPoint) || end != number.size()) {
+		char	    point = 0;
+		size_t	    end	  = pos;
+		if(!ParseUnsigned(number, pos, end, intDigits, fracDigits, point) || end != number.size()) {
 			return "";
 		}
 		std::string out;
 		if(negative) {
 			out += "menos ";
 		}
-		out += ReadUnsigned(intDigits, fracDigits, hasPoint);
+		out += ReadUnsigned(intDigits, fracDigits, point);
 		return out;
 	}
 
@@ -274,9 +290,9 @@ namespace KonTalk {
 				continue;
 			}
 			std::string intDigits, fracDigits;
-			bool	    hasPoint = false;
-			size_t	    end	     = pos;
-			if(!ParseUnsigned(text, pos, end, intDigits, fracDigits, hasPoint)) {
+			char	    point = 0;
+			size_t	    end	  = pos;
+			if(!ParseUnsigned(text, pos, end, intDigits, fracDigits, point)) {
 				out += text[i++];
 				continue;
 			}
@@ -287,7 +303,11 @@ namespace KonTalk {
 			if(negative) {
 				out += "menos ";
 			}
-			out += ReadUnsigned(intDigits, fracDigits, hasPoint);
+			std::string words = ReadUnsigned(intDigits, fracDigits, point);
+			if(point == 0 && BeforeMasculineUnit(text, end)) {
+				words = ApocopeUno(words);
+			}
+			out += words;
 			if(end < text.size() && IsWordByteAfter(text, end)) {
 				out += ' ';
 			}

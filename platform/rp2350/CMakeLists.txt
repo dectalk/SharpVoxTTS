@@ -63,6 +63,8 @@ add_executable(sharptalk_demo
     ${ROOT}/src/SpanishParser.cpp
     ${ROOT}/src/JapaneseDict.cpp
     ${ROOT}/src/JapaneseNumbers.c
+    ${ROOT}/src/PortugueseNumbers.c
+    ${ROOT}/src/RomanceNormalizer.c
     ${ROOT}/src/SpanishNumbers.cpp
     ${SHARPVOX_ASSETS_SOURCE}
     ${ROOT}/src/LibraryDataSymbols.c

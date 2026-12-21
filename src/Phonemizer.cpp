@@ -13,6 +13,8 @@
 #include "../include/PortugueseParser.hpp"
 #include "../include/SpanishParser.hpp"
 #include "../include/SpanishNumbers.hpp"
+#include "../include/PortugueseNumbers.hpp"
+#include "../include/RomanceNormalizer.hpp"
 #include "../include/JapaneseTokenizer.hpp"
 #include <sstream>
 #include <algorithm>
@@ -1771,12 +1773,7 @@ namespace KonTalk {
 			// Split at sentence boundaries (.!?) and clause boundaries (,;:).
 			// Each clause gets its own BackEnd.Process call so pitch resets cleanly.
 			const bool  pt		    = Lang == Language::Portuguese || Lang == Language::Spanish;
-			const bool  ja		    = Lang == Language::Japanese;
-			const bool  es		    = Lang == Language::Spanish;
-			std::string plain	    = es ? SpanishNumbers::ReplaceNumbers(seg.plainText)
-							  : (pt ? seg.plainText
-								: (ja ? JapaneseNumbers::ReplaceNumbers(seg.plainText)
-								      : Normalizer::Normalize(seg.plainText)));
+			std::string plain	    = NormalizeForLanguage(seg.plainText);
 			size_t	    start	    = 0;
 			int32_t	    wordsSinceStart = 0;
 			auto	    toks	    = TokenizeText(plain, pt);
@@ -1852,10 +1849,7 @@ namespace KonTalk {
 
 				// eng normalizer would turn numbers and abbreviations to english words
 		const bool  pt		       = Lang == Language::Portuguese || Lang == Language::Spanish;
-		const bool  ja		       = Lang == Language::Japanese;
-		const bool  es		       = Lang == Language::Spanish;
-		std::string normalized = es ? SpanishNumbers::ReplaceNumbers(text)
-					    : (pt ? text : (ja ? JapaneseNumbers::ReplaceNumbers(text) : Normalizer::Normalize(text)));
+		std::string normalized = NormalizeForLanguage(text);
 		auto	    toks       = TokenizeText(normalized, pt);
 
 		std::vector<std::string> ctxWords;
@@ -1893,8 +1887,10 @@ namespace KonTalk {
 			if(pt && t.kind == TokKind::Digits) {
 				if(Lang == Language::Spanish) {
 					SpanishParser::AppendWord(tokens, SpanishNumbers::ToWords(normalized.substr(t.pos, t.len)));
+				} else {
+					PortugueseParser::AppendWord(tokens, PortugueseNumbers::ToWords(normalized.substr(t.pos, t.len)));
 				}
-				continue; // portuguese numbers are not read yet
+				continue;
 			} else if(pt && t.kind == TokKind::Word) {
 				if(Lang == Language::Spanish) {
 					SpanishParser::AppendWord(tokens, normalized.substr(t.pos, t.len));
@@ -1974,12 +1970,7 @@ namespace KonTalk {
 			}
 
 						const bool  pt		       = Lang == Language::Portuguese || Lang == Language::Spanish;
-			const bool  ja		       = Lang == Language::Japanese;
-			const bool  es		       = Lang == Language::Spanish;
-			std::string normalized = es ? SpanishNumbers::ReplaceNumbers(seg.plainText)
-						    : (pt ? seg.plainText
-							  : (ja ? JapaneseNumbers::ReplaceNumbers(seg.plainText)
-								: Normalizer::Normalize(seg.plainText)));
+			std::string normalized = NormalizeForLanguage(seg.plainText);
 			auto	    toks       = TokenizeText(normalized, pt);
 
 			// Pre-extract word list for heteronym context resolution.
@@ -2102,6 +2093,19 @@ namespace KonTalk {
 					if((tokens[i].Ctrl & kStressField) == kPrimaryStress) tokens[i].Ctrl = (tokens[i].Ctrl & ~kStressField) | kEmphaticStress;
 				}
 			}
+		}
+	}
+
+	std::string Phonemizer::NormalizeForLanguage(const std::string& text) const {
+		switch(Lang) {
+		case Language::Spanish:
+			return SpanishNumbers::ReplaceNumbers(RomanceNormalizer::Normalize(text, RomanceNormalizer_kSpanish));
+		case Language::Portuguese:
+			return PortugueseNumbers::ReplaceNumbers(RomanceNormalizer::Normalize(text, RomanceNormalizer_kPortuguese));
+		case Language::Japanese:
+			return JapaneseNumbers::ReplaceNumbers(text);
+		default:
+			return Normalizer::Normalize(text);
 		}
 	}
 
