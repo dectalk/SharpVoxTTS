@@ -220,7 +220,7 @@ enum SVX_ENUM_TYPE(int32_t) {
 	kBND_Ellipsis = 14
 };
 
-// Phoneme feature flags, layout of Tables::PhonemeFeatureFlags entries
+// Phoneme feature flags, layout of Tables_PhonemeFeatureFlags entries
 #define kVowelF ((uint32_t)(1u << 0))
 #define kConsonantF ((uint32_t)(1u << 1))
 #define kVoicedF ((uint32_t)(1u << 2))

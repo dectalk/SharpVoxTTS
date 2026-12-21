@@ -197,10 +197,10 @@ namespace KonTalk {
 		if(ratio < 0) {
 			ratio = 0;
 		}
-		if(ratio >= Tables::LogarithmBase2TableLength) {
-			ratio = Tables::LogarithmBase2TableLength - 1;
+		if(ratio >= Tables_kLogarithmBase2TableLength) {
+			ratio = Tables_kLogarithmBase2TableLength - 1;
 		}
-		return Tables::LogarithmBase2Table[ratio] + fk;
+		return Tables_LogarithmBase2Table[ratio] + fk;
 	}
 
 	int16_t PitchInterpolator::GetPhon(int32_t index) const {

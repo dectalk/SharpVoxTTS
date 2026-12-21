@@ -4,7 +4,7 @@ endif
 ifeq ($(origin CXX),default)
 CXX := x86_64-w64-mingw32-g++
 endif
-CFLAGS   := -std=c11 -O2 -Wall -I../../include -MMD -MP
+CFLAGS   := -std=c11 -ffp-contract=fast -O2 -Wall -I../../include -MMD -MP
 CXXFLAGS := -std=c++11 -O2 -Wall -I../../include \
             -DSHARPVOX_CAPI_EXPORTS -MMD -MP
 LDFLAGS  :=
@@ -17,6 +17,7 @@ LIB_SRCS := \
     $(ROOT)/src/Tables.cpp \
     $(ROOT)/src/Synthesizer.cpp \
     $(ROOT)/src/IdentityProfiles.c \
+    $(ROOT)/src/Tables.c \
     $(ROOT)/src/PitchInterpolator.cpp \
     $(ROOT)/src/AudioProcessor.cpp \
     $(ROOT)/src/SpeechRenderer.cpp \
@@ -46,7 +47,7 @@ WRAP_SRCS := \
     $(ROOT)/platform/lib/SharpVox.cpp
 
 ALL_SRCS := $(LIB_SRCS) $(WRAP_SRCS) sharpvox_capi.cpp
-OBJS     := $(addprefix $(BDIR)/, $(notdir $(patsubst %.c,%.o,$(patsubst %.cpp,%.o,$(ALL_SRCS))))) $(BDIR)/assets.o
+OBJS     := $(addprefix $(BDIR)/, $(notdir $(patsubst %.c,%.c.o,$(patsubst %.cpp,%.cpp.o,$(ALL_SRCS))))) $(BDIR)/assets.o
 
 ASSETS     ?= $(sort $(notdir $(wildcard $(ROOT)/data/assets/*)))
 ASSETS_TAR := $(BDIR)/assets.tar
@@ -61,19 +62,19 @@ $(DLL): $(OBJS)
 	$(CXX) -shared -o $@ $^ $(LDFLAGS) $(LDLIBS)
 
 # lib sources
-$(BDIR)/%.o: $(ROOT)/src/%.c
+$(BDIR)/%.c.o: $(ROOT)/src/%.c
 	@mkdir -p $(BDIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BDIR)/%.o: $(ROOT)/src/%.cpp
+$(BDIR)/%.cpp.o: $(ROOT)/src/%.cpp
 	@mkdir -p $(BDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-$(BDIR)/%.o: $(ROOT)/platform/lib/%.cpp
+$(BDIR)/%.cpp.o: $(ROOT)/platform/lib/%.cpp
 	@mkdir -p $(BDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-$(BDIR)/%.o: %.cpp
+$(BDIR)/%.cpp.o: %.cpp
 	@mkdir -p $(BDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 

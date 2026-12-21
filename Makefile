@@ -1,7 +1,7 @@
 CC       := cc
 CXX      := g++
 # -MMD -MP emits .d header dependency files so edits to include/ trigger rebuilds
-CFLAGS   := -std=c11 -O2 -Wall -Wextra -Iinclude -fPIC -MMD -MP -DBLD_SHARPVOX
+CFLAGS   := -std=c11 -ffp-contract=fast -O2 -Wall -Wextra -Iinclude -fPIC -MMD -MP -DBLD_SHARPVOX
 CXXFLAGS := -std=c++11 -O2 -Wall -Wextra -Iinclude -fPIC -MMD -MP -DBLD_SHARPVOX
 LDFLAGS  :=
 LDLIBS   := -lm
@@ -19,6 +19,7 @@ LIB_SRCS := \
     src/Tables.cpp \
     src/Synthesizer.cpp \
     src/IdentityProfiles.c \
+    src/Tables.c \
     src/PitchInterpolator.cpp \
     src/AudioProcessor.cpp \
     src/SpeechRenderer.cpp \
@@ -47,7 +48,7 @@ LIB_SRCS := \
 ASSETS_SRC := data/assets.S
 ASSETS_DEF := -DSHARPVOX_ASSETS_PATH='"$(abspath $(ASSETS_TAR))"'
 
-LIB_OBJS := $(patsubst %.c,%.o,$(patsubst %.cpp,%.o,$(LIB_SRCS))) $(ASSETS_SRC:.S=.o)
+LIB_OBJS := $(patsubst %.c,%.c.o,$(patsubst %.cpp,%.cpp.o,$(LIB_SRCS))) $(ASSETS_SRC:.S=.o)
 
 # CLI sources
 CLI_SRCS := \
@@ -140,11 +141,11 @@ $(ASSETS_SRC:.S=.o): $(ASSETS_SRC) $(ASSETS_TAR)
 platform/cli/%.o: platform/cli/%.cpp
 	$(CXX) $(CLI_CXXFLAGS) -c $< -o $@
 
-# Pattern rules: compile .c / .cpp -> .o (applies to src/, platform/lib/)
-%.o: %.c
+# Pattern rules, objects keep the source extension so a .c and .cpp of one name can coexist
+%.c.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
-%.o: %.cpp
+%.cpp.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 # Shared-library objects need -fPIC

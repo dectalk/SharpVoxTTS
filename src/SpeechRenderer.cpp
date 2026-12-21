@@ -29,11 +29,11 @@ namespace KonTalk {
 		std::memset(_klattschStep, 0, sizeof(_klattschStep));
 
 		_male			    = (voice.VoiceType == 0);
-		_envelopeListTable	    = _male ? Tables::MaleEnvelopeTable : Tables::FemaleEnvelopeTable;
-		_locusTable		    = _male ? Tables::MaleLocusTable : Tables::FemaleLocusTable;
-		_voiceAmplitudeVoicingTable = _male ? Tables::MaleAmplitudeVoicingVolumeTable
-						    : Tables::FemaleAmplitudeVoicingVolumeTable;
-		_voiceNoiseAmplitudeTable   = _male ? Tables::MaleNoiseAmplitudeTable : Tables::FemaleNoiseAmplitudeTable;
+		_envelopeListTable	    = _male ? Tables_MaleEnvelopeTable : Tables_FemaleEnvelopeTable;
+		_locusTable		    = _male ? Tables_MaleLocusTable : Tables_FemaleLocusTable;
+		_voiceAmplitudeVoicingTable = _male ? Tables_MaleAmplitudeVoicingVolumeTable
+						    : Tables_FemaleAmplitudeVoicingVolumeTable;
+		_voiceNoiseAmplitudeTable   = _male ? Tables_MaleNoiseAmplitudeTable : Tables_FemaleNoiseAmplitudeTable;
 		_nasalTargFreq		    = voice.NasalTarg;
 		_nasalBaseFreq		    = voice.NasalBase;
 		_locusOffset		    = voice.Locus;
@@ -171,7 +171,7 @@ namespace KonTalk {
 			return 0;
 		}
 		if(x < ReciprocalTableSize) {
-			return (int32_t)Tables::ReciprocalTable[x];
+			return (int32_t)Tables_ReciprocalTable[x];
 		}
 		return (int32_t)(65536L / x);
 	}
@@ -184,7 +184,7 @@ namespace KonTalk {
 		if(v < 0) {
 			return 0;
 		}
-		return Tables::LogarithmicToLinearTable[v >> 1];
+		return Tables_LogarithmicToLinearTable[v >> 1];
 	}
 
 	// Frame assembly: InsertBurst, InterpolateControls, SaveFrame
@@ -227,7 +227,7 @@ namespace KonTalk {
 	// bandwidths are the passive correlate of this source change.
 	void SpeechRenderer::InsertBurst() {
 		if((_curPhonFlags & kPlosiveF) != 0) {
-			int32_t burstDur = Tables::BurstDurationTable[Tables::Analog(_curPhon)] / kFrameTime;
+			int32_t burstDur = Tables_BurstDurationTable[Tables::Analog(_curPhon)] / kFrameTime;
 			if(_curPhon == _G_) {
 				// a weak burst loses the place cue, G reads as B or D
 				for(int32_t i = kAp2; i <= kAB; i++) {
@@ -610,7 +610,7 @@ namespace KonTalk {
 		} else if(cons == _PT_KH_) {
 			cons = _K_;
 		}
-		if(cons < 0 || cons >= Tables::FrontLocusTableLength) {
+		if(cons < 0 || cons >= Tables_kFrontLocusTableLength) {
 			return;
 		}
 
@@ -626,11 +626,11 @@ namespace KonTalk {
 		// front, middle, and back entries capture this place-vowel interaction.
 		int32_t lociIdx;
 		if(vowRank == kFrontR) {
-			lociIdx = Tables::FrontLocusTable[cons];
+			lociIdx = Tables_FrontLocusTable[cons];
 		} else if(vowRank == kMiddleR) {
-			lociIdx = Tables::MiddleLocusTable[cons];
+			lociIdx = Tables_MiddleLocusTable[cons];
 		} else {
-			lociIdx = Tables::BackLocusTable[cons];
+			lociIdx = Tables_BackLocusTable[cons];
 		}
 
 		if(lociIdx == kNoValue) {
@@ -741,7 +741,7 @@ namespace KonTalk {
 	// Values >= 0 are direct Hz targets; kNoValue (-1) means no target for this phoneme;
 	// values < kNoValue are diphthong envelope indices encoded as negative offsets.
 	int16_t SpeechRenderer::GetTargetRaw(int32_t index) {
-		int32_t	 bt   = Tables::ControlBlockTypeTable[_curBlockIndex];
+		int32_t	 bt   = Tables_ControlBlockTypeTable[_curBlockIndex];
 		int32_t	 cur  = GP(index);
 		uint32_t cf   = PF(cur);
 		int32_t	 ctrl = PC(index);
@@ -770,7 +770,7 @@ namespace KonTalk {
 							tv = _envelopeListTable[(tv & 0x7FFF) + 2];
 						}
 						if(tv == kNoValue) {
-							tv = Tables::DefaultTargetFrequenciesTable[_curBlockIndex];
+							tv = Tables_DefaultTargetFrequenciesTable[_curBlockIndex];
 						}
 					}
 				}
@@ -911,7 +911,7 @@ namespace KonTalk {
 		if(t < kNoValue) {
 			int32_t i = t & 0x7FFF;
 			t	  = _envelopeListTable[i];
-			if(Tables::ControlBlockTypeTable[_curBlockIndex] == kFreqType) {
+			if(Tables_ControlBlockTypeTable[_curBlockIndex] == kFreqType) {
 				t += (int16_t)AdjustColored(index, 0);
 			}
 		}
@@ -924,7 +924,7 @@ namespace KonTalk {
 		if(t < kNoValue) {
 			int32_t i = (t & 0x7FFF) + 2;
 			t	  = _envelopeListTable[i];
-			if(Tables::ControlBlockTypeTable[_curBlockIndex] == kFreqType) {
+			if(Tables_ControlBlockTypeTable[_curBlockIndex] == kFreqType) {
 				t += (int16_t)AdjustColored(index, 1);
 			}
 		}
@@ -961,7 +961,7 @@ namespace KonTalk {
 	// and out of adjacent phonemes is smooth.
 	void SpeechRenderer::GetDiphthongs(int32_t index) {
 		ControlBlock& cb = _cb[_curBlockIndex];
-		int32_t	      bt = Tables::ControlBlockTypeTable[_curBlockIndex];
+		int32_t	      bt = Tables_ControlBlockTypeTable[_curBlockIndex];
 
 		int16_t p1 = _envelopeListTable[index];
 		int16_t t1 = _envelopeListTable[index + 1];
@@ -1156,7 +1156,7 @@ namespace KonTalk {
 
 		for(_curBlockIndex = 0; _curBlockIndex < kNumOfBlocks; _curBlockIndex++) {
 			ControlBlock& cb = _cb[_curBlockIndex];
-			int32_t	      bt = Tables::ControlBlockTypeTable[_curBlockIndex];
+			int32_t	      bt = Tables_ControlBlockTypeTable[_curBlockIndex];
 
 			cb.prevP_END_Targ   = cb.curP_END_Targ;
 			cb.nextP_START_Targ = (int16_t)GetFirstTarget(_curPhonBufIndex + 1);
@@ -1350,7 +1350,7 @@ namespace KonTalk {
 						// slower F3 rise out of R
 						headTime = 100 / kFrameTime;
 					}
-					bool flatVowel = _curPhon >= Tables::kJapaneseBase && _curPhon < Tables::kJapaneseBase + Tables::kJapaneseCoreSize;
+					bool flatVowel = _curPhon >= Tables_kJapaneseBase && _curPhon < Tables_kJapaneseBase + Tables_kJapaneseCoreSize;
 					// Portuguese and Spanish vowels are flat too, the nasal glides PT_YN and PT_WN keep their movement
 					flatVowel = flatVowel || (_curPhon >= _PT_AA_ && _curPhon <= _PT_UWN_) || (_curPhon >= _ES_AA_ && _curPhon <= _ES_UW_);
 					// Portuguese vowels still glide fully into and out of j and w, flattening hides glide

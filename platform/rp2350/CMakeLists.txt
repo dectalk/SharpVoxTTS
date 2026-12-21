@@ -49,6 +49,7 @@ add_executable(sharptalk_demo
     ${ROOT}/src/Tables.cpp
     ${ROOT}/src/Synthesizer.cpp
     ${ROOT}/src/IdentityProfiles.c
+    ${ROOT}/src/Tables.c
     ${ROOT}/src/PitchInterpolator.cpp
     ${ROOT}/src/AudioProcessor.cpp
     ${ROOT}/src/SpeechRenderer.cpp

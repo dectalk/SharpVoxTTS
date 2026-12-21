@@ -348,10 +348,10 @@ namespace KonTalk {
 		if(ratio < 0) {
 			ratio = 0;
 		}
-		if(ratio >= (int64_t)Tables::LogarithmBase2TableLength) {
-			ratio = (int64_t)Tables::LogarithmBase2TableLength - 1;
+		if(ratio >= (int64_t)Tables_kLogarithmBase2TableLength) {
+			ratio = (int64_t)Tables_kLogarithmBase2TableLength - 1;
 		}
-		return (int16_t)(Tables::LogarithmBase2Table[ratio] + fk);
+		return (int16_t)(Tables_LogarithmBase2Table[ratio] + fk);
 	}
 
 	// Snapshots computed buffers and PitchState into a ClausePlan for minimal allocation replay.
@@ -1058,7 +1058,7 @@ namespace KonTalk {
 			   (curCtrl & (kPrimOrEmphStress | kWord_Initial_Consonant)) == 0 &&
 			   (prevFlags & kVowel1F) != 0) {
 				if(curPhon == _L_ && ((nextFlags & kVowelF) == 0 ||
-						      Tables::GetForwardRank(nextPhon) >= Tables::kBackR)) {
+						      Tables::GetForwardRank(nextPhon) >= Tables_kBackR)) {
 					targetPhon = _LX_;
 				} else if(curPhon == _R_) {
 					targetPhon = _RX_;
@@ -1401,10 +1401,10 @@ namespace KonTalk {
 				}
 			}
 			const int32_t stress = StressOf(GetCtrl2(i));
-			const int32_t sum    = Tables::VowelDuration[GetPhon2(i)][wordType][stress] +
-					    Tables::VowelDurationStress[wordType][stress][vowels == 1 ? 1 : 0] + Tables::VowelDurationBefore[before] +
-					    Tables::VowelDurationSyllable[std::min(after, (int32_t)2)][closed ? 1 : 0] + Tables::VowelDurationAfter[phrase][follow];
-			return std::exp(Tables::kVowelDurationBase + sum * 0.01);
+			const int32_t sum    = Tables_VowelDuration[GetPhon2(i)][wordType][stress] +
+					    Tables_VowelDurationStress[wordType][stress][vowels == 1 ? 1 : 0] + Tables_VowelDurationBefore[before] +
+					    Tables_VowelDurationSyllable[std::min(after, (int32_t)2)][closed ? 1 : 0] + Tables_VowelDurationAfter[phrase][follow];
+			return std::exp(Tables_kVowelDurationBase + sum * 0.01);
 		}
 
 		static const int8_t kGroup[8] = {0, 0, 1, 1, 2, 3, 4, 5};
@@ -1431,10 +1431,10 @@ namespace KonTalk {
 				break;
 			}
 		}
-		const int32_t sum = Tables::ConsonantDuration[GetPhon2(i) - _M_][place] + Tables::ConsonantDurationAfter[group][next] +
-				    Tables::ConsonantDurationBefore[group][prev] + Tables::ConsonantDurationStress[group][stressNext][stressPrev] +
-				    Tables::ConsonantDurationPhrase[phrase][rhyme ? 1 : 0][manner] + Tables::ConsonantDurationWord[wordType];
-		return std::exp(Tables::kConsonantDurationBase + sum * 0.01);
+		const int32_t sum = Tables_ConsonantDuration[GetPhon2(i) - _M_][place] + Tables_ConsonantDurationAfter[group][next] +
+				    Tables_ConsonantDurationBefore[group][prev] + Tables_ConsonantDurationStress[group][stressNext][stressPrev] +
+				    Tables_ConsonantDurationPhrase[phrase][rhyme ? 1 : 0][manner] + Tables_ConsonantDurationWord[wordType];
+		return std::exp(Tables_kConsonantDurationBase + sum * 0.01);
 	}
 
 	// intrinsic length times stress, nasality and nearness to pause
@@ -1520,7 +1520,7 @@ namespace KonTalk {
 			if(curPhon == _SIL_ && (curCtrl & kSingingDuration) == 0) {
 				int32_t tempS	= (int32_t)((curCtrl & kSilenceTypeField) >> kSilenceTypeShift);
 				int32_t durHold = tempS != 0
-						      ? Tables::BoundaryDurationTable[std::min(tempS, (int32_t)Tables::BoundaryDurationTableLength - 1)]
+						      ? Tables_BoundaryDurationTable[std::min(tempS, (int32_t)Tables_kBoundaryDurationTableLength - 1)]
 						      : 200;
 
 				if(tempS == kBND_Pause && (_phonCtrlBuf2[i - 1] & kSpanishWord) != 0) {
