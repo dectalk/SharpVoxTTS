@@ -37,7 +37,7 @@ LIB_SRCS := \
     $(ROOT)/src/JapaneseAccent.cpp \
     $(ROOT)/src/PortugueseParser.cpp \
     $(ROOT)/src/SpanishParser.cpp \
-    $(ROOT)/src/JapaneseDict.cpp \
+    $(ROOT)/src/JapaneseDict.c \
     $(ROOT)/src/JapaneseNumbers.c \
     $(ROOT)/src/PortugueseNumbers.c \
     $(ROOT)/src/RomanceNormalizer.c \
