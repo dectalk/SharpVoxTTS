@@ -16,6 +16,7 @@ namespace KonTalk {
 
 	PitchInterpolator::PitchInterpolator(const ClausePlan& plan)
 	    : _plan(plan) {
+		FujisakiPitchModel_Init(&_fuji);
 		const PitchState& s = plan.Pitch;
 
 		_nextPitchBufTime = s.NextPitchBufTime;
@@ -73,7 +74,7 @@ namespace KonTalk {
 		// clauses after a comma sit lower carrying declination across the sentence instead of recentering each clause on the same mean
 		_clauseLevel = kContinuationClauseLevel * std::min<int32_t>(s.ClauseInSentence, 2);
 
-		_fuji.Reset();
+		FujisakiPitchModel_Reset(&_fuji);
 		_punctSmooth	 = 0;
 		_f0Smooth	 = 0;
 		_f0SmoothPrime	 = true;
@@ -102,7 +103,7 @@ namespace KonTalk {
 	void PitchInterpolator::FirePhraseCommand() {
 		double amp = (double)_vpFujiPhraseAmp / k100percent;
 		if(_japanese) amp *= kJapanesePhraseScale;
-		_fuji.Phrase(amp, kPhraseLenFrames);
+		FujisakiPitchModel_Phrase(&_fuji, amp, kPhraseLenFrames);
 	}
 
 	int16_t PitchInterpolator::Step() {
@@ -241,8 +242,8 @@ namespace KonTalk {
 					}
 					_downRampStep = _rampSteps[_curRamp];
 					// Fresh phrase command; filters start from rest
-					_fuji.Reset();
-					_fuji.PrimeLevel(CommandAt(_clauseFrame + kCommandLead));
+					FujisakiPitchModel_Reset(&_fuji);
+					FujisakiPitchModel_PrimeLevel(&_fuji, CommandAt(_clauseFrame + kCommandLead));
 					FirePhraseCommand();
 					_phraseFireFrame = _clauseFrame;
 					_punctSmooth	 = 0;
@@ -272,11 +273,11 @@ namespace KonTalk {
 		}
 
 		// Fujisaki phrase + accent filter responses (nepers -> pitch units)
-		_fuji.Level(CommandAt(_clauseFrame + kCommandLead));
-		double	ySum	      = _fuji.Step();
+		FujisakiPitchModel_Level(&_fuji, CommandAt(_clauseFrame + kCommandLead));
+		double	ySum	      = FujisakiPitchModel_Step(&_fuji);
 		int32_t fujiExcursion = (int32_t)(ySum * kPitchUnitsPerNeper);
-		_dbgPhraseResp	      = (int32_t)(_fuji.PhraseResp() * kPitchUnitsPerNeper);
-		_dbgAccentResp	      = (int32_t)(_fuji.AccentResp() * kPitchUnitsPerNeper);
+		_dbgPhraseResp	      = (int32_t)(FujisakiPitchModel_PhraseResp(&_fuji) * kPitchUnitsPerNeper);
+		_dbgAccentResp	      = (int32_t)(FujisakiPitchModel_AccentResp(&_fuji) * kPitchUnitsPerNeper);
 
 		// Japanese statements fall from last stressed mora, English falls by command
 		int32_t shaping = 0;
@@ -638,7 +639,7 @@ namespace KonTalk {
 		for(int32_t f = 0; f < totalFrames; ++f) {
 			FirePitchEvents();
 			ComputeIntonationOffset(0);
-			standing[f] = _fuji.PhraseResp() * kPitchUnitsPerNeper + (_dbgBaselineOffset - (_baselineStartOffset + _baselineEndOffset) * 0.5) * rampScale;
+			standing[f] = FujisakiPitchModel_PhraseResp(&_fuji) * kPitchUnitsPerNeper + (_dbgBaselineOffset - (_baselineStartOffset + _baselineEndOffset) * 0.5) * rampScale;
 			_curPitchBufTime++;
 			_clauseFrame++;
 		}
@@ -650,7 +651,7 @@ namespace KonTalk {
 		int32_t voicedCount = 0;
 		int32_t phonIdx	    = 0;
 		RestorePitchState();
-		_fuji.PrimeLevel(CommandAt(0));
+		FujisakiPitchModel_PrimeLevel(&_fuji, CommandAt(0));
 		FirePhraseCommand();
 		for(int32_t f = 0; f < totalFrames; ++f) {
 			FirePitchEvents();
@@ -669,12 +670,12 @@ namespace KonTalk {
 		}
 		_fujiMeanOffset = voicedCount > 0 ? (int32_t)std::llround((double)sum / voicedCount) : 0;
 		RestorePitchState();
-		_fuji.PrimeLevel(CommandAt(0));
+		FujisakiPitchModel_PrimeLevel(&_fuji, CommandAt(0));
 	}
 
 	void PitchInterpolator::RestorePitchState() {
 		const PitchState& ps = _plan.Pitch;
-		_fuji.Reset();
+		FujisakiPitchModel_Reset(&_fuji);
 		_punctSmooth	  = 0;
 		_punctOffset	  = 0;
 		_curPitchBufTime  = ps.CurPitchBufTime;
@@ -722,7 +723,7 @@ namespace KonTalk {
 		if(!japanese) {
 			double phraseAmp = (double)_vpFujiPhraseAmp / k100percent;
 			if(phraseAmp > 0.0) {
-				double humpFrac = _fuji.PhraseResp() / phraseAmp;
+				double humpFrac = FujisakiPitchModel_PhraseResp(&_fuji) / phraseAmp;
 				if(humpFrac > 1.0) humpFrac = 1.0;
 				int32_t sincePhrase = _clauseFrame - _phraseFireFrame;
 				double	timeFrac    = 1.0 - (double)sincePhrase / kPhraseHumpFrames;
@@ -758,12 +759,12 @@ namespace KonTalk {
 		if(japanese) {
 			attack = dur / 4;
 			if(attack < 4) attack = 4;
-			if(attack > FujisakiPitchModel::kDefaultAccentLenFrames) {
-				attack = FujisakiPitchModel::kDefaultAccentLenFrames;
+			if(attack > FujisakiPitchModel_kDefaultAccentLenFrames) {
+				attack = FujisakiPitchModel_kDefaultAccentLenFrames;
 			}
 		}
 
-		_fuji.Accent(amp, dur, attack);
+		FujisakiPitchModel_Accent(&_fuji, amp, dur, attack);
 	}
 
 	void PitchInterpolator::Interpolate_Pitch() {

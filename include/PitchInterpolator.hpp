@@ -6,7 +6,7 @@
 #include "PhonemeDefs.h"
 #include "SynthData.h"
 #include "VoiceData.h"
-#include "FujisakiPitchModel.hpp"
+#include "FujisakiPitchModel.h"
 
 // windows builds lack M_PI
 #ifndef M_PI
@@ -184,7 +184,7 @@ namespace KonTalk {
 		// clause start deaccenting, scale early accents by (1 - scale*humpFrac) where humpFrac tracks the phrase hump, so the first word doesn't stack
 		// phrase lift + accent into a near octave spike.
 		static constexpr double	 kPhraseStartAccentScale = 0.70;
-		static constexpr int32_t kPhraseHumpFrames	 = 2 * FujisakiPitchModel::kDefaultPhraseLenFrames; // 78 = ~390 ms
+		static constexpr int32_t kPhraseHumpFrames	 = 2 * FujisakiPitchModel_kDefaultPhraseLenFrames; // 78 = ~390 ms
 
 		// Pitch units per neper: 256/ln(2) ~= 369.3 (256 units/octave)
 		static constexpr double kPitchUnitsPerNeper = 369.3246;
