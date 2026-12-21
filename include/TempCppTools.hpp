@@ -5,6 +5,7 @@
 #include "AudioProcessor.h"
 #include "KlattschParser.h"
 #include "TextCommands.h"
+#include "TextTokenizer.h"
 #include "Synthesizer.h"
 #include "SynthData.h"
 #include "VoiceData.h"
@@ -63,6 +64,14 @@ struct TempCppTools_Segments {
 // Plain or Klattsch text of a segment
 inline std::string TempCppTools_SegText(const TextCommands_Segment& seg) {
 	return seg.Text ? std::string(seg.Text, arrlenu(seg.Text)) : std::string();
+}
+
+// Tokens as a vector so the array is freed even when a sink throws
+inline std::vector<TextTokenizer_Token> TempCppTools_Tokenize(const std::string& text, bool latin) {
+	TextTokenizer_Token*		 t = TextTokenizer_Tokenize(text.data(), text.size(), latin);
+	std::vector<TextTokenizer_Token> out(t, t + arrlenu(t));
+	arrfree(t);
+	return out;
 }
 
 // Copies an stb_ds byte array into a vector and frees it, NULL gives an empty vector

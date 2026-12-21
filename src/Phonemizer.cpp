@@ -17,6 +17,7 @@
 #include "../include/EnglishNormalizer.h"
 #include "../include/EnglishSpelling.h"
 #include "../include/EnglishWords.h"
+#include "../include/TextTokenizer.h"
 #include "../include/TempCppTools.hpp"
 #include "../include/JapaneseTokenizer.h"
 #include <sstream>
@@ -59,22 +60,6 @@ namespace KonTalk {
 	static const char* const TeenNames[]  = {"10", "11", "12", "13", "14", "15", "16", "17", "18", "19"};
 	static const char* const TensNames[]  = {"", "", "20", "30", "40", "50", "60", "70", "80", "90"};
 
-	// Tokenizer  replaces the three identical static std::regex TokenRe objects.
-	// Mirrors: (\d+)|([a-zA-Z]+(?:'[a-zA-Z]+)*)|([,;:])|(\.\.\.|\.| !|\?|~)|(\s+)
-	enum class TokKind : uint8_t {
-		Digits,
-		Word,
-		ClausePunct,
-		SentPunct,
-		Space,
-		Japanese
-	};
-	struct Token {
-		TokKind	 kind;
-		uint32_t pos;
-		uint32_t len;
-	};
-
 	static void AppendJapanese(std::vector<PhonemeToken>& tokens, const std::string& span) {
 		PhonemeToken* jp;
 		if(JapaneseTokenizer_IsAvailable()) {
@@ -86,109 +71,6 @@ namespace KonTalk {
 		}
 		tokens.insert(tokens.end(), jp, jp + arrlenu(jp));
 		arrfree(jp);
-	}
-
-	static std::vector<Token> TokenizeText(const std::string& s, bool latin = false) {
-		auto letter = [&](size_t i) {
-			unsigned char c = (unsigned char)s[i];
-			return std::isalpha(c) || c == EnglishNormalizer_kSubwordJoin || (latin && (c == 0xC3 || (c & 0xC0) == 0x80));
-		};
-		std::vector<Token> out;
-		for(size_t i = 0, n = s.size(); i < n;) {
-			unsigned char c = (unsigned char)s[i];
-			if(std::isdigit(c)) {
-				size_t start = i;
-				while(i < n && std::isdigit((unsigned char)s[i])) ++i;
-				out.push_back({TokKind::Digits, (uint32_t)start, (uint32_t)(i - start)});
-			} else if(std::isalpha(c) || c == EnglishNormalizer_kSubwordJoin || (latin && c == 0xC3)) {
-				size_t start = i;
-				while(i < n && letter(i)) ++i;
-				while(i < n && s[i] == '\'' &&
-				      i + 1 < n && letter(i + 1)) {
-					++i;
-					while(i < n && letter(i)) ++i;
-				}
-				out.push_back({TokKind::Word, (uint32_t)start, (uint32_t)(i - start)});
-			} else if(c == ',' || c == ';' || c == ':') {
-				out.push_back({TokKind::ClausePunct, (uint32_t)i, 1});
-				++i;
-			} else if(c == '.' && i + 2 < n && s[i + 1] == '.' && s[i + 2] == '.') {
-				out.push_back({TokKind::SentPunct, (uint32_t)i, 3});
-				i += 3;
-			} else if(c == '.') {
-				out.push_back({TokKind::SentPunct, (uint32_t)i, 1});
-				++i;
-			} else if(c == ' ' && i + 1 < n && s[i + 1] == '!') {
-				out.push_back({TokKind::SentPunct, (uint32_t)i, 2}); // " !"
-				i += 2;
-			} else if(c == '?' || c == '~' || c == '!') {
-				out.push_back({TokKind::SentPunct, (uint32_t)i, 1});
-				++i;
-			} else if(std::isspace(c)) {
-				size_t start = i;
-				while(i < n && std::isspace((unsigned char)s[i])) ++i;
-				out.push_back({TokKind::Space, (uint32_t)start, (uint32_t)(i - start)});
-			} else if((c == 0xE3 || c == 0xE4 || c == 0xE5 ||
-				   c == 0xE6 || c == 0xE7 || c == 0xE8 ||
-				   c == 0xE9 || c == 0xF0) &&
-				  i + 2 < n) {
-				uint8_t b1 = (unsigned char)s[i + 1];
-				uint8_t b2 = (unsigned char)s[i + 2];
-				// kana, the long vowel mark and, with a dictionary, kanji
-				const bool kanji = JapaneseTokenizer_IsAvailable();
-				auto isJapanese = [kanji](uint8_t t0, uint8_t t1, uint8_t t2) -> bool {
-					if(t0 == 0xE3) {
-						if(t1 == 0x81 || t1 == 0x82) return true;		    // U+3040-U+30BF
-						if(t1 == 0x83) return t2 <= 0xB6 || t2 == 0xBC;		    // U+30C0-U+30F6, U+30FC
-						if(kanji && t1 == 0x80) return t2 >= 0x85 && t2 <= 0x87; // U+3005-U+3007
-						if(kanji && t1 >= 0x90) return true; // U+3400-U+3FFF
-					}
-					if(kanji && t0 >= 0xE4 && t0 <= 0xE9) return true; // U+4000-U+9FFF
-					return false;
-				};
-				if(b1 == 0x80 && b2 == 0x82) { // U+3002 = 。
-					out.push_back({TokKind::SentPunct, (uint32_t)i, 3});
-					i += 3;
-				} else if(b1 == 0x80 && b2 == 0x81) { // U+3001 = 、
-					out.push_back({TokKind::ClausePunct, (uint32_t)i, 3});
-					i += 3;
-				} else if(b1 == 0x83 && b2 == 0xBB) { // U+30FB = ・
-					out.push_back({TokKind::ClausePunct, (uint32_t)i, 3});
-					i += 3;
-				} else if(isJapanese(c, b1, b2)) {
-					// one token per run, the tokenizer matches words across scripts
-					size_t start = i;
-					while(i + 2 < n && isJapanese((unsigned char)s[i], (unsigned char)s[i + 1], (unsigned char)s[i + 2])) {
-						i += 3;
-					}
-					out.push_back({TokKind::Japanese, (uint32_t)start, (uint32_t)(i - start)});
-				} else {
-					++i;
-				}
-			} else {
-				++i;
-			}
-		}
-		return out;
-	}
-
-	// Map a SentPunct token string to a LastEndPunct value.
-	static int16_t SentPunctToEndPunct(const std::string& s, size_t pos, size_t len) {
-		if(len == 3) {
-			// U+3002 = 。 (Japanese period) maps to period, not ellipsis
-			if((unsigned char)s[pos] == 0xE3 &&
-			   (unsigned char)s[pos + 1] == 0x80 &&
-			   (unsigned char)s[pos + 2] == 0x82)
-				return _Period_;
-			return _Ellipsis_;
-		}
-		if(len == 1) {
-			char c = s[pos];
-			if(c == '?') return _Quest_;
-			if(c == '!') return _Exclam_;
-			if(c == '~') return _Tilde_;
-		}
-		return _Period_;
 	}
 
 	// Phonemizer constructor and methods
@@ -246,48 +128,48 @@ namespace KonTalk {
 			std::string plain	    = NormalizeForLanguage(TempCppTools_SegText(seg));
 			size_t	    start	    = 0;
 			int32_t	    wordsSinceStart = 0;
-			auto	    toks	    = TokenizeText(plain, pt);
+			auto	    toks	    = TempCppTools_Tokenize(plain, pt);
 			// clauses take the punctuation and length of the sentence they belong to
 			auto findSentence = [&](size_t k) {
 				_sentEnd	 = 0;
 				_sentWords	 = 0;
 				size_t sentStart = 0;
 				for(size_t j = k; j-- > 0;) {
-					if(toks[j].kind == TokKind::SentPunct) {
-						sentStart = toks[j].pos + toks[j].len;
+					if(toks[j].Kind == TextTokenizer_kSentPunct) {
+						sentStart = toks[j].Pos + toks[j].Len;
 						break;
 					}
-					_sentWords += toks[j].kind == TokKind::Word;
+					_sentWords += toks[j].Kind == TextTokenizer_kWord;
 				}
-				size_t clauseEnd = k < toks.size() ? toks[k].pos + toks[k].len : plain.size();
+				size_t clauseEnd = k < toks.size() ? toks[k].Pos + toks[k].Len : plain.size();
 				_aside		 = plain.find(EnglishNormalizer_kAsideMark, sentStart) < clauseEnd;
 				for(; k < toks.size(); ++k) {
-					if(toks[k].kind == TokKind::SentPunct) {
-						_sentEnd = SentPunctToEndPunct(plain, toks[k].pos, toks[k].len);
+					if(toks[k].Kind == TextTokenizer_kSentPunct) {
+						_sentEnd = TextTokenizer_EndPunct(plain.data(), &toks[k]);
 						return;
 					}
-					_sentWords += toks[k].kind == TokKind::Word;
+					_sentWords += toks[k].Kind == TextTokenizer_kWord;
 				}
 			};
 			for(size_t k = 0; k < toks.size(); ++k) {
 				const auto& t = toks[k];
-				if(t.kind == TokKind::Word || t.kind == TokKind::Digits) wordsSinceStart++;
+				if(t.Kind == TextTokenizer_kWord || t.Kind == TextTokenizer_kDigits) wordsSinceStart++;
 				// set a cap on clause length to limit how much memory is used at once
-				if(t.kind == TokKind::Space && wordsSinceStart >= kMaxClauseWords) {
-					std::string sentence = plain.substr(start, t.pos - start);
+				if(t.Kind == TextTokenizer_kSpace && wordsSinceStart >= kMaxClauseWords) {
+					std::string sentence = plain.substr(start, t.Pos - start);
 					findSentence(k);
 					auto	    tokens   = TextSegmentToPhonemes(sentence);
 					emit(std::move(tokens), LastEndPunct);
-					start		= t.pos + t.len;
+					start		= t.Pos + t.Len;
 					wordsSinceStart = 0;
 					continue;
 				}
-				if(t.kind != TokKind::SentPunct && t.kind != TokKind::ClausePunct) continue;
-				std::string sentence = plain.substr(start, (t.pos + t.len) - start);
+				if(t.Kind != TextTokenizer_kSentPunct && t.Kind != TextTokenizer_kClausePunct) continue;
+				std::string sentence = plain.substr(start, (t.Pos + t.Len) - start);
 				findSentence(k);
 				auto	    tokens   = TextSegmentToPhonemes(sentence);
 				emit(std::move(tokens), LastEndPunct);
-				start		= t.pos + t.len;
+				start		= t.Pos + t.Len;
 				wordsSinceStart = 0;
 			}
 			if(start < plain.size()) {
@@ -320,12 +202,12 @@ namespace KonTalk {
 				// eng normalizer would turn numbers and abbreviations to english words
 		const bool  pt		       = Lang == Language_Portuguese || Lang == Language_Spanish;
 		std::string normalized = NormalizeForLanguage(text);
-		auto	    toks       = TokenizeText(normalized, pt);
+		auto	    toks       = TempCppTools_Tokenize(normalized, pt);
 
 		std::vector<std::string> ctxWords;
 		for(const auto& t : toks) {
-			if(t.kind == TokKind::Word) {
-				std::string w = normalized.substr(t.pos, t.len);
+			if(t.Kind == TextTokenizer_kWord) {
+				std::string w = normalized.substr(t.Pos, t.Len);
 				for(char& c : w) {
 					c = (char)std::toupper((unsigned char)c);
 				}
@@ -348,36 +230,36 @@ namespace KonTalk {
 				spans.back().second = tokens.size();
 				open		    = false;
 			}
-			if(t.kind == TokKind::Word) {
-				std::string upper = normalized.substr(t.pos, t.len);
+			if(t.Kind == TextTokenizer_kWord) {
+				std::string upper = normalized.substr(t.Pos, t.Len);
 				spans.push_back({tokens.size(), tokens.size()});
 				caps.push_back(IsAllCaps(upper) && DictHas(upper));
 				open = true;
 			}
-			if(pt && t.kind == TokKind::Digits) {
-				const std::string number = normalized.substr(t.pos, t.len);
+			if(pt && t.Kind == TextTokenizer_kDigits) {
+				const std::string number = normalized.substr(t.Pos, t.Len);
 				if(Lang == Language_Spanish) {
 					TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, TempCppTools_TakeString(SpanishNumbers_ToWords(number.data(), number.size())));
 				} else {
 					TempCppTools_AppendWord(tokens, PortugueseParser_AppendWord, TempCppTools_TakeString(PortugueseNumbers_ToWords(number.data(), number.size())));
 				}
 				continue;
-			} else if(pt && t.kind == TokKind::Word) {
+			} else if(pt && t.Kind == TextTokenizer_kWord) {
 				if(Lang == Language_Spanish) {
-					TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, normalized.substr(t.pos, t.len));
+					TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, normalized.substr(t.Pos, t.Len));
 				} else {
-					TempCppTools_AppendWord(tokens, PortugueseParser_AppendWord, normalized.substr(t.pos, t.len));
+					TempCppTools_AppendWord(tokens, PortugueseParser_AppendWord, normalized.substr(t.Pos, t.Len));
 				}
 				wordIdx++;
-			} else if(t.kind == TokKind::Digits) {
+			} else if(t.Kind == TextTokenizer_kDigits) {
 				// too long for a cardinal, read digit by digit
-				size_t step = t.len < 16 ? t.len : 1;
-				for(uint32_t k = 0; k < t.len; k += (uint32_t)step) {
-					int64_t n = std::stoll(normalized.substr(t.pos + k, step));
+				size_t step = t.Len < 16 ? t.Len : 1;
+				for(uint32_t k = 0; k < t.Len; k += (uint32_t)step) {
+					int64_t n = std::stoll(normalized.substr(t.Pos + k, step));
 					AppendWordTokens(tokens, NumberToPhonStream(n), true);
 				}
-			} else if(t.kind == TokKind::Word) {
-				std::string word  = normalized.substr(t.pos, t.len);
+			} else if(t.Kind == TextTokenizer_kWord) {
+				std::string word  = normalized.substr(t.Pos, t.Len);
 				std::string upper = word;
 				for(char& c : upper) {
 					c = (char)std::toupper((unsigned char)c);
@@ -395,16 +277,16 @@ namespace KonTalk {
 				AppendWordTokens(tokens, stream, isContent,
 						 EnglishWords_IsPronoun(ctxWordPtrs[wordIdx]), EnglishWords_PitchWord(ctxWordPtrs.data(), ctxWordPtrs.size(), wordIdx, isContent));
 				wordIdx++;
-			} else if(t.kind == TokKind::Japanese) {
-				AppendJapanese(tokens, normalized.substr(t.pos, t.len));
-			} else if(t.kind == TokKind::ClausePunct) {
+			} else if(t.Kind == TextTokenizer_kJapanese) {
+				AppendJapanese(tokens, normalized.substr(t.Pos, t.Len));
+			} else if(t.Kind == TextTokenizer_kClausePunct) {
 				PhonemeToken tok{};
 				tok.Phon = _SIL_;
 				tok.Ctrl = kTerm_Bound | ((int64_t)kBND_Pause << kSilenceTypeShift);
 				tokens.push_back(tok);
 				LastEndPunct = _Comma_;
-			} else if(t.kind == TokKind::SentPunct) {
-				LastEndPunct = SentPunctToEndPunct(normalized, t.pos, t.len);
+			} else if(t.Kind == TextTokenizer_kSentPunct) {
+				LastEndPunct = TextTokenizer_EndPunct(normalized.data(), &t);
 			}
 		}
 
@@ -437,13 +319,13 @@ namespace KonTalk {
 
 						const bool  pt		       = Lang == Language_Portuguese || Lang == Language_Spanish;
 			std::string normalized = NormalizeForLanguage(TempCppTools_SegText(seg));
-			auto	    toks       = TokenizeText(normalized, pt);
+			auto	    toks       = TempCppTools_Tokenize(normalized, pt);
 
 			// Pre-extract word list for heteronym context resolution.
 			std::vector<std::string> ctxWords;
 			for(const auto& t : toks) {
-				if(t.kind == TokKind::Word) {
-					std::string w = normalized.substr(t.pos, t.len);
+				if(t.Kind == TextTokenizer_kWord) {
+					std::string w = normalized.substr(t.Pos, t.Len);
 					for(char& c : w) {
 						c = (char)std::toupper((unsigned char)c);
 					}
@@ -457,28 +339,28 @@ namespace KonTalk {
 			int32_t wordIdx = 0;
 
 			for(const auto& t : toks) {
-				if(pt && t.kind == TokKind::Digits) {
+				if(pt && t.Kind == TextTokenizer_kDigits) {
 					if(Lang == Language_Spanish) {
-						const std::string number = normalized.substr(t.pos, t.len);
+						const std::string number = normalized.substr(t.Pos, t.Len);
 						TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, TempCppTools_TakeString(SpanishNumbers_ToWords(number.data(), number.size())));
 					}
 					continue; // portuguese numbers are not read yet
-				} else if(pt && t.kind == TokKind::Word) {
+				} else if(pt && t.Kind == TextTokenizer_kWord) {
 					if(Lang == Language_Spanish) {
-						TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, normalized.substr(t.pos, t.len));
+						TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, normalized.substr(t.Pos, t.Len));
 					} else {
-						TempCppTools_AppendWord(tokens, PortugueseParser_AppendWord, normalized.substr(t.pos, t.len));
+						TempCppTools_AppendWord(tokens, PortugueseParser_AppendWord, normalized.substr(t.Pos, t.Len));
 					}
 					wordIdx++;
-				} else if(t.kind == TokKind::Digits) {
+				} else if(t.Kind == TextTokenizer_kDigits) {
 					// too long for a cardinal, read digit by digit
-					size_t step = t.len < 16 ? t.len : 1;
-					for(uint32_t k = 0; k < t.len; k += (uint32_t)step) {
-						int64_t n = std::stoll(normalized.substr(t.pos + k, step));
+					size_t step = t.Len < 16 ? t.Len : 1;
+					for(uint32_t k = 0; k < t.Len; k += (uint32_t)step) {
+						int64_t n = std::stoll(normalized.substr(t.Pos + k, step));
 						AppendWordTokens(tokens, NumberToPhonStream(n), true);
 					}
-				} else if(t.kind == TokKind::Word) {
-					std::string word      = normalized.substr(t.pos, t.len);
+				} else if(t.Kind == TextTokenizer_kWord) {
+					std::string word      = normalized.substr(t.Pos, t.Len);
 					bool isContent = EnglishWords_IsContent(ctxWordPtrs.data(), ctxWordPtrs.size(), wordIdx);
 					auto stream = ResolveHeteronym(ctxWordPtrs, wordIdx);
 					if(stream.empty()) {
@@ -491,16 +373,16 @@ namespace KonTalk {
 					AppendWordTokens(tokens, stream, isContent,
 							 EnglishWords_IsPronoun(ctxWordPtrs[wordIdx]), EnglishWords_PitchWord(ctxWordPtrs.data(), ctxWordPtrs.size(), wordIdx, isContent));
 					wordIdx++;
-				} else if(t.kind == TokKind::Japanese) {
-					AppendJapanese(tokens, normalized.substr(t.pos, t.len));
-				} else if(t.kind == TokKind::ClausePunct) {
+				} else if(t.Kind == TextTokenizer_kJapanese) {
+					AppendJapanese(tokens, normalized.substr(t.Pos, t.Len));
+				} else if(t.Kind == TextTokenizer_kClausePunct) {
 					PhonemeToken tok{};
 					tok.Phon = _SIL_;
 					tok.Ctrl = kTerm_Bound | ((int64_t)kBND_Pause << kSilenceTypeShift);
 					tokens.push_back(tok);
 					LastEndPunct = _Comma_;
-				} else if(t.kind == TokKind::SentPunct) {
-					LastEndPunct = SentPunctToEndPunct(normalized, t.pos, t.len);
+				} else if(t.Kind == TextTokenizer_kSentPunct) {
+					LastEndPunct = TextTokenizer_EndPunct(normalized.data(), &t);
 				}
 			}
 		}

@@ -44,6 +44,7 @@ LIB_SRCS := \
     $(ROOT)/src/EnglishNormalizer.c \
     $(ROOT)/src/EnglishWords.c \
     $(ROOT)/src/EnglishSpelling.c \
+    $(ROOT)/src/TextTokenizer.c \
     $(ROOT)/src/SpanishNumbers.c \
     $(ROOT)/src/Helpers.c \
     $(ROOT)/src/Language.c \
