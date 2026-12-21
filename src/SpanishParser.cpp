@@ -1,6 +1,6 @@
 #include "../include/SpanishParser.hpp"
 #include "../include/JapaneseParser.hpp"
-#include "../include/PhonemeDefs.hpp"
+#include "../include/PhonemeDefs.h"
 
 // Mexican Spanish letter-to-phone and stress rules, after Bonaventura, Giuliani, Garrido and Ortin (1998) with seseo and yeismo
 

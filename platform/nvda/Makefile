@@ -40,7 +40,7 @@ LIB_SRCS := \
     $(ROOT)/src/JapaneseNumbers.c \
     $(ROOT)/src/PortugueseNumbers.c \
     $(ROOT)/src/RomanceNormalizer.c \
-    $(ROOT)/src/SpanishNumbers.cpp
+    $(ROOT)/src/SpanishNumbers.c
 
 WRAP_SRCS := \
     $(ROOT)/platform/lib/SharpVox.cpp

@@ -1,7 +1,7 @@
 #include "sharpvox_wrapper.h"
 #include "TtsEngine.hpp"
 #include "AssetArchive.h"
-#include "LibraryData.hpp"
+#include "LibraryData.h"
 #include "VoicePresets.hpp"
 #include <memory>
 
@@ -13,7 +13,7 @@ void sharpvox_init(void) {
     if (s_engine) return;
 
     auto symbolsTable = [](const std::string& key, size_t& sz) -> const uint8_t* {
-        return KonTalk::LibraryData::FindSymbol(key.c_str(), sz);
+        return LibraryData_FindSymbol(key.c_str(), &sz);
     };
 
     Asset dict = Asset_Find("english.dict");

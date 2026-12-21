@@ -18,7 +18,7 @@
 
 #include "../include/LetterToSoundFlite.hpp"
 #include "../include/AssetArchive.h"
-#include "../include/PhonemeDefs.hpp"
+#include "../include/PhonemeDefs.h"
 
 #include <cstring>
 #include <string>

@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "../../include/AssetArchive.h"
-#include "../../include/LibraryData.hpp"
+#include "../../include/LibraryData.h"
 #include "../../include/TtsEngine.hpp"
 #include "../../include/VoicePresets.hpp"
 #include "../../include/JapaneseTokenizer.hpp"
@@ -377,7 +377,7 @@ int main(int argc, char* argv[]) {
         engine = new TtsEngine(voice,
             dict.data, dict.size,
             [](const std::string& key, size_t& outSize) -> const uint8_t* {
-                return LibraryData::FindSymbol(key.c_str(), outSize);
+                return LibraryData_FindSymbol(key.c_str(), &outSize);
             },
             sampleRate);
     } catch (const std::invalid_argument& ex) {

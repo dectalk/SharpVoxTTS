@@ -42,7 +42,7 @@ LIB_SRCS := \
     src/JapaneseNumbers.c \
     src/PortugueseNumbers.c \
     src/RomanceNormalizer.c \
-    src/SpanishNumbers.cpp
+    src/SpanishNumbers.c
 
 ASSETS_SRC := data/assets.S
 ASSETS_DEF := -DSHARPVOX_ASSETS_PATH='"$(abspath $(ASSETS_TAR))"'

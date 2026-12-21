@@ -1,6 +1,6 @@
 #include "../include/PortugueseParser.hpp"
 #include "../include/JapaneseParser.hpp"
-#include "../include/PhonemeDefs.hpp"
+#include "../include/PhonemeDefs.h"
 
 namespace KonTalk {
 

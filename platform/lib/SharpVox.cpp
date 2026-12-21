@@ -5,7 +5,7 @@
 
 #include "../../include/TtsEngine.hpp"
 #include "../../include/AssetArchive.h"
-#include "../../include/LibraryData.hpp"
+#include "../../include/LibraryData.h"
 #include "../../include/KlattschParser.hpp"
 #include "../../include/JapaneseTokenizer.hpp"
 
@@ -13,7 +13,7 @@ namespace KonTalk {
 
 static std::function<const uint8_t*(const std::string&, size_t&)> MakeSymbolsLookup() {
     return [](const std::string& key, size_t& outSize) -> const uint8_t* {
-        return LibraryData::FindSymbol(key.c_str(), outSize);
+        return LibraryData_FindSymbol(key.c_str(), &outSize);
     };
 }
 

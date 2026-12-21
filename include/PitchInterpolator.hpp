@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <vector>
-#include "PhonemeDefs.hpp"
+#include "PhonemeDefs.h"
 #include "SynthData.hpp"
 #include "VoiceData.hpp"
 #include "FujisakiPitchModel.hpp"
