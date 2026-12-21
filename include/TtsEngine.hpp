@@ -78,7 +78,7 @@ namespace KonTalk {
 		void ResetLookupStats() {
 			_fe.ResetStats();
 		}
-		DictReader& Dict() {
+		DictionaryReaderState* Dict() {
 			return _fe.Dict();
 		}
 

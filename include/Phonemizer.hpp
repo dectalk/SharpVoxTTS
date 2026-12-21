@@ -8,7 +8,7 @@
 #include <utility>
 #include "../include/AudioProcessor.h"
 #include "../include/SynthData.h"
-#include "../include/DictionaryReader.hpp"
+#include "../include/DictionaryReader.h"
 #include "../include/Language.hpp"
 
 namespace KonTalk {
@@ -21,8 +21,8 @@ namespace KonTalk {
 		void ResetStats() {
 			StatDict = StatLts = 0;
 		}
-		DictReader& Dict() {
-			return _dict;
+		DictionaryReaderState* Dict() {
+			return &_dict;
 		}
 
 		Phonemizer(const uint8_t* dictData, size_t dictSize,
@@ -72,7 +72,7 @@ namespace KonTalk {
 		};
 
 	    private:
-		DictReader						   _dict;
+		DictionaryReaderState					   _dict;
 		std::function<const uint8_t*(const std::string&, size_t&)> _symbols;
 
 		// For all-caps words absent from the dict, inject letter phonemes directly
@@ -87,6 +87,7 @@ namespace KonTalk {
 		void	    SetWordEffort(std::vector<PhonemeToken>& tokens, const std::vector<std::pair<size_t, size_t>>& spans,
 				  const std::vector<bool>& caps);
 		static bool IsAllCaps(const std::string& word);
+		bool	    DictHas(const std::string& word) const;
 
 		std::vector<uint8_t> WordToPhonStream(const std::string& upperWord);
 

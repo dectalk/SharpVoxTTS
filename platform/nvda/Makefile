@@ -23,9 +23,9 @@ LIB_SRCS := \
     $(ROOT)/src/SpeechRenderer.c \
     $(ROOT)/src/TtsEngine.cpp \
     $(ROOT)/src/Phonemizer.cpp \
-    $(ROOT)/src/LetterToSoundFlite.cpp \
+    $(ROOT)/src/LetterToSoundFlite.c \
     $(ROOT)/src/AssetArchive.c \
-    $(ROOT)/src/DictionaryReader.cpp \
+    $(ROOT)/src/DictionaryReader.c \
     $(ROOT)/src/LibraryDataSymbols.c \
     $(ROOT)/src/stb_ds.c \
     $(ROOT)/src/HeteronymResolver.c \

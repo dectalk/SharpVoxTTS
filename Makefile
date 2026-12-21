@@ -25,9 +25,9 @@ LIB_SRCS := \
     src/SpeechRenderer.c \
     src/TtsEngine.cpp \
     src/Phonemizer.cpp \
-    src/LetterToSoundFlite.cpp \
+    src/LetterToSoundFlite.c \
     src/AssetArchive.c \
-    src/DictionaryReader.cpp \
+    src/DictionaryReader.c \
     src/LibraryDataSymbols.c \
     src/stb_ds.c \
     src/HeteronymResolver.c \

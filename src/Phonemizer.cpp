@@ -2,8 +2,8 @@
 #include "../include/AudioProcessor.h"
 #include "../include/Tables.h"
 #include "../include/LetterToSoundNRL.hpp"
-#include "../include/LetterToSoundFlite.hpp"
-#include "../include/DictionaryReader.hpp"
+#include "../include/LetterToSoundFlite.h"
+#include "../include/DictionaryReader.h"
 #include "../include/HeteronymResolver.h"
 #include "../include/stb_ds.h"
 #include "../include/LibraryData.h"
@@ -1731,12 +1731,19 @@ namespace KonTalk {
 
 	// Phonemizer constructor and methods
 
+	bool Phonemizer::DictHas(const std::string& word) const {
+		uint8_t found[DictionaryReader_kMaxPhons];
+		return DictionaryReader_Search(&_dict, word.data(), word.size(), found) > 0;
+	}
+
 	Phonemizer::Phonemizer(const uint8_t* dictData, size_t dictSize,
 			       std::function<const uint8_t*(const std::string&, size_t&)> symbolsTable)
 	    : StatDict(0), StatLts(0),
 	      LastEndPunct(_Period_),
-	      _dict(dictData, dictSize),
-	      _symbols(std::move(symbolsTable)) {}
+	      _symbols(std::move(symbolsTable)) {
+		DictionaryReader_Init(&_dict, dictData, (int32_t)dictSize);
+		LetterToSoundFlite_Init();
+	}
 
 	void Phonemizer::TextToSentenceTokens(const std::string&							  text,
 					      const std::function<void(const std::vector<PhonemeToken>&, int16_t, bool)>& sink) {
@@ -1882,7 +1889,7 @@ namespace KonTalk {
 			if(t.kind == TokKind::Word) {
 				std::string upper = normalized.substr(t.pos, t.len);
 				spans.push_back({tokens.size(), tokens.size()});
-				caps.push_back(IsAllCaps(upper) && !_dict.Search(upper).empty());
+				caps.push_back(IsAllCaps(upper) && DictHas(upper));
 				open = true;
 			}
 			if(pt && t.kind == TokKind::Digits) {
@@ -1916,7 +1923,7 @@ namespace KonTalk {
 				auto stream = ResolveHeteronym(ctxWordPtrs, wordIdx);
 				// single capital letter is spelled, except pronoun I and a sentence-initial word with more after it
 				bool letter = word.size() == 1 && word[0] >= 'A' && word[0] <= 'Z' && word != "I" && (wordIdx > 0 || ctxWords.size() == 1);
-				if(stream.empty() && (letter || (IsAllCaps(word) && _dict.Search(upper).empty()))) {
+				if(stream.empty() && (letter || (IsAllCaps(word) && !DictHas(upper)))) {
 					stream = SpellOutAcronym(upper);
 				}
 				if(stream.empty()) {
@@ -2158,7 +2165,7 @@ namespace KonTalk {
 					whole += c;
 				}
 			}
-			if(!_dict.Search(whole).empty()) {
+			if(DictHas(whole)) {
 				return WordToPhonStream(whole);
 			}
 			std::vector<uint8_t> out;
@@ -2204,26 +2211,30 @@ namespace KonTalk {
 		}
 
 		// try dictionary directly
-		std::vector<uint8_t> phons = _dict.Search(lookupWord);
+		uint8_t		     found[DictionaryReader_kMaxPhons];
+		int32_t		     foundLen = DictionaryReader_Search(&_dict, lookupWord.data(), lookupWord.size(), found);
+		std::vector<uint8_t> phons(found, found + foundLen);
 		if(!phons.empty()) {
 			StatDict++;
 		}
 
 		// Prefer the flite LTS model over the NRL rules when available.
-		if(phons.empty() && LetterToSoundFlite::Enabled()) {
-			std::vector<uint8_t> fliteStress;
-			std::vector<uint8_t> flitePhons;
-			if(LetterToSoundFlite::Convert(upperWord, flitePhons, fliteStress)) {
+		if(phons.empty() && LetterToSoundFlite_Enabled()) {
+			uint8_t* fliteStress = NULL;
+			uint8_t* flitePhons  = NULL;
+			if(LetterToSoundFlite_Convert(upperWord.data(), upperWord.size(), &flitePhons, &fliteStress)) {
 				StatLts++;
 				// Splice OP_STRESS1 before each primary vowel, like dict output.
-				phons.reserve(flitePhons.size() + 2);
-				for(size_t i = 0; i < flitePhons.size(); i++) {
-					if(i < fliteStress.size() && fliteStress[i] == 1) {
+				phons.reserve(arrlenu(flitePhons) + 2);
+				for(size_t i = 0; i < arrlenu(flitePhons); i++) {
+					if(i < arrlenu(fliteStress) && fliteStress[i] == 1) {
 						phons.push_back(OP_STRESS1);
 					}
 					phons.push_back(flitePhons[i]);
 				}
 			}
+			arrfree(flitePhons);
+			arrfree(fliteStress);
 		}
 
 		// spell things that even FLITE.lts fail to phonemize
