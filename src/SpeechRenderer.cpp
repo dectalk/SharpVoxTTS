@@ -136,6 +136,12 @@ namespace KonTalk {
 		_prev2PhonFlags = PF(_prev2Phon);
 		_prev2PhonCtrl	= PC(index - 2);
 		_curPhonDur	= (index >= 0 && index < (int32_t)_plan->DurBuf.size()) ? _plan->DurBuf[index] : 0;
+		_nextPhonDur	= (index + 1 < (int32_t)_plan->DurBuf.size()) ? _plan->DurBuf[index + 1] : 0;
+	}
+
+	// Pause long enough to inhale, a missing pause (end of input) counts as one
+	bool SpeechRenderer::IsBreathPause(int32_t pauseFrames) {
+		return pauseFrames <= 0 || pauseFrames * kFrameTime >= kBreathPauseMs;
 	}
 
 	// Safe phoneme buffer access; returns SIL for out-of-range indices
@@ -514,15 +520,16 @@ namespace KonTalk {
 		f.Singing    = (_plan && _plan->Pitch.Singing != 0) ? 1 : 0;
 
 		// Pressure decays 0.3 dB/s of level while speaking. A pause long enough to inhale refills it, a shorter one
-		// lets the speaker rebuild it to 97%. It is released over the last 150 ms before any pause, down to 36% (Strik and Boves 1995),
-		// and stays released through the pause so the voicing tail does not jump back up.
+		// lets the speaker rebuild it to 97%. It is released over the last 150 ms before a breath pause, down to 36%
+		// (Strik and Boves 1995), only to 80% before a shorter one, and stays released through the pause.
 		if(_curPhon == _SIL_) {
-			_breath = _curPhonDur * kFrameTime >= 250 ? 1.0f : std::max(_breath, 0.97f);
+			_breath = IsBreathPause(_curPhonDur) ? 1.0f : std::max(_breath, 0.97f);
 		} else {
 			_breath *= 0.99990f;
 		}
 		int32_t left	= (_curPhonDur - _durDoneInPhon) * kFrameTime;
-		float	release = _curPhon == _SIL_ ? 0.36f : (_nextPhon == _SIL_ && left < 150) ? 1.0f - 0.64f * (1.0f - left / 150.0f) : 1.0f;
+		float	depth	= IsBreathPause(_curPhon == _SIL_ ? _curPhonDur : _nextPhonDur) ? 0.64f : 0.2f;
+		float	release = _curPhon == _SIL_ ? 1.0f - depth : (_nextPhon == _SIL_ && left < 150) ? 1.0f - depth * (1.0f - left / 150.0f) : 1.0f;
 		// stressed vowels get a 4% pressure pulse, rising and falling over about 30 ms
 		bool stressedVowel = (_curPhonFlags & kVowelF) != 0 && (_curPhonCtrl & kStressField) != 0;
 		_pulse += ((stressedVowel ? 0.04f : 0.0f) - _pulse) * 0.15f;
@@ -1719,8 +1726,9 @@ namespace KonTalk {
 					if((_prevPhonFlags & kVoicedF) != 0 && (_prevPhonFlags & kPlosFricF) == 0) {
 						// Frication onset after a voiced sonorant ramps gradually so that
 						// devoicing is not abrupt. [Klatt 1975]
+						// a short exhale into a pause too short to inhale in
 						if(_curPhon == _SIL_) {
-							_transTime  = 80 / kFrameTime;
+							_transTime  = (IsBreathPause(_curPhonDur) ? 80 : 40) / kFrameTime;
 							_transLevel = 52;
 						} else {
 							_transTime  = 45 / kFrameTime;
@@ -1850,7 +1858,8 @@ namespace KonTalk {
 				_transTime = 20 / kFrameTime;
 			}
 			if(_nextPhon == _SIL_) {
-				_transLevel = (kBW3 - bt) * 50 + cb.curP_END_Targ;
+				// glottis only opens into a breath pause, widening otherwise reads as a nasal
+				_transLevel = (IsBreathPause(_nextPhonDur) ? (kBW3 - bt) * 50 : 0) + cb.curP_END_Targ;
 				_transTime  = 50 / kFrameTime;
 			} else if(_curPhon == _SIL_) {
 				_transLevel = (kBW3 - bt) * 50 + cb.nextP_START_Targ;
@@ -1938,7 +1947,7 @@ namespace KonTalk {
 							_transLevel = 52;
 						}
 					}
-					if((_curPhonFlags & kVowelF) != 0 && _nextPhon == _SIL_) {
+					if((_curPhonFlags & kVowelF) != 0 && _nextPhon == _SIL_ && IsBreathPause(_nextPhonDur)) {
 						_transTime  = 130 / kFrameTime;
 						_transLevel = 52;
 					}

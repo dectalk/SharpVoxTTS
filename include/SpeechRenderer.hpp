@@ -103,6 +103,7 @@ namespace KonTalk {
 
 		// Current-phoneme context
 		int32_t	 _curPhon = 0, _prevPhon = 0, _nextPhon = 0, _prev2Phon = 0;
+		int32_t	 _nextPhonDur = 0;
 		float	 _breath  = 1.0f; // lung pressure, runs down while speaking and refills on a breath
 		float	 _pulse	  = 0.0f; // stress pulse on top of it
 		uint32_t _curPhonFlags = 0, _prevPhonFlags = 0, _nextPhonFlags = 0, _prev2PhonFlags = 0;
@@ -172,6 +173,7 @@ namespace KonTalk {
 #define SVX_MAX_TRANS_PCT 40
 #endif
 		static constexpr int32_t kMinTransFrames     = SVX_MIN_TRANS_FRAMES; // ramp floor: >=N frames so the delta is not stepped in one frame (click)
+		static constexpr int32_t kBreathPauseMs	     = 250; // shortest pause a speaker inhales in
 		static constexpr int32_t kMaxTransPct	     = SVX_MAX_TRANS_PCT;    // each high-rate ramp <= this pct of the phoneme so a steady core survives
 		static constexpr int32_t ReciprocalTableSize = 100;
 		static constexpr int32_t kOneHalf	     = 0x8000;
@@ -196,6 +198,8 @@ namespace KonTalk {
 		// --- Internal helpers ---
 
 		void SetPhonContext(int32_t index);
+
+		static bool IsBreathPause(int32_t pauseFrames);
 
 		// Safe phoneme buffer access; returns SIL for out-of-range indices
 		int32_t GP(int32_t i) const;
