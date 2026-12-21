@@ -9,7 +9,7 @@
 #include "../include/AudioProcessor.h"
 #include "../include/SynthData.h"
 #include "../include/DictionaryReader.h"
-#include "../include/Language.hpp"
+#include "../include/Language.h"
 
 namespace KonTalk {
 
@@ -30,7 +30,7 @@ namespace KonTalk {
 
 		int16_t LastEndPunct;
 		uint8_t BaseEffort = 50; // vocal effort for plain text, set by [:effort]
-		Language Lang = Language::English;
+		Language Lang = Language_English;
 
 		// Split text into sentence/clause chunks, invoking sink(tokens, endPunct, isLast) per chunk.
 		// Streams with one-chunk lookahead so memory is bounded by the longest sentence,

@@ -10,7 +10,7 @@
 #include "../include/SpeechRenderer.h"
 #include "../include/Synthesizer.h"
 #include "../include/TempCppTools.hpp"
-#include "../include/Language.hpp"
+#include "../include/Language.h"
 #include "../include/TextCommands.hpp"
 #include "../include/KlattschParser.hpp"
 #include "../include/Phonemizer.hpp"
@@ -137,7 +137,7 @@ namespace KonTalk {
 		TempCppTools_AudioProcessor _be;
 		SpeechRendererState _renderer;
 		TempCppTools_Synth _synth;
-		Language	   _language = Language::English;
+		Language	   _language = Language_English;
 
 		void ProcessSentenceStreaming(const std::vector<PhonemeToken>& tokens, int16_t endPunct,
 					      std::function<void(const int16_t*, int32_t)> onBuffer);

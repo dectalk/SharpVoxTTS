@@ -1783,7 +1783,7 @@ namespace KonTalk {
 
 			// Split at sentence boundaries (.!?) and clause boundaries (,;:).
 			// Each clause gets its own BackEnd.Process call so pitch resets cleanly.
-			const bool  pt		    = Lang == Language::Portuguese || Lang == Language::Spanish;
+			const bool  pt		    = Lang == Language_Portuguese || Lang == Language_Spanish;
 			std::string plain	    = NormalizeForLanguage(seg.plainText);
 			size_t	    start	    = 0;
 			int32_t	    wordsSinceStart = 0;
@@ -1859,7 +1859,7 @@ namespace KonTalk {
 		LastEndPunct = 0;
 
 				// eng normalizer would turn numbers and abbreviations to english words
-		const bool  pt		       = Lang == Language::Portuguese || Lang == Language::Spanish;
+		const bool  pt		       = Lang == Language_Portuguese || Lang == Language_Spanish;
 		std::string normalized = NormalizeForLanguage(text);
 		auto	    toks       = TokenizeText(normalized, pt);
 
@@ -1897,14 +1897,14 @@ namespace KonTalk {
 			}
 			if(pt && t.kind == TokKind::Digits) {
 				const std::string number = normalized.substr(t.pos, t.len);
-				if(Lang == Language::Spanish) {
+				if(Lang == Language_Spanish) {
 					TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, TempCppTools_TakeString(SpanishNumbers_ToWords(number.data(), number.size())));
 				} else {
 					TempCppTools_AppendWord(tokens, PortugueseParser_AppendWord, TempCppTools_TakeString(PortugueseNumbers_ToWords(number.data(), number.size())));
 				}
 				continue;
 			} else if(pt && t.kind == TokKind::Word) {
-				if(Lang == Language::Spanish) {
+				if(Lang == Language_Spanish) {
 					TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, normalized.substr(t.pos, t.len));
 				} else {
 					TempCppTools_AppendWord(tokens, PortugueseParser_AppendWord, normalized.substr(t.pos, t.len));
@@ -1981,7 +1981,7 @@ namespace KonTalk {
 				continue;
 			}
 
-						const bool  pt		       = Lang == Language::Portuguese || Lang == Language::Spanish;
+						const bool  pt		       = Lang == Language_Portuguese || Lang == Language_Spanish;
 			std::string normalized = NormalizeForLanguage(seg.plainText);
 			auto	    toks       = TokenizeText(normalized, pt);
 
@@ -2004,13 +2004,13 @@ namespace KonTalk {
 
 			for(const auto& t : toks) {
 				if(pt && t.kind == TokKind::Digits) {
-					if(Lang == Language::Spanish) {
+					if(Lang == Language_Spanish) {
 						const std::string number = normalized.substr(t.pos, t.len);
 						TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, TempCppTools_TakeString(SpanishNumbers_ToWords(number.data(), number.size())));
 					}
 					continue; // portuguese numbers are not read yet
 				} else if(pt && t.kind == TokKind::Word) {
-					if(Lang == Language::Spanish) {
+					if(Lang == Language_Spanish) {
 						TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, normalized.substr(t.pos, t.len));
 					} else {
 						TempCppTools_AppendWord(tokens, PortugueseParser_AppendWord, normalized.substr(t.pos, t.len));
@@ -2111,15 +2111,15 @@ namespace KonTalk {
 
 	std::string Phonemizer::NormalizeForLanguage(const std::string& text) const {
 		switch(Lang) {
-		case Language::Spanish: {
+		case Language_Spanish: {
 			const std::string n = TempCppTools_TakeString(RomanceNormalizer_Normalize(text.data(), text.size(), RomanceNormalizer_kSpanish));
 			return TempCppTools_TakeString(SpanishNumbers_ReplaceNumbers(n.data(), n.size()));
 		}
-		case Language::Portuguese: {
+		case Language_Portuguese: {
 			const std::string n = TempCppTools_TakeString(RomanceNormalizer_Normalize(text.data(), text.size(), RomanceNormalizer_kPortuguese));
 			return TempCppTools_TakeString(PortugueseNumbers_ReplaceNumbers(n.data(), n.size()));
 		}
-		case Language::Japanese:
+		case Language_Japanese:
 			return TempCppTools_TakeString(JapaneseNumbers_ReplaceNumbers(text.data(), text.size()));
 		default:
 			return Normalizer::Normalize(text);

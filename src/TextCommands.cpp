@@ -1,5 +1,5 @@
 #include "../include/TextCommands.hpp"
-#include "../include/Language.hpp"
+#include "../include/Language.h"
 
 #include <algorithm>
 #include <cassert>
@@ -430,7 +430,7 @@ namespace KonTalk {
 						segments.push_back(Segment(std::move(vc)));
 				} else if(cmd == "lang") {
 					Language lang;
-					if(LanguageFromCode(argStr, lang)) {
+					if(Language_FromCode(argStr.data(), argStr.size(), &lang)) {
 						FlushPlain();
 						segments.push_back(Segment(VoiceCommand(VoiceCommand::Kind::Language, (int32_t)lang)));
 					}
