@@ -319,7 +319,7 @@ void LetterToSoundFlite_Init(void) {
         return;
     }
     LetterToSoundFlite_initDone = true;
-    // a build without the asset leaves the model empty and falls back to the NRL rules
+    // a build without the asset leaves the model empty and words get spelled out
     Asset asset = Asset_Find("flite.lts");
     if(asset.data == NULL || asset.size < LetterToSoundFlite_kHeaderBytes || memcmp(asset.data, "FLT1", 4) != 0) {
         return;

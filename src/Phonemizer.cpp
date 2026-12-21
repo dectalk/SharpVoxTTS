@@ -1,7 +1,6 @@
 #include "../include/Phonemizer.hpp"
 #include "../include/AudioProcessor.h"
 #include "../include/Tables.h"
-#include "../include/LetterToSoundNRL.hpp"
 #include "../include/LetterToSoundFlite.h"
 #include "../include/DictionaryReader.h"
 #include "../include/HeteronymResolver.h"
@@ -2221,7 +2220,7 @@ namespace KonTalk {
 			StatDict++;
 		}
 
-		// Prefer the flite LTS model over the NRL rules when available.
+		// flite LTS model when the dictionary has no entry
 		if(phons.empty() && LetterToSoundFlite_Enabled()) {
 			uint8_t* fliteStress = NULL;
 			uint8_t* flitePhons  = NULL;
@@ -2241,7 +2240,6 @@ namespace KonTalk {
 		}
 
 		// spell things that even FLITE.lts fail to phonemize
-		// TODO: remove legacy NRL fallback that used to be here
 		if(phons.empty()) {
 			phons = SpellOutAcronym(upperWord);
 		}
