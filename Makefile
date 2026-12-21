@@ -37,7 +37,7 @@ LIB_SRCS := \
     src/JapaneseParser.c \
     src/JapaneseTokenizer.c \
     src/JapaneseAccent.c \
-    src/PortugueseParser.cpp \
+    src/PortugueseParser.c \
     src/SpanishParser.c \
     src/JapaneseDict.c \
     src/JapaneseNumbers.c \

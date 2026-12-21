@@ -19,7 +19,7 @@ idf_component_register(
         "${ROOT}/src/AssetArchive.c"
         "${ROOT}/src/JapaneseTokenizer.c"
         "${ROOT}/src/JapaneseAccent.c"
-        "${ROOT}/src/PortugueseParser.cpp"
+        "${ROOT}/src/PortugueseParser.c"
         "${ROOT}/src/SpanishParser.c"
         "${ROOT}/src/JapaneseDict.c"
         "${ROOT}/src/JapaneseNumbers.c"

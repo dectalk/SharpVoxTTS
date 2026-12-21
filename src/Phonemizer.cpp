@@ -10,7 +10,7 @@
 #include "../include/TextCommands.hpp"
 #include "../include/JapaneseNumbers.h"
 #include "../include/JapaneseParser.h"
-#include "../include/PortugueseParser.hpp"
+#include "../include/PortugueseParser.h"
 #include "../include/SpanishParser.h"
 #include "../include/SpanishNumbers.h"
 #include "../include/PortugueseNumbers.h"
@@ -1900,14 +1900,14 @@ namespace KonTalk {
 				if(Lang == Language::Spanish) {
 					TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, TempCppTools_TakeString(SpanishNumbers_ToWords(number.data(), number.size())));
 				} else {
-					PortugueseParser::AppendWord(tokens, TempCppTools_TakeString(PortugueseNumbers_ToWords(number.data(), number.size())));
+					TempCppTools_AppendWord(tokens, PortugueseParser_AppendWord, TempCppTools_TakeString(PortugueseNumbers_ToWords(number.data(), number.size())));
 				}
 				continue;
 			} else if(pt && t.kind == TokKind::Word) {
 				if(Lang == Language::Spanish) {
 					TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, normalized.substr(t.pos, t.len));
 				} else {
-					PortugueseParser::AppendWord(tokens, normalized.substr(t.pos, t.len));
+					TempCppTools_AppendWord(tokens, PortugueseParser_AppendWord, normalized.substr(t.pos, t.len));
 				}
 				wordIdx++;
 			} else if(t.kind == TokKind::Digits) {
@@ -2013,7 +2013,7 @@ namespace KonTalk {
 					if(Lang == Language::Spanish) {
 						TempCppTools_AppendWord(tokens, SpanishParser_AppendWord, normalized.substr(t.pos, t.len));
 					} else {
-						PortugueseParser::AppendWord(tokens, normalized.substr(t.pos, t.len));
+						TempCppTools_AppendWord(tokens, PortugueseParser_AppendWord, normalized.substr(t.pos, t.len));
 					}
 					wordIdx++;
 				} else if(t.kind == TokKind::Digits) {
