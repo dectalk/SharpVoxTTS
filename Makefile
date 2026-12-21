@@ -44,7 +44,8 @@ LIB_SRCS := \
     src/RomanceNormalizer.c \
     src/SpanishNumbers.c \
     src/Helpers.c \
-    src/VoiceData.c
+    src/VoiceData.c \
+    src/Frame.c
 
 ASSETS_SRC := data/assets.S
 ASSETS_DEF := -DSHARPVOX_ASSETS_PATH='"$(abspath $(ASSETS_TAR))"'

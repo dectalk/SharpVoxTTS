@@ -8,7 +8,7 @@
 #include "../include/SynthData.hpp"
 #include "../include/VoiceData.h"
 #include "../include/Tables.h"
-#include "../include/Frame.hpp"
+#include "../include/Frame.h"
 #include "../include/PitchInterpolator.hpp"
 
 namespace KonTalk {

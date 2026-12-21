@@ -478,6 +478,7 @@ namespace KonTalk {
 	// compressed decibel-like range and the synthesizer expects linear multipliers.
 	Frame SpeechRenderer::SaveFrame(int16_t f0) {
 		Frame f;
+		Frame_Init(&f);
 		f.F0 = f0;
 
 		int16_t curF1 = (int16_t)(_controlData[kF1] * _tractScale);
@@ -492,13 +493,13 @@ namespace KonTalk {
 			curF3 += 10;
 		}
 
-		f.F1	   = HzToPitch(curF1);
-		f.F2	   = HzToPitch(curF2);
-		f.F3	   = HzToPitch(curF3);
+		f.F1	   = Frame_HzToPitch(curF1);
+		f.F2	   = Frame_HzToPitch(curF2);
+		f.F3	   = Frame_HzToPitch(curF3);
 		f.Bw1	   = (int16_t)((_controlData[kBW1] * _voiceBWgain1) >> 16);
 		f.Bw2	   = (int16_t)((_controlData[kBW2] * _voiceBWgain2) >> 16);
 		f.Bw3	   = (int16_t)((_controlData[kBW3] * _voiceBWgain3) >> 16);
-		f.FNZ	   = HzToPitch((int16_t)(_controlData[kFNZ] * _tractScale));
+		f.FNZ	   = Frame_HzToPitch((int16_t)(_controlData[kFNZ] * _tractScale));
 		f.Av	   = (int16_t)(LogToLin(_controlData[kAV]) * _tractScale);
 		f.Af	   = LogToLin(_controlData[kAF]);
 		f.A2	   = LogToLin(_controlData[kAp2]);

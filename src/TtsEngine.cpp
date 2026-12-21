@@ -274,9 +274,9 @@ namespace KonTalk {
                 // emit the formant events
                 int32_t frameStart = clauseStart + frameIndex * _synth.SampFrameLen;
                 int32_t frameEnd = frameStart + _synth.SampFrameLen;
-                float f1 = (float)PitchToHz(frame.F1);
-                float f2 = (float)PitchToHz(frame.F2);
-                float f3 = (float)PitchToHz(frame.F3);
+                float f1 = (float)Frame_PitchToHz(frame.F1);
+                float f2 = (float)Frame_PitchToHz(frame.F2);
+                float f3 = (float)Frame_PitchToHz(frame.F3);
                 while (true) {
                     int32_t tickSample = (int32_t)(((int64_t)tickIndex * SampleRate + 30) / 60);
                     if (tickSample >= frameEnd) {

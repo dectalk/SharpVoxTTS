@@ -238,7 +238,7 @@ namespace KonTalk {
 		// Fixed subglottal resonator ~350 Hz / BW 80.
 		{
 			float A, B, C;
-			Calc_Pole_Coefficients(A, B, C, HzToPitch(350), 80);
+			Calc_Pole_Coefficients(A, B, C, Frame_HzToPitch(350), 80);
 			ToQ15(A, B, C, _sgA, _sgB, _sgC);
 		}
 
@@ -375,27 +375,27 @@ namespace KonTalk {
 		_noiseAmp = nGain / 100.0f;
 		if(bit16) _noiseAmp *= (0xCCCC / 65536.0f);
 
-		_f4cFreq = HzToPitch(f4_Freq);
+		_f4cFreq = Frame_HzToPitch(f4_Freq);
 		_f4cBW	 = f4_BW;
-		_f5cFreq = HzToPitch(f5_Freq);
+		_f5cFreq = Frame_HzToPitch(f5_Freq);
 		_f5cBW	 = f5_BW;
 		// Fixed cascade F6: Klatt 1980 higher-pole correction (4900Hz, BW 1000, NFC=6).
-		_f6cFreq = HzToPitch(4900);
+		_f6cFreq = Frame_HzToPitch(4900);
 		_f6cBW	 = 1000;
 		// Fixed cascade F7/F8: Rabiner 1968 high poles the classic 10kHz Klatt got
 		// free from phantom near-Nyquist poles, absent at 48kHz. Refills the >F6
 		// voiced envelope so vowels do not cliff above 5kHz. Nyquist-clamped below.
-		_f7cFreq       = HzToPitch(6500);
+		_f7cFreq       = Frame_HzToPitch(6500);
 		_f7cBW	       = 720;
-		_f8cFreq       = HzToPitch(7500);
+		_f8cFreq       = Frame_HzToPitch(7500);
 		_f8cBW	       = 1250;
-		_f4pFreq       = HzToPitch(f4p_Freq);
+		_f4pFreq       = Frame_HzToPitch(f4p_Freq);
 		_f4pBW	       = bw4p_BW;
-		_f5pFreq       = HzToPitch(f5p_Freq);
+		_f5pFreq       = Frame_HzToPitch(f5p_Freq);
 		_f5pBW	       = bw5p_BW;
-		_f6pFreq       = HzToPitch(f6p_Freq);
+		_f6pFreq       = Frame_HzToPitch(f6p_Freq);
 		_f6pBW	       = bw6p_BW;
-		_nasalPoleFreq = HzToPitch(nasal_Base);
+		_nasalPoleFreq = Frame_HzToPitch(nasal_Base);
 		_nasalPoleBW   = nasal_BW;
 
 		// No _noiseScale here: the pink generator's pole and tail gains already
@@ -435,7 +435,7 @@ namespace KonTalk {
 		// poles to 0.8*nyq with widened BW (S was fully silent at 8 kHz), and
 		// peak normalization keeps each branch's loudness rate-invariant.
 		auto noiseComp = [&](int16_t pitchCode, int16_t bwv, float levelDb) -> float {
-			float hz = (float)PitchToHz(pitchCode);
+			float hz = (float)Frame_PitchToHz(pitchCode);
 			return powf(10.0f, levelDb / 20.0f) * hz * sqrtf((float)M_PI / (float)bwv) / ResonatorNoiseGain(hz, (float)bwv, (float)_internalRate);
 		};
 
@@ -467,14 +467,14 @@ namespace KonTalk {
 	//  AdjFormant / NextNoise
 	int16_t Synthesizer::AdjFormant(int16_t pitch, int32_t formant) {
 		if(LarynxOffset == 0 && PharyngealAmt == 0 && LipRounding == 0) return pitch;
-		int32_t hz = PitchToHz(pitch) + LarynxOffset;
+		int32_t hz = Frame_PitchToHz(pitch) + LarynxOffset;
 		hz += formant == 1   ? PharyngealAmt - (LipRounding / 2)
 		      : formant == 2 ? -PharyngealAmt * 2 - (LipRounding * 3)
 		      : formant == 3 ? -LipRounding
 				     : 0;
 		hz = std::max(hz, (int32_t)50);
 		hz = std::min(hz, (int32_t)8000);
-		return HzToPitch((int16_t)hz);
+		return Frame_HzToPitch((int16_t)hz);
 	}
 
 	int32_t Synthesizer::NextNoise() {
@@ -511,7 +511,7 @@ namespace KonTalk {
 		if(bandWidth < voiceMinBW) bandWidth = (int16_t)voiceMinBW;
 		if(pitch < 256) pitch = 256;
 
-		float hz      = (float)PitchToHz(pitch);
+		float hz      = (float)Frame_PitchToHz(pitch);
 		float nyquist = _internalRate * 0.5f;
 		if(hz >= nyquist * 0.85f) {
 			hz	  = nyquist * 0.80f;
@@ -536,7 +536,7 @@ namespace KonTalk {
 		if(bandWidth < voiceMinBW) bandWidth = (int16_t)voiceMinBW;
 		if(pitch < 256) pitch = 256;
 
-		double hz      = (double)PitchToHz(pitch);
+		double hz      = (double)Frame_PitchToHz(pitch);
 		double nyquist = _internalRate * 0.5;
 		if(hz >= nyquist * 0.85) {
 			hz	  = nyquist * 0.80;
@@ -579,7 +579,7 @@ namespace KonTalk {
 		if(bandWidth > KMaxBandWidth) bandWidth = (int16_t)KMaxBandWidth;
 		if(pitch < 256) pitch = 256;
 
-		float hz = (float)PitchToHz(pitch);
+		float hz = (float)Frame_PitchToHz(pitch);
 		float r	 = expf(-(float)M_PI * bandWidth / _internalRate);
 		float w	 = 2.0f * (float)M_PI * hz / _internalRate;
 		Ccoeff	 = r * r;
@@ -614,7 +614,7 @@ namespace KonTalk {
 		float emphDb	  = std::max(-12.0f, std::min(12.0f, emphK * 29.0f * log10f(std::max(excess, 0.01f))));
 		float dEmphG	  = (powf(10.0f, emphDb / 20.0f) - _emphG) / SampFrameLen;
 		float dEmphComp	  = (powf(10.0f, -0.7f * emphDb / 20.0f) - _emphComp) / SampFrameLen;
-		float emphHz	  = frame.F0 > 0 ? std::max(150.0f, std::min(600.0f, 2.0f * (float)PitchToHz(frame.F0))) : 300.0f;
+		float emphHz	  = frame.F0 > 0 ? std::max(150.0f, std::min(600.0f, 2.0f * (float)Frame_PitchToHz(frame.F0))) : 300.0f;
 		float emphA	  = 1.0f - expf(-2.0f * (float)M_PI * emphHz / (float)_sampleRate);
 		int32_t tVoiceAmp = (int32_t)(frame.Av * _speechVolume * 256.0f * std::pow(levelExcess, 1.45f));
 		int32_t tFricAmp  = (int32_t)(frame.Af * _speechVolume * 4.0f * 256.0f);
@@ -843,7 +843,7 @@ namespace KonTalk {
 		if(OQStressLink != 0 && frame.Effort > 0)
 			frameTiltBias -= (frame.Effort / 100.0f) * (OQStressLink / 100.0f) * 0.275625f;
 		if(OQF0Link != 0 && frame.F0 > 0) {
-			float f0Hz  = (float)PitchToHz(frame.F0) + PitchOffsetHz;
+			float f0Hz  = (float)Frame_PitchToHz(frame.F0) + PitchOffsetHz;
 			float f0Ref = BasePitchHz > 0 ? BasePitchHz : 100.0f;
 			float ratio = std::max(0.0f, std::min(2.0f, (f0Hz - f0Ref) / f0Ref)) * 0.5f;
 			frameTiltBias += ratio * (OQF0Link / 100.0f) * 0.275625f;
@@ -864,7 +864,7 @@ namespace KonTalk {
 		// so attenuate voiced excitation above a reference pitch to avoid clipping.
 		float voiceF0Comp = 1.0f;
 		{
-			float	    f0Hz	 = (float)PitchToHz(frame.F0) + PitchOffsetHz;
+			float	    f0Hz	 = (float)Frame_PitchToHz(frame.F0) + PitchOffsetHz;
 			const float kF0CompRef	 = 220.0f; // pitch at/below which gain is unchanged
 			const float kF0CompExp	 = 0.85f;  // attenuation slope in log-pitch
 			const float kF0CompFloor = 0.40f;  // strongest attenuation allowed
@@ -880,10 +880,10 @@ namespace KonTalk {
 		_breathBankN = 0;
 		if(BreathAmt > 0) {
 			const float fs	  = (float)_sampleRate;
-			const float fz[5] = {(float)PitchToHz(AdjFormant((int16_t)(frame.F1 + _f1FreqOffset), 1)),
-					     (float)PitchToHz(AdjFormant((int16_t)(frame.F2 + _f2FreqOffset), 2)),
-					     (float)PitchToHz(AdjFormant((int16_t)(frame.F3 + _f3FreqOffset), 3)),
-					     (float)PitchToHz(_f4cFreq), (float)PitchToHz(_f5cFreq)};
+			const float fz[5] = {(float)Frame_PitchToHz(AdjFormant((int16_t)(frame.F1 + _f1FreqOffset), 1)),
+					     (float)Frame_PitchToHz(AdjFormant((int16_t)(frame.F2 + _f2FreqOffset), 2)),
+					     (float)Frame_PitchToHz(AdjFormant((int16_t)(frame.F3 + _f3FreqOffset), 3)),
+					     (float)Frame_PitchToHz(_f4cFreq), (float)Frame_PitchToHz(_f5cFreq)};
 			const float bz[5] = {(float)frame.Bw1, (float)frame.Bw2, (float)frame.Bw3, (float)_f4cBW, (float)_f5cBW};
 			float	    gain  = kBreathHighGain;
 			for(int k = 0; k < 5; ++k, gain *= kBreathHighDecay) {
@@ -959,7 +959,7 @@ namespace KonTalk {
 			// vibratoHz = (vibDepth_q8/256) * (sinVib/32768) = vibDepth_q8*sinVib >> 23
 			int32_t vibratoHz = (int32_t)((int64_t)_vibDepth_q8 * sinVib >> 23);
 
-			int32_t effF0Hz = (int32_t)PitchToHz(frame.F0) + PitchOffsetHz + vibratoHz;
+			int32_t effF0Hz = (int32_t)Frame_PitchToHz(frame.F0) + PitchOffsetHz + vibratoHz;
 			if(effF0Hz < 20) effF0Hz = 20;
 
 			// glottal rate uses fractional Hz from the pitch code
@@ -984,7 +984,7 @@ namespace KonTalk {
 			_glotPhaseInc = (int32_t)(f0Hz * (float)(1 << 24) / (float)_sampleRate);
 
 			if(VoiceChorus != 0) {
-				int32_t cF0Hz = (int32_t)PitchToHz((int16_t)(frame.F0 + VoiceChorus)) + PitchOffsetHz + vibratoHz;
+				int32_t cF0Hz = (int32_t)Frame_PitchToHz((int16_t)(frame.F0 + VoiceChorus)) + PitchOffsetHz + vibratoHz;
 				if(cF0Hz < 20) cF0Hz = 20;
 				_chorusPhaseInc = (int32_t)((int64_t)cF0Hz * _phaseIncPerHz_q4 >> 4);
 			}

@@ -42,7 +42,8 @@ LIB_SRCS := \
     $(ROOT)/src/RomanceNormalizer.c \
     $(ROOT)/src/SpanishNumbers.c \
     $(ROOT)/src/Helpers.c \
-    $(ROOT)/src/VoiceData.c
+    $(ROOT)/src/VoiceData.c \
+    $(ROOT)/src/Frame.c
 
 WRAP_SRCS := \
     $(ROOT)/platform/lib/SharpVox.cpp
