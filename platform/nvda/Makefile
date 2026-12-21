@@ -30,7 +30,7 @@ LIB_SRCS := \
     $(ROOT)/src/stb_ds.c \
     $(ROOT)/src/HeteronymResolver.c \
     $(ROOT)/src/TextCommands.cpp \
-    $(ROOT)/src/KlattschParser.cpp \
+    $(ROOT)/src/KlattschParser.c \
     $(ROOT)/src/VoicePresets.c \
     $(ROOT)/src/JapaneseParser.c \
     $(ROOT)/src/JapaneseTokenizer.c \

@@ -2,7 +2,7 @@
 #include "../include/TtsEngine.hpp"
 #include "../include/AudioProcessor.h"
 #include "../include/SpeechRenderer.h"
-#include "../include/KlattschParser.hpp"
+#include "../include/KlattschParser.h"
 #include "../include/TextCommands.hpp"
 #include "../include/Phonemizer.hpp"
 #include "../include/VoiceData.h"
@@ -39,13 +39,13 @@ namespace KonTalk {
 	      _be(voice),
 	      _synth(sampleRate) {
 		SpeechRenderer_Init(&_renderer, &voice);
+		KlattschParser_Init(&_klattsch);
 		RebuildPipeline();
 	}
 
 	std::vector<std::string> TtsEngine::PhonemizeWord(const std::string& word) {
 		std::vector<std::string> result;
 		const Language		 savedLang = _language;
-		const auto&		 names	   = KlattschParser::GetPhonemeNamesTable();
 		for(const auto& seg : EmbeddedCmd::ParseSegments(word, &_klattsch)) {
 			if(seg.IsCommand()) {
 				if(seg.cmd.Type == EmbeddedCmd::VoiceCommand::Kind::Language) {
@@ -58,11 +58,11 @@ namespace KonTalk {
 			}
 			_fe.TextToSentenceTokens(seg.plainText, [&](const std::vector<PhonemeToken>& tokens, int16_t, bool) {
 				for(const auto& tok : tokens) {
-					const auto it = names.find(tok.Phon);
-					if(tok.Phon == _SIL_ || it == names.end()) {
+					const char* name = KlattschParser_PhonemeName(tok.Phon);
+					if(tok.Phon == _SIL_ || name == NULL) {
 						continue;
 					}
-					std::string nameStr = it->second;
+					std::string nameStr = name;
 					for(char& c : nameStr) {
 						c = (char)std::tolower((unsigned char)c);
 					}
@@ -115,7 +115,7 @@ namespace KonTalk {
 			int16_t			  endPunct = 0;
 
 			if(seg.IsKlattsch()) {
-				tokens = _klattsch.CompileToTokens(KlattschParser::Tokenize(seg.klattschText));
+				tokens = TempCppTools_CompileKlattsch(&_klattsch, seg.klattschText);
 			} else if(seg.IsSinging()) {
 				TempCppTools_ClausePlan plan;
 				AudioProcessor_ProcessSinging(&_be.s, seg.singing.data(), (int32_t)seg.singing.size(), &plan.p);
@@ -151,7 +151,7 @@ namespace KonTalk {
 		auto cb = [onBuffer, userdata](const int16_t* buf, int32_t len) {
 			onBuffer(buf, len, userdata);
 		};
-		_klattsch.Reset(_voice);
+		KlattschParser_ResetVoice(&_klattsch, &_voice);
 		auto   segments	   = EmbeddedCmd::ParseSegments(text, &_klattsch);
 		size_t lastContent = segments.size();
 		for(size_t i = segments.size(); i-- > 0;)
@@ -169,7 +169,7 @@ namespace KonTalk {
 				continue;
 			}
 			if(seg.IsKlattsch()) {
-				auto tokens = _klattsch.CompileToTokens(KlattschParser::Tokenize(seg.klattschText));
+				auto tokens = TempCppTools_CompileKlattsch(&_klattsch, seg.klattschText);
 				if(!tokens.empty()) {
 					ProcessSentenceStreaming(tokens, 0, cb);
 				}
@@ -329,7 +329,7 @@ namespace KonTalk {
 			}
 		};
 
-		_klattsch.Reset(_voice);
+		KlattschParser_ResetVoice(&_klattsch, &_voice);
 		auto   segments	   = EmbeddedCmd::ParseSegments(text, &_klattsch);
 		size_t lastContent = segments.size();
 		for(size_t i = segments.size(); i-- > 0;)
@@ -360,7 +360,7 @@ namespace KonTalk {
 			}
 
 			if(seg.IsKlattsch()) {
-				auto tokens = _klattsch.CompileToTokens(KlattschParser::Tokenize(seg.klattschText));
+				auto tokens = TempCppTools_CompileKlattsch(&_klattsch, seg.klattschText);
 				if(!tokens.empty()) {
 					TempCppTools_ClausePlan plan;
 					AudioProcessor_Process(&_be.s, tokens.data(), (int32_t)tokens.size(), 0, &plan.p);
@@ -445,13 +445,13 @@ namespace KonTalk {
 			case EmbeddedCmd::VoiceCommand::Kind::Rate:
 				_voice.Rate = (int16_t)clamp11<int32_t>(cmd.Value, 40, 600);
 				_be	    = TempCppTools_AudioProcessor(_voice);
-				_klattsch.Reset(_voice);
+				KlattschParser_ResetVoice(&_klattsch, &_voice);
 				break;
 			case EmbeddedCmd::VoiceCommand::Kind::Pitch:
 				_voice.PitchHz	   = (int16_t)clamp11<int32_t>(cmd.Value, 40, 500);
 				_be		   = TempCppTools_AudioProcessor(_voice);
 				_synth.s.BasePitchHz = _voice.PitchHz;
-				_klattsch.Reset(_voice);
+				KlattschParser_ResetVoice(&_klattsch, &_voice);
 				break;
 			case EmbeddedCmd::VoiceCommand::Kind::Volume:
 				_voice.VGain = (int16_t)clamp11<int32_t>(cmd.Value, 0, 100);
@@ -463,7 +463,7 @@ namespace KonTalk {
 			case EmbeddedCmd::VoiceCommand::Kind::Voice:
 				if(VoicePresets_TryGet(cmd.VoiceName.c_str(), &_voice)) {
 					RebuildPipeline();
-					_klattsch.Reset(_voice);
+					KlattschParser_ResetVoice(&_klattsch, &_voice);
 				}
 				break;
 			case EmbeddedCmd::VoiceCommand::Kind::Tone:
@@ -479,7 +479,7 @@ namespace KonTalk {
 					changed |= VoicePresets_SetParam(&_voice, p.first.c_str(), p.second);
 				if(changed) {
 					RebuildPipeline();
-					_klattsch.Reset(_voice);
+					KlattschParser_ResetVoice(&_klattsch, &_voice);
 				}
 				break;
 			}

@@ -6,7 +6,7 @@
 #include "../../include/TtsEngine.hpp"
 #include "../../include/AssetArchive.h"
 #include "../../include/LibraryData.h"
-#include "../../include/KlattschParser.hpp"
+#include "../../include/KlattschParser.h"
 #include "../../include/JapaneseTokenizer.h"
 
 namespace KonTalk {
@@ -295,9 +295,7 @@ void SharpVoxSpeaker::ApplyVoiceData(const VoiceData& v) {
 }
 
 const char* SharpVoxSpeaker::PhonemeName(int16_t phoneme) {
-    static const auto& names = KlattschParser::GetPhonemeNamesTable();
-    auto it = names.find(phoneme);
-    return it == names.end() ? nullptr : it->second.c_str();
+    return KlattschParser_PhonemeName(phoneme);
 }
 
 }  // namespace KonTalk

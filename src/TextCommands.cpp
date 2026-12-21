@@ -14,7 +14,7 @@
 // PhonemeToken, phoneme-ID constants, and ctrl-flag constants all come from tts_engine.h.
 #include "../include/TtsEngine.hpp"
 #include "../include/Tables.h"
-#include "../include/KlattschParser.hpp"
+#include "../include/KlattschParser.h"
 #include "../include/JapaneseParser.h"
 #include "../include/Helpers.h"
 
@@ -344,7 +344,7 @@ namespace KonTalk {
 	// Parse text into a list of Segments, handling [:rate N], [:pitch N],
 	// [:voice NAME], [:sing], [:talk], [:klattsch on/off], and [phoneme<dur,note> ...] singing blocks.
 	std::vector<EmbeddedCmd::Segment> EmbeddedCmd::ParseSegments(const std::string& text,
-								     KlattschParser*	klattsch) {
+								     KlattschParserState* klattsch) {
 		std::vector<Segment> segments;
 
 		std::string plain;
@@ -403,7 +403,7 @@ namespace KonTalk {
 					FlushPlain();
 					if(argStr == "on") {
 						klattschMode = true;
-						if(klattsch) klattsch->Reset();
+						if(klattsch) KlattschParser_Reset(klattsch);
 					} else if(argStr == "off") {
 						klattschMode = false;
 					}

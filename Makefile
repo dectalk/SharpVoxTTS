@@ -32,7 +32,7 @@ LIB_SRCS := \
     src/stb_ds.c \
     src/HeteronymResolver.c \
     src/TextCommands.cpp \
-    src/KlattschParser.cpp \
+    src/KlattschParser.c \
     src/VoicePresets.c \
     src/JapaneseParser.c \
     src/JapaneseTokenizer.c \

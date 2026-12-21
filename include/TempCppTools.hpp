@@ -3,6 +3,7 @@
 
 // C++ helpers for code not yet ported to C, removed once their callers are C
 #include "AudioProcessor.h"
+#include "KlattschParser.h"
 #include "Synthesizer.h"
 #include "SynthData.h"
 #include "VoiceData.h"
@@ -22,6 +23,16 @@ inline void TempCppTools_AppendWord(std::vector<PhonemeToken>& tokens, void (*ap
 	append(&tmp, word.data(), word.size());
 	tokens.insert(tokens.end(), tmp + had, tmp + arrlenu(tmp));
 	arrfree(tmp);
+}
+
+// Tokenizes and compiles a Klattsch block into a vector
+inline std::vector<PhonemeToken> TempCppTools_CompileKlattsch(KlattschParserState* s, const std::string& text) {
+	KlattschParser_Token*	  toks = KlattschParser_Tokenize(text.data(), text.size());
+	PhonemeToken*		  phon = KlattschParser_CompileToTokens(s, toks, arrlenu(toks));
+	std::vector<PhonemeToken> out(phon, phon + arrlenu(phon));
+	arrfree(toks);
+	arrfree(phon);
+	return out;
 }
 
 // Copies an stb_ds char array into a string and frees it, NULL gives an empty string

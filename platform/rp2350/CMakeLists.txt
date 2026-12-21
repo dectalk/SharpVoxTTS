@@ -77,7 +77,7 @@ add_executable(sharptalk_demo
     ${ROOT}/src/stb_ds.c
     ${ROOT}/src/HeteronymResolver.c
     ${ROOT}/src/TextCommands.cpp
-    ${ROOT}/src/KlattschParser.cpp
+    ${ROOT}/src/KlattschParser.c
     ${ROOT}/src/VoicePresets.c
 )
 

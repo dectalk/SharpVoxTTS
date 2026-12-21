@@ -12,7 +12,7 @@
 #include "../include/TempCppTools.hpp"
 #include "../include/Language.h"
 #include "../include/TextCommands.hpp"
-#include "../include/KlattschParser.hpp"
+#include "../include/KlattschParser.h"
 #include "../include/Phonemizer.hpp"
 #include "../include/VoiceData.h"
 #include "../include/SynthData.h"
@@ -133,7 +133,7 @@ namespace KonTalk {
 	    private:
 		Phonemizer	   _fe;
 		VoiceData	   _voice;
-		KlattschParser	   _klattsch;
+		KlattschParserState _klattsch;
 		TempCppTools_AudioProcessor _be;
 		SpeechRendererState _renderer;
 		TempCppTools_Synth _synth;

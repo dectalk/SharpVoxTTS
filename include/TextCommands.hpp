@@ -2,13 +2,13 @@
 #define SHARPVOX_TEXT_COMMANDS_H
 
 #include "AudioProcessor.h"
+#include "KlattschParser.h"
 #include <cstdint>
 #include <string>
 #include <vector>
 
 namespace KonTalk {
 
-	class KlattschParser;
 
 	class EmbeddedCmd {
 	    public:
@@ -88,7 +88,7 @@ namespace KonTalk {
 		// [:sing], [:talk], [:klattsch on/off], and [phoneme<dur,note> ...] singing blocks.
 		// If klattsch is given, [:klattsch on] resets its directive state to defaults.
 		static std::vector<Segment> ParseSegments(const std::string& text,
-							  KlattschParser*    klattsch = nullptr);
+							  KlattschParserState* klattsch = nullptr);
 
 		// Parse text, returning plain text and optionally singing tokens.
 		static std::string Parse(const std::string&	    text,
