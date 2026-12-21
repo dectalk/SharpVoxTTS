@@ -11,6 +11,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+// Singing note fields stop growing at the cap, so long digit runs cannot overflow
+#define TextCommands_kMaxNoteMs 100000
+#define TextCommands_kMaxNoteValue 32767
+
+static int32_t TextCommands_AddDigit(int32_t value, char digit, int32_t cap) {
+	value = value * 10 + (digit - '0');
+	return value > cap ? cap : value;
+}
+
 // helper for manual stoi checks ig
 static bool TextCommands_IsSmallInt(const char* s, size_t n) {
 	size_t d = (n > 0 && s[0] == '-') ? 1 : 0;
@@ -601,7 +610,7 @@ TextCommands_Segment* TextCommands_ParseSegments(const char* text, size_t textLe
 					hasNote = true;
 					i++;
 					while(i < len && isdigit((unsigned char)text[i])) {
-						dur = dur * 10 + (text[i++] - '0');
+						dur = TextCommands_AddDigit(dur, text[i++], TextCommands_kMaxNoteMs);
 					}
 					if(i < len && text[i] == ',') {
 						i++;
@@ -626,7 +635,7 @@ TextCommands_Segment* TextCommands_ParseSegments(const char* text, size_t textLe
 						} else {
 							int32_t value = 0;
 							while(i < len && isdigit((unsigned char)text[i])) {
-								value = value * 10 + (text[i++] - '0');
+								value = TextCommands_AddDigit(value, text[i++], TextCommands_kMaxNoteValue);
 							}
 							if(value >= 38) {
 								note = value;

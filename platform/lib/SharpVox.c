@@ -266,10 +266,10 @@ const SharpVoxSpeaker_FormantEvent* SharpVoxSpeaker_FormantEvents(const SharpVox
 }
 
 void SharpVoxSpeaker_SetVoice(SharpVoxSpeakerState* s, VoiceData voice) {
-	voice.Rate    = (int16_t)s->Rate;
-	voice.PitchHz = (int16_t)s->PitchHz;
-	// a copy was assigned here before the port, so the voice never reached the engine
-	(void)voice;
+	voice.Rate	      = (int16_t)s->Rate;
+	voice.PitchHz	      = (int16_t)s->PitchHz;
+	s->_engine.SampleRate = s->SampleRate;
+	TtsEngine_SetVoice(&s->_engine, &voice);
 }
 
 void SharpVoxSpeaker_ApplyVoice(SharpVoxSpeakerState* s) {

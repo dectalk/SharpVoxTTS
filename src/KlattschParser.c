@@ -454,7 +454,7 @@ static bool KlattschParser_TryParseFloat(const char* s, size_t offset, size_t le
 	sub[length] = 0;
 	char* end   = NULL;
 	float v	    = strtof(sub, &end);
-	bool  ok    = end == sub + length;
+	bool  ok    = end == sub + length && isfinite(v);
 	free(sub);
 	if(!ok) {
 		return false;
@@ -756,8 +756,21 @@ KlattschParser_Token* KlattschParser_Tokenize(const char* rawInput, size_t rawLe
 	return tokens;
 }
 
+// Float to integer casts of out of range values are undefined, so clamp first
+static int16_t KlattschParser_ToNote(float hz) {
+	return (int16_t)(hz < -32767.0f ? -32767.0f : hz > 32767.0f ? 32767.0f : hz);
+}
+
+// Longer phonemes overflow the renderer's fixed point timing, so cap at 100 s
+#define KlattschParser_kMaxMs 100000.0f
+
+static int32_t KlattschParser_ToMs(float ms) {
+	return (int32_t)(ms < 0.0f ? 0.0f : ms > KlattschParser_kMaxMs ? KlattschParser_kMaxMs : ms);
+}
+
 static uint8_t KlattschParser_ClampByte(float v, float lo, float hi) {
-	if(v < lo) {
+	// NaN fails every comparison, so test for in range rather than below
+	if(!(v >= lo)) {
 		v = lo;
 	}
 	if(v > hi) {
@@ -787,14 +800,14 @@ static void KlattschParser_EmitPhoneme(KlattschParserState* s, const KlattschPar
 	// Positive note (IIR settle) for stable-pitch phonemes, snaps to target fast,
 	// avoids linear portamento glide from stale TTS pitch at block start.
 	// Negative note (portamento) for pitch-delta phonemes, linear glide to endF0.
-	int16_t note = (t->PitchDelta != 0.0f) ? (int16_t)(-endF0) : (int16_t)(startF0);
+	int16_t note = (t->PitchDelta != 0.0f) ? KlattschParser_ToNote(-endF0) : KlattschParser_ToNote(startF0);
 
 	PhonemeToken tok;
 	memset(&tok, 0, sizeof(tok));
 	tok.Phon       = t->Phon;
 	tok.Ctrl       = ctrl;
 	tok.UserNote   = note;
-	tok.UserDur    = (int32_t)(5.0f < durationMs ? durationMs : 5.0f);
+	tok.UserDur    = KlattschParser_ToMs(5.0f < durationMs ? durationMs : 5.0f);
 	tok.Aspiration = KlattschParser_ClampByte(s->_curAsp * 100.0f, 0.0f, 100.0f);
 	tok.Tilt       = KlattschParser_ClampByte(s->_curTilt * 100.0f, 0.0f, 100.0f);
 	tok.Effort     = KlattschParser_ClampByte(s->_curEffort * 100.0f, 1.0f, 100.0f);
@@ -856,7 +869,7 @@ static void KlattschParser_PushSilence(PhonemeToken** result, int64_t ctrl, int3
 	silTok.Phon	= _SIL_;
 	silTok.Ctrl	= ctrl;
 	silTok.UserDur	= ms;
-	silTok.UserNote = (int16_t)(-f0);
+	silTok.UserNote = KlattschParser_ToNote(-f0);
 	arrput(*result, silTok);
 }
 
@@ -884,7 +897,7 @@ PhonemeToken* KlattschParser_CompileToTokens(KlattschParserState* s, const Klatt
 		}
 		if(t->Type == KlattschParser_kPauseTok) {
 			KlattschParser_FlushSyllable(s, &syllableQueue, &inSyllable, &result);
-			KlattschParser_PushSilence(&result, kSingingPhon | kSingingDuration | kWord_End, (int32_t)(t->Ms), s->_curF0);
+			KlattschParser_PushSilence(&result, kSingingPhon | kSingingDuration | kWord_End, KlattschParser_ToMs(t->Ms), s->_curF0);
 			continue;
 		}
 		if(t->Type == KlattschParser_kDirective) {
@@ -921,7 +934,7 @@ PhonemeToken* KlattschParser_CompileToTokens(KlattschParserState* s, const Klatt
 					KlattschParser_Apply(&s->_curEffort, t, 0.5f);
 					break;
 				case KlattschParser_kPause:
-					KlattschParser_PushSilence(&result, kSingingPhon | kSingingDuration | kWord_End, (int32_t)fabsf(t->Value), s->_curF0);
+					KlattschParser_PushSilence(&result, kSingingPhon | kSingingDuration | kWord_End, KlattschParser_ToMs(fabsf(t->Value)), s->_curF0);
 					break;
 				default:
 					break;

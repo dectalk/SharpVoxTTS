@@ -126,6 +126,8 @@ static void AudioProcessor_FillPitchBuf(AudioProcessorState* s);
 static void AudioProcessor_StorePitchEvent(AudioProcessorState* s, int16_t amplitude, int32_t duration, int16_t time, int16_t flags);
 static void AudioProcessor_StartNewPitchClause(AudioProcessorState* s);
 static void AudioProcessor_StretchLastWordForTilde(AudioProcessorState* s);
+static void AudioProcessor_InsertSlot(AudioProcessorState* s, int32_t at);
+static void AudioProcessor_CopyKlattsch(AudioProcessorState* s, int32_t dst, int32_t src);
 static void AudioProcessor_InsertPlosiveRelease(AudioProcessorState* s);
 static void AudioProcessor_InsertClusterVowel(AudioProcessorState* s);
 
@@ -1610,7 +1612,8 @@ static double AudioProcessor_EnglishDurationMs(AudioProcessorState* s, int32_t i
             break;
         }
     }
-    const int32_t sum = Tables_ConsonantDuration[AudioProcessor_GetPhon2(s, i) - _M_][place] + Tables_ConsonantDurationAfter[group][next] +
+    // Row from the English analog, as MannerOf uses, so Spanish consonants stay inside the table
+    const int32_t sum = Tables_ConsonantDuration[Tables_Analog(AudioProcessor_GetPhon2(s, i)) - _M_][place] + Tables_ConsonantDurationAfter[group][next] +
                 Tables_ConsonantDurationBefore[group][prev] + Tables_ConsonantDurationStress[group][stressNext][stressPrev] +
                 Tables_ConsonantDurationPhrase[phrase][rhyme ? 1 : 0][manner] + Tables_ConsonantDurationWord[wordType];
     return exp(Tables_kConsonantDurationBase + sum * 0.01);
@@ -2385,6 +2388,37 @@ static void AudioProcessor_StretchLastWordForTilde(AudioProcessorState* s) {
     }
 }
 
+// Opens slot at in every per-phoneme buffer by shifting the rest one place right
+static void AudioProcessor_InsertSlot(AudioProcessorState* s, int32_t at) {
+    for(int32_t k = s->_phonBuf2InIndex; k > at; k--) {
+        s->_phonBuf2[k]	      = s->_phonBuf2[k - 1];
+        s->_phonCtrlBuf2[k]   = s->_phonCtrlBuf2[k - 1];
+        s->_durBuf[k]	      = s->_durBuf[k - 1];
+        s->_userPitchBuf2[k]  = s->_userPitchBuf2[k - 1];
+        s->_userDurBuf2[k]    = s->_userDurBuf2[k - 1];
+        s->_userNoteBuf2[k]   = s->_userNoteBuf2[k - 1];
+        s->_userRateBuf2[k]   = s->_userRateBuf2[k - 1];
+        s->_aspirationBuf2[k] = s->_aspirationBuf2[k - 1];
+        s->_tiltBuf2[k]	      = s->_tiltBuf2[k - 1];
+        s->_effortBuf2[k]     = s->_effortBuf2[k - 1];
+        s->_vibDepthBuf2[k]   = s->_vibDepthBuf2[k - 1];
+        s->_vibRateBuf2[k]    = s->_vibRateBuf2[k - 1];
+        s->_tremDepthBuf2[k]  = s->_tremDepthBuf2[k - 1];
+        s->_tremRateBuf2[k]   = s->_tremRateBuf2[k - 1];
+    }
+    s->_phonBuf2InIndex++;
+}
+
+static void AudioProcessor_CopyKlattsch(AudioProcessorState* s, int32_t dst, int32_t src) {
+    s->_aspirationBuf2[dst] = s->_aspirationBuf2[src];
+    s->_tiltBuf2[dst]	    = s->_tiltBuf2[src];
+    s->_effortBuf2[dst]	    = s->_effortBuf2[src];
+    s->_vibDepthBuf2[dst]   = s->_vibDepthBuf2[src];
+    s->_vibRateBuf2[dst]    = s->_vibRateBuf2[src];
+    s->_tremDepthBuf2[dst]  = s->_tremDepthBuf2[src];
+    s->_tremRateBuf2[dst]   = s->_tremRateBuf2[src];
+}
+
 static void AudioProcessor_InsertPlosiveRelease(AudioProcessorState* s) {
     if(s->_singing) {
         return;
@@ -2404,16 +2438,7 @@ static void AudioProcessor_InsertPlosiveRelease(AudioProcessorState* s) {
             break;
         }
 
-        for(int32_t k = s->_phonBuf2InIndex; k > i + 1; k--) {
-            s->_phonBuf2[k]	  = s->_phonBuf2[k - 1];
-            s->_phonCtrlBuf2[k]  = s->_phonCtrlBuf2[k - 1];
-            s->_durBuf[k]	  = s->_durBuf[k - 1];
-            s->_userPitchBuf2[k] = s->_userPitchBuf2[k - 1];
-            s->_userDurBuf2[k]	  = s->_userDurBuf2[k - 1];
-            s->_userNoteBuf2[k]  = s->_userNoteBuf2[k - 1];
-            s->_userRateBuf2[k]  = s->_userRateBuf2[k - 1];
-        }
-        s->_phonBuf2InIndex++;
+        AudioProcessor_InsertSlot(s, i + 1);
 
         int16_t	 prevPhon     = i > 0 ? s->_phonBuf2[i - 1] : (int16_t)(_SIL_);
         uint32_t prevFlags    = Tables_GetFeatureFlags(prevPhon);
@@ -2425,6 +2450,7 @@ static void AudioProcessor_InsertPlosiveRelease(AudioProcessorState* s) {
         s->_userDurBuf2[i + 1]   = AudioProcessor_kDur_One;
         s->_userNoteBuf2[i + 1]  = 0;
         s->_userRateBuf2[i + 1]  = 0;
+        AudioProcessor_CopyKlattsch(s, i + 1, i);
 
         i++;
     }
@@ -2448,16 +2474,7 @@ static void AudioProcessor_InsertClusterVowel(AudioProcessorState* s) {
         if((Tables_GetFeatureFlags(vow) & kVowelF) == 0 || s->_phonBuf2InIndex >= s->_phonBuf2Limit) {
             continue;
         }
-        for(int32_t k = s->_phonBuf2InIndex; k > i + 1; k--) {
-            s->_phonBuf2[k]	  = s->_phonBuf2[k - 1];
-            s->_phonCtrlBuf2[k]  = s->_phonCtrlBuf2[k - 1];
-            s->_durBuf[k]	  = s->_durBuf[k - 1];
-            s->_userPitchBuf2[k] = s->_userPitchBuf2[k - 1];
-            s->_userDurBuf2[k]	  = s->_userDurBuf2[k - 1];
-            s->_userNoteBuf2[k]  = s->_userNoteBuf2[k - 1];
-            s->_userRateBuf2[k]  = s->_userRateBuf2[k - 1];
-        }
-        s->_phonBuf2InIndex++;
+        AudioProcessor_InsertSlot(s, i + 1);
         s->_phonBuf2[i + 1]      = vow;
         s->_phonCtrlBuf2[i + 1]  = s->_phonCtrlBuf2[i + 2];
         s->_durBuf[i + 1]	      = AudioProcessor_kClusterVowelMs / AudioProcessor_kFrameTime;
@@ -2465,6 +2482,7 @@ static void AudioProcessor_InsertClusterVowel(AudioProcessorState* s) {
         s->_userDurBuf2[i + 1]   = AudioProcessor_kDur_One;
         s->_userNoteBuf2[i + 1]  = 0;
         s->_userRateBuf2[i + 1]  = 0;
+        AudioProcessor_CopyKlattsch(s, i + 1, i + 2);
         i += 2;
     }
     // coda tap is released into short schwa before next consonant or pause (carta, falar)
@@ -2482,16 +2500,7 @@ static void AudioProcessor_InsertClusterVowel(AudioProcessorState* s) {
         if(s->_phonBuf2InIndex >= s->_phonBuf2Limit) {
             break;
         }
-        for(int32_t k = s->_phonBuf2InIndex; k > i + 1; k--) {
-            s->_phonBuf2[k]	  = s->_phonBuf2[k - 1];
-            s->_phonCtrlBuf2[k]  = s->_phonCtrlBuf2[k - 1];
-            s->_durBuf[k]	  = s->_durBuf[k - 1];
-            s->_userPitchBuf2[k] = s->_userPitchBuf2[k - 1];
-            s->_userDurBuf2[k]	  = s->_userDurBuf2[k - 1];
-            s->_userNoteBuf2[k]  = s->_userNoteBuf2[k - 1];
-            s->_userRateBuf2[k]  = s->_userRateBuf2[k - 1];
-        }
-        s->_phonBuf2InIndex++;
+        AudioProcessor_InsertSlot(s, i + 1);
         s->_phonBuf2[i + 1]      = _PT_AX_;
         s->_phonCtrlBuf2[i + 1]  = s->_phonCtrlBuf2[i] & ~(int64_t)(kWord_Start | kSyllable_Start);
         s->_durBuf[i + 1]	      = AudioProcessor_kCodaVowelMs / AudioProcessor_kFrameTime;
@@ -2499,6 +2508,7 @@ static void AudioProcessor_InsertClusterVowel(AudioProcessorState* s) {
         s->_userDurBuf2[i + 1]   = AudioProcessor_kDur_One;
         s->_userNoteBuf2[i + 1]  = 0;
         s->_userRateBuf2[i + 1]  = 0;
+        AudioProcessor_CopyKlattsch(s, i + 1, i);
         i++;
     }
 }

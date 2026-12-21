@@ -152,6 +152,7 @@ void  SharpVoxSpeaker_FreePhonemes(char* names);
 const SharpVoxSpeaker_PhonemeEvent* SharpVoxSpeaker_PhonemeEvents(const SharpVoxSpeakerState* s, int32_t* count);
 const SharpVoxSpeaker_FormantEvent* SharpVoxSpeaker_FormantEvents(const SharpVoxSpeakerState* s, int32_t* count);
 
+// Applies voice at once, keeping the speaker Rate and PitchHz
 void SharpVoxSpeaker_SetVoice(SharpVoxSpeakerState* s, VoiceData voice);
 void SharpVoxSpeaker_ApplyVoice(SharpVoxSpeakerState* s);
 void SharpVoxSpeaker_ApplyVoiceInPlace(SharpVoxSpeakerState* s);
