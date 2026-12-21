@@ -8,7 +8,8 @@
 #include <unordered_map>
 #include "../include/AudioProcessor.hpp"
 #include "../include/SpeechRenderer.hpp"
-#include "../include/Synthesizer.hpp"
+#include "../include/Synthesizer.h"
+#include "../include/TempCppTools.hpp"
 #include "../include/Language.hpp"
 #include "../include/TextCommands.hpp"
 #include "../include/KlattschParser.hpp"
@@ -135,7 +136,7 @@ namespace KonTalk {
 		KlattschParser	   _klattsch;
 		AudioProcessor	   _be;
 		SpeechRenderer	   _renderer;
-		Synthesizer _synth;
+		TempCppTools_Synth _synth;
 		Language	   _language = Language::English;
 
 		void ProcessSentenceStreaming(const std::vector<PhonemeToken>& tokens, int16_t endPunct,

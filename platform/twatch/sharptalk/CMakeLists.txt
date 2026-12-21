@@ -5,7 +5,7 @@ include(${ROOT}/cmake/SharpVoxAssets.cmake)
 
 idf_component_register(
     SRCS
-        "${ROOT}/src/Synthesizer.cpp"
+        "${ROOT}/src/Synthesizer.c"
         "${ROOT}/src/IdentityProfiles.c"
         "${ROOT}/src/Tables.c"
         "${ROOT}/src/PitchInterpolator.cpp"

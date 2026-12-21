@@ -2,6 +2,7 @@
 #define SHARPVOX_TEMP_CPP_TOOLS_HPP
 
 // C++ helpers for code not yet ported to C, removed once their callers are C
+#include "Synthesizer.h"
 #include "VoiceData.h"
 #include "stb_ds.h"
 
@@ -23,5 +24,26 @@ inline VoiceData TempCppTools_BaselineVoice() {
 	VoiceData_Init(&v);
 	return v;
 }
+
+// Owns a SynthesizerState for C++ classes that are copied by value
+struct TempCppTools_Synth {
+	SynthesizerState s;
+	explicit TempCppTools_Synth(int32_t sampleRate = Synthesizer_kDefaultSampleRate) {
+		Synthesizer_Init(&s, sampleRate);
+	}
+	TempCppTools_Synth(const TempCppTools_Synth& o) {
+		Synthesizer_Copy(&s, &o.s);
+	}
+	TempCppTools_Synth& operator=(const TempCppTools_Synth& o) {
+		if(this != &o) {
+			Synthesizer_Free(&s);
+			Synthesizer_Copy(&s, &o.s);
+		}
+		return *this;
+	}
+	~TempCppTools_Synth() {
+		Synthesizer_Free(&s);
+	}
+};
 
 #endif // SHARPVOX_TEMP_CPP_TOOLS_HPP

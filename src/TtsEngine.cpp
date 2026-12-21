@@ -192,7 +192,7 @@ namespace KonTalk {
 							 std::function<void(const int16_t*, int32_t)> onBuffer,
 							 std::function<void(int32_t, const Frame&)>   onFrame) {
 		const int32_t	     framesPerChunk = 10;
-		std::vector<int16_t> audioChunk(framesPerChunk * _synth.SampFrameLen, 0);
+		std::vector<int16_t> audioChunk(framesPerChunk * _synth.s.SampFrameLen, 0);
 		int32_t		     frameInChunk = 0;
 		int32_t		     frameIndex	  = 0;
 
@@ -200,19 +200,19 @@ namespace KonTalk {
 			if(onFrame) {
 				onFrame(frameIndex, frame);
 			}
-			_synth.SynthesizeFrame(frame, audioChunk.data(), frameInChunk * _synth.SampFrameLen);
+			Synthesizer_SynthesizeFrame(&_synth.s, frame, audioChunk.data(), frameInChunk * _synth.s.SampFrameLen);
 			frameInChunk++;
 			frameIndex++;
 
 			if(frameInChunk >= framesPerChunk) {
 				onBuffer(audioChunk.data(), (int32_t)audioChunk.size());
-				audioChunk.assign(framesPerChunk * _synth.SampFrameLen, 0);
+				audioChunk.assign(framesPerChunk * _synth.s.SampFrameLen, 0);
 				frameInChunk = 0;
 			}
 		});
 
 		if(frameInChunk > 0) {
-			int32_t finalLen = frameInChunk * _synth.SampFrameLen;
+			int32_t finalLen = frameInChunk * _synth.s.SampFrameLen;
 			onBuffer(audioChunk.data(), finalLen);
 		}
 	}
@@ -238,7 +238,7 @@ namespace KonTalk {
 				int16_t phon	= plan.PhonBuf[i];
 				bool	emitSil = phon == _SIL_ && (i == 0 || plan.PhonBuf[i - 1] != _SIL_);
 				if(phon != _SIL_ || emitSil) {
-					int32_t onset = sampleOffset + frameOff * _synth.SampFrameLen;
+					int32_t onset = sampleOffset + frameOff * _synth.s.SampFrameLen;
 					bool	ws    = wordStarts && phon != _SIL_ &&
 							(plan.PhonCtrlBuf[i] & kWord_Start) != 0;
 					int64_t ctl    = plan.PhonCtrlBuf[i];
@@ -248,7 +248,7 @@ namespace KonTalk {
 				}
 				frameOff += plan.DurBuf[i];
 			}
-			int32_t planEnd = sampleOffset + frameOff * _synth.SampFrameLen;
+			int32_t planEnd = sampleOffset + frameOff * _synth.s.SampFrameLen;
 			size_t	cursor	= 0;
 
 			std::vector<FormantEvent> formantEvents;
@@ -272,8 +272,8 @@ namespace KonTalk {
                         formantEvents.data() + fFirst, (int32_t)(formantCursor - fFirst), userdata);
                 sampleOffset += len; }, [&](int32_t frameIndex, const Frame& frame) {
                 // emit the formant events
-                int32_t frameStart = clauseStart + frameIndex * _synth.SampFrameLen;
-                int32_t frameEnd = frameStart + _synth.SampFrameLen;
+                int32_t frameStart = clauseStart + frameIndex * _synth.s.SampFrameLen;
+                int32_t frameEnd = frameStart + _synth.s.SampFrameLen;
                 float f1 = (float)Frame_PitchToHz(frame.F1);
                 float f2 = (float)Frame_PitchToHz(frame.F2);
                 float f3 = (float)Frame_PitchToHz(frame.F3);
@@ -410,12 +410,12 @@ namespace KonTalk {
 			case EmbeddedCmd::VoiceCommand::Kind::Pitch:
 				_voice.PitchHz	   = (int16_t)clamp11<int32_t>(cmd.Value, 40, 500);
 				_be		   = AudioProcessor(_voice);
-				_synth.BasePitchHz = _voice.PitchHz;
+				_synth.s.BasePitchHz = _voice.PitchHz;
 				_klattsch.Reset(_voice);
 				break;
 			case EmbeddedCmd::VoiceCommand::Kind::Volume:
 				_voice.VGain = (int16_t)clamp11<int32_t>(cmd.Value, 0, 100);
-				_synth.ComputeGlotWave((int16_t)_voice.VGain);
+				Synthesizer_ComputeGlotWave(&_synth.s, (int16_t)_voice.VGain);
 				break;
 			case EmbeddedCmd::VoiceCommand::Kind::Effort:
 				_fe.BaseEffort = (uint8_t)clamp11<int32_t>(cmd.Value, 1, 100);
@@ -453,7 +453,8 @@ namespace KonTalk {
 
 	void TtsEngine::ResetSynthVoice() {
 		_renderer  = SpeechRenderer(_voice);
-		_synth	   = Synthesizer(SampleRate);
+		Synthesizer_Free(&_synth.s);
+		Synthesizer_Init(&_synth.s, SampleRate);
 		int16_t lo = _voice.LarynxOffset;
 		// Parallel frication bank: baseline formants scaled by TractScale (small
 		// tract -> higher frication). Not voice-tunable; user control was retired
@@ -462,7 +463,7 @@ namespace KonTalk {
 		int16_t f4p = (int16_t)clamp11<int32_t>((int32_t)(3650 * ts) + lo, 100, 8000);
 		int16_t f5p = (int16_t)clamp11<int32_t>((int32_t)(4200 * ts) + lo, 100, 8000);
 		int16_t f6p = (int16_t)clamp11<int32_t>((int32_t)(6800 * ts) + lo, 100, 8000);
-		_synth.SetVoice(_voice.NGain, true,
+		Synthesizer_SetVoice(&_synth.s, _voice.NGain, true,
 				(int16_t)clamp11<int32_t>(_voice.F4Freq + lo, 100, 8000), _voice.F4BW,
 				(int16_t)clamp11<int32_t>(_voice.F5Freq + lo, 100, 8000), _voice.F5BW,
 				f4p, 150,
@@ -470,22 +471,22 @@ namespace KonTalk {
 				f6p, 1000,
 				_voice.NasalBase, _voice.NasalBW,
 				_voice.AGain, _voice.ACycle);
-		_synth.Jitter	     = _voice.Jitter;
-		_synth.Shimmer	     = _voice.Shimmer;
-		_synth.Diplophonia   = _voice.Diplophonia;
-		_synth.FryAmount     = _voice.FryAmount;
-		_synth.SubglottalAmt = _voice.SubglottalAmt;
-		_synth.BreathAmt     = _voice.BreathAmt;
-		_synth.IdentityProfile = _voice.IdentityProfile;
-		_synth.OpenQuotient_set(_voice.OpenQuotient);
-		_synth.OQStressLink  = _voice.OQStressLink;
-		_synth.OQF0Link	     = _voice.OQF0Link;
-		_synth.BasePitchHz   = _voice.PitchHz;
-		_synth.LarynxOffset  = lo;
-		_synth.PharyngealAmt = _voice.PharyngealAmt;
-		_synth.PitchOffsetHz = _voice.PitchOffsetHz;
-		_synth.LipRounding   = _voice.LipRounding;
-		_synth.ComputeGlotWave((int16_t)_voice.VGain);
+		_synth.s.Jitter	     = _voice.Jitter;
+		_synth.s.Shimmer	     = _voice.Shimmer;
+		_synth.s.Diplophonia   = _voice.Diplophonia;
+		_synth.s.FryAmount     = _voice.FryAmount;
+		_synth.s.SubglottalAmt = _voice.SubglottalAmt;
+		_synth.s.BreathAmt     = _voice.BreathAmt;
+		_synth.s.IdentityProfile = _voice.IdentityProfile;
+		Synthesizer_OpenQuotient_set(&_synth.s, _voice.OpenQuotient);
+		_synth.s.OQStressLink  = _voice.OQStressLink;
+		_synth.s.OQF0Link	     = _voice.OQF0Link;
+		_synth.s.BasePitchHz   = _voice.PitchHz;
+		_synth.s.LarynxOffset  = lo;
+		_synth.s.PharyngealAmt = _voice.PharyngealAmt;
+		_synth.s.PitchOffsetHz = _voice.PitchOffsetHz;
+		_synth.s.LipRounding   = _voice.LipRounding;
+		Synthesizer_ComputeGlotWave(&_synth.s, (int16_t)_voice.VGain);
 	}
 
 } // namespace KonTalk

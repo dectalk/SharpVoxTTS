@@ -46,7 +46,7 @@ add_executable(sharptalk_demo
     main.cpp
     # API layer; main.cpp must go through this, not TtsEngine directly.
     ${ROOT}/platform/lib/SharpVox.cpp
-    ${ROOT}/src/Synthesizer.cpp
+    ${ROOT}/src/Synthesizer.c
     ${ROOT}/src/IdentityProfiles.c
     ${ROOT}/src/Tables.c
     ${ROOT}/src/PitchInterpolator.cpp
