@@ -1,5 +1,5 @@
 #include "../include/KlattschParser.hpp"
-#include "../include/VoiceData.hpp"
+#include "../include/VoiceData.h"
 
 #include <algorithm>
 #include <cassert>

@@ -5,7 +5,7 @@
 #include <vector>
 #include "PhonemeDefs.h"
 #include "SynthData.hpp"
-#include "VoiceData.hpp"
+#include "VoiceData.h"
 #include "FujisakiPitchModel.hpp"
 
 // windows builds lack M_PI

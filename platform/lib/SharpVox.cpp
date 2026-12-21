@@ -153,7 +153,13 @@ void SharpVoxSpeaker::SetPreset(VoicePreset value) {
         return;
     }
     _applyingPreset = true;
-    const VoiceData& v = (value == VoicePreset::Whisper) ? VoiceData::whisper_voice() : VoiceData::baseline_voice();
+    VoiceData v;
+    VoiceData_Init(&v);
+    if (value == VoicePreset::Whisper) {
+        VoiceData_InitWhisper(&v);
+    } else {
+        VoiceData_Init(&v);
+    }
     SetFemale(v.VoiceType == 1);
     _tractScale = v.TractScale;
     _f5Freq = v.F5Freq;
@@ -217,12 +223,13 @@ void SharpVoxSpeaker::MarkCustom() {
 // yep, make a new one
 VoiceData SharpVoxSpeaker::BuildVoice() {
     VoiceData v;
+    VoiceData_Init(&v);
     switch (_preset) {
         case VoicePreset::Whisper:
-            v = VoiceData::whisper_voice();
+            VoiceData_InitWhisper(&v);
             break;
         case VoicePreset::Custom:
-            v = VoiceData();
+            VoiceData_Init(&v);
             v.VGain = static_cast<int16_t>(GetVoicingGain());
             v.AGain = static_cast<int16_t>(GetAspirationGain());
             v.ACycle = static_cast<int16_t>(GetAspirationCycle());
@@ -273,7 +280,7 @@ VoiceData SharpVoxSpeaker::BuildVoice() {
             v.VocalConfidence = static_cast<int16_t>(GetVocalConfidence());
             break;
         default:
-            v = VoiceData::baseline_voice();
+            VoiceData_Init(&v);
             break;
     }
     v.Rate = static_cast<int16_t>(Rate);

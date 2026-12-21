@@ -1,3 +1,4 @@
+#include "../../include/TempCppTools.hpp"
 #include "DTCompat.hpp"
 #include "../../include/VoicePresets.hpp"
 
@@ -45,7 +46,7 @@ int TextToSpeechInitEx(DT_HANDLE tts, short* (*callback)(short*, long, int), sho
 
 int TextToSpeechResetEx(DT_HANDLE tts){
 	/* TODO */
-	tts->speaker.ApplyVoiceData(KonTalk::VoiceData::baseline_voice());
+	tts->speaker.ApplyVoiceData(TempCppTools_BaselineVoice());
 	return ERR_NOERROR;
 }
 
@@ -55,7 +56,8 @@ int TextToSpeechSyncEx(DT_HANDLE tts){
 }
 
 int TextToSpeechChangeVoiceEx(DT_HANDLE tts, const char* cvoice){
-	KonTalk::VoiceData voiceData;
+	VoiceData voiceData;
+	VoiceData_Init(&voiceData);
 
 	/* TODO: make mapping */
 	return ERR_ERROR;

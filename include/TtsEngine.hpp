@@ -13,7 +13,7 @@
 #include "../include/TextCommands.hpp"
 #include "../include/KlattschParser.hpp"
 #include "../include/Phonemizer.hpp"
-#include "../include/VoiceData.hpp"
+#include "../include/VoiceData.h"
 #include "../include/SynthData.hpp"
 
 namespace KonTalk {

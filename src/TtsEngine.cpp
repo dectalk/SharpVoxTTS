@@ -1,10 +1,11 @@
+#include "../include/TempCppTools.hpp"
 #include "../include/TtsEngine.hpp"
 #include "../include/AudioProcessor.hpp"
 #include "../include/SpeechRenderer.hpp"
 #include "../include/KlattschParser.hpp"
 #include "../include/TextCommands.hpp"
 #include "../include/Phonemizer.hpp"
-#include "../include/VoiceData.hpp"
+#include "../include/VoiceData.h"
 #include "../include/SynthData.hpp"
 #include "../include/PitchInterpolator.hpp"
 #include "../include/VoicePresets.hpp"
@@ -25,7 +26,7 @@ namespace KonTalk {
 	TtsEngine::TtsEngine(const uint8_t* dictData, size_t dictSize,
 			     std::function<const uint8_t*(const std::string&, size_t&)> symbolsTable,
 			     int32_t							sampleRate)
-	    : TtsEngine(VoiceData::baseline_voice(), dictData, dictSize, std::move(symbolsTable), sampleRate) {}
+	    : TtsEngine(TempCppTools_BaselineVoice(), dictData, dictSize, std::move(symbolsTable), sampleRate) {}
 
 	TtsEngine::TtsEngine(VoiceData	    voice,
 			     const uint8_t* dictData, size_t dictSize,

@@ -10,7 +10,7 @@ namespace KonTalk {
 			       [](unsigned char c) { return std::tolower(c); });
 
 		if(lower == "p" || lower == "paul") { // dtk paul
-			outVoice = VoiceData::baseline_voice();
+			VoiceData_Init(&outVoice);
 			return true;
 		} else if(lower == "h" || lower == "harry") {
 			lower = "matt";
@@ -29,18 +29,18 @@ namespace KonTalk {
 		} else if(lower == "k" || lower == "kit") {
 			lower = "tommy";
 		} else if(lower == "dan") {
-			outVoice		 = VoiceData::baseline_voice();
+			VoiceData_Init(&outVoice);
 			outVoice.IdentityProfile = 1;
 			outVoice.F4Freq       = 3550;
 			outVoice.F5Freq       = 5500;
 			return true;
 		} else if(lower == "v" || lower == "val") {
-			outVoice = VoiceData::baseline_voice();
+			VoiceData_Init(&outVoice);
 			return true;
 		}
 
 		if(lower == "beth") {
-			outVoice	      = VoiceData::baseline_voice();
+			VoiceData_Init(&outVoice);
 			outVoice.Rate	      = 162;
 			outVoice.PitchHz      = 238;
 			outVoice.VoiceType    = 1;
@@ -62,7 +62,7 @@ namespace KonTalk {
 			return true;
 		}
 		if(lower == "chris") {
-			outVoice	      = VoiceData::baseline_voice();
+			VoiceData_Init(&outVoice);
 			outVoice.Rate	      = 162;
 			outVoice.PitchHz      = 138;
 			outVoice.VoiceType    = 0;
@@ -84,7 +84,7 @@ namespace KonTalk {
 			return true;
 		}
 		if(lower == "deborah") {
-			outVoice	      = VoiceData::baseline_voice();
+			VoiceData_Init(&outVoice);
 			outVoice.Rate	      = 148;
 			outVoice.PitchHz      = 168;
 			outVoice.VoiceType    = 1;
@@ -106,7 +106,7 @@ namespace KonTalk {
 			return true;
 		}
 		if(lower == "jack") {
-			outVoice	      = VoiceData::baseline_voice();
+			VoiceData_Init(&outVoice);
 			outVoice.Rate	      = 155;
 			outVoice.PitchHz      = 155;
 			outVoice.VoiceType    = 0;
@@ -128,7 +128,7 @@ namespace KonTalk {
 			return true;
 		}
 		if(lower == "jess") {
-			outVoice	      = VoiceData::baseline_voice();
+			VoiceData_Init(&outVoice);
 			outVoice.Rate	      = 166;
 			outVoice.PitchHz      = 218;
 			outVoice.VoiceType    = 1;
@@ -150,7 +150,7 @@ namespace KonTalk {
 			return true;
 		}
 		if(lower == "john") {
-			outVoice	       = VoiceData::baseline_voice();
+			VoiceData_Init(&outVoice);
 			outVoice.Rate	       = 158;
 			outVoice.PitchHz       = 121;
 			outVoice.VoiceType     = 0;
@@ -188,7 +188,7 @@ namespace KonTalk {
 			return true;
 		}
 		if(lower == "matt") {
-			outVoice	      = VoiceData::baseline_voice();
+			VoiceData_Init(&outVoice);
 			outVoice.Rate	      = 154;
 			outVoice.PitchHz      = 86;
 			outVoice.VoiceType    = 0;
@@ -210,7 +210,7 @@ namespace KonTalk {
 			return true;
 		}
 		if(lower == "pirate") {
-			outVoice	       = VoiceData::baseline_voice();
+			VoiceData_Init(&outVoice);
 			outVoice.PitchHz       = 141;
 			outVoice.TractScale    = 0.944f;
 			outVoice.VoiceType     = 0;
@@ -247,7 +247,7 @@ namespace KonTalk {
 			return true;
 		}
 		if(lower == "tommy") {
-			outVoice	      = VoiceData::baseline_voice();
+			VoiceData_Init(&outVoice);
 			outVoice.Rate	      = 164;
 			outVoice.PitchHz      = 318;
 			outVoice.VoiceType    = 1;
@@ -269,7 +269,7 @@ namespace KonTalk {
 			return true;
 		}
 		if(lower == "whisper") {
-			outVoice	      = VoiceData::baseline_voice();
+			VoiceData_Init(&outVoice);
 			outVoice.Rate	      = 148;
 			outVoice.PitchHz      = 175;
 			outVoice.VoiceType    = 1;

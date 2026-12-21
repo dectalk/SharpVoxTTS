@@ -6,7 +6,7 @@
 #include <vector>
 #include "../include/PhonemeDefs.h"
 #include "../include/SynthData.hpp"
-#include "../include/VoiceData.hpp"
+#include "../include/VoiceData.h"
 #include "../include/Tables.h"
 #include "../include/Frame.hpp"
 #include "../include/PitchInterpolator.hpp"

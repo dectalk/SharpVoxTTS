@@ -202,6 +202,7 @@ bool WriteWav(const wxString& path, const std::string& text, int sampleRate) {
 	speaker.Rate		 = settings.rate;
 	speaker.ApplyVoiceInPlace();
 	VoiceData v;
+	VoiceData_Init(&v);
 	if(VoicePresets::TryGet(settings.voice, v)) {
 		v.Rate = settings.rate;
 		speaker.ApplyVoiceData(v);
@@ -547,6 +548,7 @@ void Speak() {
 		statusText->SetLabel("Status: Speaking");
 	}
 	VoiceData		v;
+	VoiceData_Init(&v);
 	SharpVoxSpeaker& speaker = Speaker();
 	speaker.SampleRate	 = kSampleRate;
 	speaker.Rate		 = settings.rate;

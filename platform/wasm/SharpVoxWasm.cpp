@@ -478,9 +478,10 @@ public:
 
     void OnPresetChange(const std::string& val) {
         VoiceData v;
+        VoiceData_Init(&v);
         bool ok = false;
         if (val == "baseline") {
-            v = VoiceData::baseline_voice();
+            VoiceData_Init(&v);
             ok = true;
         } else {
             ok = VoicePresets::TryGet(val, v);
@@ -552,6 +553,7 @@ public:
 
     std::string GetCustomString() {
         VoiceData def;
+        VoiceData_Init(&def);
         std::string s = "[:custom";
 
         auto addI = [&](const char* name, int32_t cur, int32_t defVal) {

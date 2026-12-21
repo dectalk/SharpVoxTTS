@@ -1,3 +1,4 @@
+#include "TempCppTools.hpp"
 #include <jni.h>
 #include <string>
 #include <cstring>
@@ -96,21 +97,23 @@ Java_dev_bytesizedfox_sharpvoxapp_App_nativeSetVoice(JNIEnv* env, jobject /*obj*
 
 extern "C" JNIEXPORT jint JNICALL
 Java_dev_bytesizedfox_sharpvoxapp_App_nativeGetVoicePitchHz(JNIEnv* /*env*/, jobject /*obj*/) {
-    KonTalk::VoiceData voice;
+    VoiceData voice;
+    VoiceData_Init(&voice);
     if (KonTalk::VoicePresets::TryGet(current_voice, voice)) {
         return voice.PitchHz;
     }
-    return KonTalk::VoiceData::baseline_voice().PitchHz;
+    return TempCppTools_BaselineVoice().PitchHz;
 }
 
 static void applyPendingVoice() {
     if (!g_speaker || pending_voice.empty()) return;
 
-    KonTalk::VoiceData voice;
+    VoiceData voice;
+    VoiceData_Init(&voice);
     if (KonTalk::VoicePresets::TryGet(pending_voice, voice)) {
         voice.Rate = g_speaker->Rate;
     } else {
-        voice = KonTalk::VoiceData::baseline_voice();
+        VoiceData_Init(&voice);
         voice.Rate = g_speaker->Rate;
     }
     if (pitch_hz > 0) {

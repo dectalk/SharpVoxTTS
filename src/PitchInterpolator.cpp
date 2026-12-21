@@ -1,6 +1,6 @@
 #include "../include/PitchInterpolator.hpp"
 #include "../include/SynthData.hpp"
-#include "../include/VoiceData.hpp"
+#include "../include/VoiceData.h"
 #include "../include/Tables.h"
 #include <algorithm>
 #include <cmath>
@@ -62,7 +62,8 @@ namespace KonTalk {
 		_vpFujiSecondaryAccentAmp = s.FujisakiSecondaryAccentAmpQ16;
 		_vpFujiEmphaticAccentAmp  = s.FujisakiEmphaticAccentAmpQ16;
 		_vpFujiMonoAccentDurScale = (double)s.FujisakiMonoAccentDurScalePct / 100.0;
-		const VoiceData base;
+		VoiceData base;
+		VoiceData_Init(&base);
 		_headScale	= (double)s.FujisakiHeadAccentAmpQ16 / base.FujisakiHeadAccentAmpQ16;
 		_nuclearScale	= (double)s.FujisakiPrimaryAccentAmpQ16 / base.FujisakiPrimaryAccentAmpQ16;
 		_finalFallScale = (double)s.FujisakiFinalDropPct / base.FujisakiFinalDropPct;
@@ -624,7 +625,8 @@ namespace KonTalk {
 		const int32_t totalFrames = _phonStartFrame[(size_t)n];
 		// phrase command and ramp contribution at default voice size
 		std::vector<double> standing((size_t)totalFrames + 1, 0.0);
-		const VoiceData	    base;
+		VoiceData base;
+		VoiceData_Init(&base);
 		double span	 = _baselineStartOffset - _baselineEndOffset;
 		double rampScale = span > 0.0 ? 2.0 * base.BaselineFall / span : 0.0;
 		// default phrase size even when voice has none, so phrase amp 0 is not a special case

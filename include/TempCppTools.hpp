@@ -2,6 +2,7 @@
 #define SHARPVOX_TEMP_CPP_TOOLS_HPP
 
 // C++ helpers for code not yet ported to C, removed once their callers are C
+#include "VoiceData.h"
 #include "stb_ds.h"
 
 #include <string>
@@ -14,6 +15,13 @@ inline std::string TempCppTools_TakeString(char* array) {
 		arrfree(array);
 	}
 	return out;
+}
+
+// Baseline VoiceData as a value, for constructor delegation and member initializers
+inline VoiceData TempCppTools_BaselineVoice() {
+	VoiceData v;
+	VoiceData_Init(&v);
+	return v;
 }
 
 #endif // SHARPVOX_TEMP_CPP_TOOLS_HPP

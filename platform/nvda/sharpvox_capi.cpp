@@ -1,3 +1,4 @@
+#include "../../include/TempCppTools.hpp"
 #include "sharpvox_capi.h"
 
 #include <cstring>
@@ -24,7 +25,7 @@ struct SharpVoxCtx {
     int32_t pend_rate = 200;
     int32_t pend_pitch = 122;
     float   pend_volume = 1.0f;
-    KonTalk::VoiceData pend_voice = KonTalk::VoiceData::baseline_voice();
+    VoiceData pend_voice = TempCppTools_BaselineVoice();
     bool    params_dirty = false;
 
 #ifdef _WIN32
@@ -53,7 +54,7 @@ struct SharpVoxCtx {
         speaker.PitchHz = pend_pitch;
         speaker.AudioVolume = pend_volume;
         // rate and pitch override the preset's own values
-        KonTalk::VoiceData v = pend_voice;
+        VoiceData v = pend_voice;
         v.Rate = static_cast<int16_t>(pend_rate);
         v.PitchHz = static_cast<int16_t>(pend_pitch);
         speaker.ApplyVoiceData(v);
@@ -174,7 +175,8 @@ float sharpvox_get_volume(SharpVoxHandle h) {
 
 int32_t sharpvox_set_voice(SharpVoxHandle h, const char* name) {
     if (!h || !name) return 0;
-    KonTalk::VoiceData voice;
+    VoiceData voice;
+    VoiceData_Init(&voice);
     if (!KonTalk::VoicePresets::TryGet(name, voice)) return 0;
     auto* ctx = static_cast<SharpVoxCtx*>(h);
     ctx->lock();
@@ -210,7 +212,7 @@ int sharpvox_get_param(SharpVoxHandle h, const char* name, float* out) {
     auto* ctx = static_cast<SharpVoxCtx*>(h);
     int ok = 1;
     ctx->lock();
-    const KonTalk::VoiceData& v = ctx->pend_voice;
+    const VoiceData& v = ctx->pend_voice;
     if (std::strcmp(name, "intonation") == 0) {
         *out = v.Intonation;
     } else if (std::strcmp(name, "tract") == 0) {

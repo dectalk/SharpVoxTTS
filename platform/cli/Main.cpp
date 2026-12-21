@@ -219,6 +219,7 @@ static bool TryLoadVoiceJson(const std::string& name, VoiceData& out) {
     };
 
     VoiceData v;
+    VoiceData_Init(&v);
     v.Rate = static_cast<int16_t>(getInt("Rate", v.Rate));
     v.PitchHz = static_cast<int16_t>(getInt("PitchHz", v.PitchHz));
     v.VoiceType = static_cast<int16_t>(getInt("VoiceType", v.VoiceType));
@@ -352,15 +353,16 @@ int main(int argc, char* argv[]) {
     }
 
     VoiceData voice;
+    VoiceData_Init(&voice);
     bool voiceLoaded = TryLoadVoiceJson(voicePreset, voice);
     if (!voiceLoaded && voicePreset == "dan" && VoicePresets::TryGet(voicePreset, voice)) {
         voiceLoaded = true;
     }
     if (!voiceLoaded) {
         if (voicePreset == "whisper") {
-            voice = VoiceData::whisper_voice();
+            VoiceData_InitWhisper(&voice);
         } else {
-            voice = VoiceData::baseline_voice();
+            VoiceData_Init(&voice);
         }
     }
     voice.Rate = static_cast<int16_t>(rate);

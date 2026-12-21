@@ -1,6 +1,6 @@
 #include "../include/Synthesizer.hpp"
 #include "../include/SynthData.hpp"
-#include "../include/VoiceData.hpp"
+#include "../include/VoiceData.h"
 
 #include <cstdint>
 #include <cmath>

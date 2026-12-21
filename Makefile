@@ -43,7 +43,8 @@ LIB_SRCS := \
     src/PortugueseNumbers.c \
     src/RomanceNormalizer.c \
     src/SpanishNumbers.c \
-    src/Helpers.c
+    src/Helpers.c \
+    src/VoiceData.c
 
 ASSETS_SRC := data/assets.S
 ASSETS_DEF := -DSHARPVOX_ASSETS_PATH='"$(abspath $(ASSETS_TAR))"'
