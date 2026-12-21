@@ -9,7 +9,7 @@
 #include <stdexcept>
 
 #include "../../platform/lib/SharpVox.hpp"
-#include "../../include/AudioProcessor.hpp"
+#include "../../include/AudioProcessor.h"
 #include "../../include/VoicePresets.h"
 
 using namespace KonTalk;
@@ -142,8 +142,8 @@ static std::string jsonStr(const char* s) {
 }
 
 static const char* phonemeName(int16_t id) {
-    if (id < 0 || id >= AudioProcessor::PhonemeNamesCount) return nullptr;
-    return AudioProcessor::PhonemeNamesTable[id];
+    if (id < 0 || id >= AudioProcessor_PhonemeNamesCount) return nullptr;
+    return AudioProcessor_PhonemeNamesTable[id];
 }
 
 static void visemeFor(int16_t ph, const char*& v1, const char*& v2) {

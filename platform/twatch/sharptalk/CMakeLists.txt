@@ -10,7 +10,7 @@ idf_component_register(
         "${ROOT}/src/IdentityProfiles.c"
         "${ROOT}/src/Tables.c"
         "${ROOT}/src/PitchInterpolator.c"
-        "${ROOT}/src/AudioProcessor.cpp"
+        "${ROOT}/src/AudioProcessor.c"
         "${ROOT}/src/SpeechRenderer.c"
         "${ROOT}/src/TtsEngine.cpp"
         "${ROOT}/src/Phonemizer.cpp"

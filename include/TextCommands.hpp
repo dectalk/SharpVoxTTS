@@ -1,14 +1,13 @@
 #ifndef SHARPVOX_TEXT_COMMANDS_H
 #define SHARPVOX_TEXT_COMMANDS_H
 
+#include "AudioProcessor.h"
 #include <cstdint>
 #include <string>
 #include <vector>
 
 namespace KonTalk {
 
-	// Forward declaration  PhonemeToken is defined in audio_processor.h / tts_engine.h.
-	struct PhonemeToken;
 	class KlattschParser;
 
 	class EmbeddedCmd {

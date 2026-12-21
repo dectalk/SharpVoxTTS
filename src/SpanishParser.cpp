@@ -349,7 +349,7 @@ namespace KonTalk {
 		}
 		ctrl[0] |= kWord_Start | (content ? kContent_Word : 0);
 		for(size_t k = 0; k < ids.size(); k++) {
-			PhonemeToken tok;
+			PhonemeToken tok{};
 			tok.Phon = ids[k];
 			tok.Ctrl = ctrl[k] | kSpanishWord;
 			tokens.push_back(tok);

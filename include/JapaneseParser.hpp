@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-#include "AudioProcessor.hpp"
+#include "AudioProcessor.h"
 #include "JapaneseAccent.hpp"
 #include "JapaneseTokenizer.hpp"
 

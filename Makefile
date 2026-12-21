@@ -21,7 +21,7 @@ LIB_SRCS := \
     src/IdentityProfiles.c \
     src/Tables.c \
     src/PitchInterpolator.c \
-    src/AudioProcessor.cpp \
+    src/AudioProcessor.c \
     src/SpeechRenderer.c \
     src/TtsEngine.cpp \
     src/Phonemizer.cpp \

@@ -1,5 +1,5 @@
 #include "../include/JapaneseParser.hpp"
-#include "../include/AudioProcessor.hpp"
+#include "../include/AudioProcessor.h"
 
 namespace KonTalk {
 
@@ -670,7 +670,7 @@ namespace KonTalk {
 		};
 
 		auto EmitCons = [&](uint8_t phon) {
-			PhonemeToken tok;
+			PhonemeToken tok{};
 			tok.Phon = (int16_t)phon;
 			tok.Ctrl = kContent_Word | kJapaneseMora;
 			if(wordStart) {
@@ -691,7 +691,7 @@ namespace KonTalk {
 		};
 
 		auto EmitVowel = [&](int16_t phon) {
-			PhonemeToken tok;
+			PhonemeToken tok{};
 			tok.Phon = phon;
 			tok.Ctrl = kContent_Word | kSecondaryStress | kJapaneseMora;
 			if(wordStart) {

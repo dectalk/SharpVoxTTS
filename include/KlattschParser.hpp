@@ -1,6 +1,7 @@
 #ifndef SHARPVOX_KLATTSCH_PARSER_H
 #define SHARPVOX_KLATTSCH_PARSER_H
 
+#include "AudioProcessor.h"
 #include "VoiceData.h"
 #include <cstdint>
 #include <string>
@@ -11,7 +12,6 @@
 namespace KonTalk {
 
 	// Forward declaration
-	struct PhonemeToken;
 
 	// Parser for Klattsch notation: a compact text format for phoneme-level singing and speech control.
 	// Directive state (current F0, rate, etc.) is per-instance; each TtsEngine owns one.

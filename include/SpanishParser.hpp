@@ -3,7 +3,7 @@
 
 #include <string>
 #include <vector>
-#include "../include/AudioProcessor.hpp"
+#include "../include/AudioProcessor.h"
 
 namespace KonTalk {
 	class SpanishParser {

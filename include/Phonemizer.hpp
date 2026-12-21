@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 #include <utility>
-#include "../include/AudioProcessor.hpp"
+#include "../include/AudioProcessor.h"
 #include "../include/SynthData.h"
 #include "../include/DictionaryReader.hpp"
 #include "../include/Language.hpp"

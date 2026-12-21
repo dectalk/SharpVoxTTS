@@ -1,6 +1,6 @@
 #include "../include/TempCppTools.hpp"
 #include "../include/TtsEngine.hpp"
-#include "../include/AudioProcessor.hpp"
+#include "../include/AudioProcessor.h"
 #include "../include/SpeechRenderer.h"
 #include "../include/KlattschParser.hpp"
 #include "../include/TextCommands.hpp"
@@ -90,7 +90,7 @@ namespace KonTalk {
 				PitchInterpolator_DoNote(&pi, phonIdx);
 			}
 			PitchInterpolator_Step(&pi);
-			const char* namePtr = AudioProcessor::PhonemeNamesTable[plan.PhonBuf[phonIdx]];
+			const char* namePtr = AudioProcessor_PhonemeNamesTable[plan.PhonBuf[phonIdx]];
 			records.emplace_back(namePtr ? std::string(namePtr) : std::string("?"),
 					     frameInPhon, PitchInterpolator_DbgF0(&pi), PitchInterpolator_DbgFujiExcursion(&pi), PitchInterpolator_DbgPhraseResp(&pi),
 					     PitchInterpolator_DbgAccentResp(&pi), PitchInterpolator_DbgBaselineOffset(&pi), PitchInterpolator_DbgTotalOffset(&pi));
@@ -117,7 +117,9 @@ namespace KonTalk {
 			if(seg.IsKlattsch()) {
 				tokens = _klattsch.CompileToTokens(KlattschParser::Tokenize(seg.klattschText));
 			} else if(seg.IsSinging()) {
-				AppendPitchFrameRecords(_be.ProcessSinging(seg.singing).p, records);
+				TempCppTools_ClausePlan plan;
+				AudioProcessor_ProcessSinging(&_be.s, seg.singing.data(), (int32_t)seg.singing.size(), &plan.p);
+				AppendPitchFrameRecords(plan.p, records);
 				continue;
 			} else {
 				// Just take the first sentence for now if multi-sentence
@@ -136,7 +138,9 @@ namespace KonTalk {
 				}
 			}
 
-			AppendPitchFrameRecords(_be.Process(tokens, endPunct).p, records);
+			TempCppTools_ClausePlan plan;
+			AudioProcessor_Process(&_be.s, tokens.data(), (int32_t)tokens.size(), endPunct, &plan.p);
+			AppendPitchFrameRecords(plan.p, records);
 		}
 		return records;
 	}
@@ -172,7 +176,8 @@ namespace KonTalk {
 				continue;
 			}
 			if(seg.IsSinging()) {
-				auto plan = _be.ProcessSinging(seg.singing);
+				TempCppTools_ClausePlan plan;
+				AudioProcessor_ProcessSinging(&_be.s, seg.singing.data(), (int32_t)seg.singing.size(), &plan.p);
 				ProcessSentenceStreamingFromPlan(plan.p, cb);
 				continue;
 			}
@@ -187,7 +192,8 @@ namespace KonTalk {
 
 	void TtsEngine::ProcessSentenceStreaming(const std::vector<PhonemeToken>& tokens, int16_t endPunct,
 						 std::function<void(const int16_t*, int32_t)> onBuffer) {
-		auto plan = _be.Process(tokens, endPunct);
+		TempCppTools_ClausePlan plan;
+		AudioProcessor_Process(&_be.s, tokens.data(), (int32_t)tokens.size(), endPunct, &plan.p);
 		ProcessSentenceStreamingFromPlan(plan.p, onBuffer);
 	}
 
@@ -356,13 +362,17 @@ namespace KonTalk {
 			if(seg.IsKlattsch()) {
 				auto tokens = _klattsch.CompileToTokens(KlattschParser::Tokenize(seg.klattschText));
 				if(!tokens.empty()) {
-					speakPlan(_be.Process(tokens, 0).p, false);
+					TempCppTools_ClausePlan plan;
+					AudioProcessor_Process(&_be.s, tokens.data(), (int32_t)tokens.size(), 0, &plan.p);
+					speakPlan(plan.p, false);
 				}
 				continue;
 			}
 
 			if(seg.IsSinging()) {
-				speakPlan(_be.ProcessSinging(seg.singing).p, false);
+				TempCppTools_ClausePlan plan;
+				AudioProcessor_ProcessSinging(&_be.s, seg.singing.data(), (int32_t)seg.singing.size(), &plan.p);
+				speakPlan(plan.p, false);
 				continue;
 			}
 
@@ -370,13 +380,15 @@ namespace KonTalk {
 						 [&](const std::vector<PhonemeToken>& tokens, int16_t endPunct, bool isLast) {
 							 if(endPunct == 0 && si == lastContent && isLast)
 								 endPunct = _Period_;
-							 speakPlan(_be.Process(tokens, endPunct).p, true);
+							 TempCppTools_ClausePlan plan;
+							 AudioProcessor_Process(&_be.s, tokens.data(), (int32_t)tokens.size(), endPunct, &plan.p);
+							 speakPlan(plan.p, true);
 						 });
 		}
 
 		// the batched path left a fresh AudioProcessor behind; keep that post-state
 		if(rendered) {
-			_be = AudioProcessor(_voice);
+			_be = TempCppTools_AudioProcessor(_voice);
 		}
 	}
 
@@ -432,12 +444,12 @@ namespace KonTalk {
 		switch(cmd.Type) {
 			case EmbeddedCmd::VoiceCommand::Kind::Rate:
 				_voice.Rate = (int16_t)clamp11<int32_t>(cmd.Value, 40, 600);
-				_be	    = AudioProcessor(_voice);
+				_be	    = TempCppTools_AudioProcessor(_voice);
 				_klattsch.Reset(_voice);
 				break;
 			case EmbeddedCmd::VoiceCommand::Kind::Pitch:
 				_voice.PitchHz	   = (int16_t)clamp11<int32_t>(cmd.Value, 40, 500);
-				_be		   = AudioProcessor(_voice);
+				_be		   = TempCppTools_AudioProcessor(_voice);
 				_synth.s.BasePitchHz = _voice.PitchHz;
 				_klattsch.Reset(_voice);
 				break;
@@ -475,7 +487,7 @@ namespace KonTalk {
 	}
 
 	void TtsEngine::RebuildPipeline() {
-		_be = AudioProcessor(_voice);
+		_be = TempCppTools_AudioProcessor(_voice);
 		ResetSynthVoice();
 	}
 

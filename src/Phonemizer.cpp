@@ -1,5 +1,5 @@
 #include "../include/Phonemizer.hpp"
-#include "../include/AudioProcessor.hpp"
+#include "../include/AudioProcessor.h"
 #include "../include/Tables.h"
 #include "../include/LetterToSoundNRL.hpp"
 #include "../include/LetterToSoundFlite.hpp"
@@ -1934,7 +1934,7 @@ namespace KonTalk {
 			} else if(t.kind == TokKind::Japanese) {
 				AppendJapanese(tokens, normalized.substr(t.pos, t.len));
 			} else if(t.kind == TokKind::ClausePunct) {
-				PhonemeToken tok;
+				PhonemeToken tok{};
 				tok.Phon = _SIL_;
 				tok.Ctrl = kTerm_Bound | ((int64_t)kBND_Pause << kSilenceTypeShift);
 				tokens.push_back(tok);
@@ -2035,7 +2035,7 @@ namespace KonTalk {
 				} else if(t.kind == TokKind::Japanese) {
 					AppendJapanese(tokens, normalized.substr(t.pos, t.len));
 				} else if(t.kind == TokKind::ClausePunct) {
-					PhonemeToken tok;
+					PhonemeToken tok{};
 					tok.Phon = _SIL_;
 					tok.Ctrl = kTerm_Bound | ((int64_t)kBND_Pause << kSilenceTypeShift);
 					tokens.push_back(tok);
@@ -2359,7 +2359,7 @@ namespace KonTalk {
 				case OP_QUEST:
 				case OP_EXCLAM:
 				{
-					PhonemeToken tok;
+					PhonemeToken tok{};
 					tok.Phon = (int16_t)b;
 					tok.Ctrl = kTerm_Bound;
 					tokens.push_back(tok);
@@ -2368,7 +2368,7 @@ namespace KonTalk {
 				}
 				default:
 					if(b <= 55) {
-						PhonemeToken tok;
+						PhonemeToken tok{};
 						tok.Phon = (int16_t)b;
 						tok.Ctrl = pending | persistent;
 						tokens.push_back(tok);

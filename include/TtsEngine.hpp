@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
-#include "../include/AudioProcessor.hpp"
+#include "../include/AudioProcessor.h"
 #include "../include/SpeechRenderer.h"
 #include "../include/Synthesizer.h"
 #include "../include/TempCppTools.hpp"
@@ -134,7 +134,7 @@ namespace KonTalk {
 		Phonemizer	   _fe;
 		VoiceData	   _voice;
 		KlattschParser	   _klattsch;
-		AudioProcessor	   _be;
+		TempCppTools_AudioProcessor _be;
 		SpeechRendererState _renderer;
 		TempCppTools_Synth _synth;
 		Language	   _language = Language::English;
