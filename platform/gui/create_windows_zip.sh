@@ -2,11 +2,11 @@
 set -e
 cd "$(dirname "$0")"
 
-BIN=sharpvox-gui.exe
+BIN=build/windows/sharpvox-gui.exe
 OUT=SharpVox-windows-x86_64
 
 if [ ! -f "$BIN" ]; then
-	echo "build $BIN first (make TARGET=windows)" >&2
+	echo "build $BIN first, see the windows step in .github/workflows/build-nvda-addon.yml" >&2
 	exit 1
 fi
 

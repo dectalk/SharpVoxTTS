@@ -3,12 +3,12 @@
 set -e
 cd "$(dirname "$0")"
 
-BIN=sharpvox-gui
+BIN=build/native/sharpvox-gui
 APPDIR=AppDir
 OUT=SharpVox-x86_64.AppImage
 
 if [ ! -f "$BIN" ]; then
-	echo "build $BIN first (make)" >&2
+	echo "build $BIN first (cmake -S . -B build/native && cmake --build build/native)" >&2
 	exit 1
 fi
 
@@ -30,7 +30,7 @@ mkdir -p "$APPDIR/usr/share/licenses/sharpvox"
 cp licenses/* "$APPDIR/usr/share/licenses/sharpvox/"
 chmod +x "$APPDIR/AppRun"
 
-ldd "$APPDIR/usr/bin/$BIN" | awk '/=>/ { print $3 }' | while read -r lib; do
+ldd "$APPDIR/usr/bin/$(basename "$BIN")" | awk '/=>/ { print $3 }' | while read -r lib; do
 	case "$(basename "$lib")" in
 	libwx_*|libjpeg.so.*|libnotify.so.*|libpcre2-32.so.*)
 		cp "$lib" "$APPDIR/usr/lib/"
@@ -38,7 +38,7 @@ ldd "$APPDIR/usr/bin/$BIN" | awk '/=>/ { print $3 }' | while read -r lib; do
 	esac
 done
 
-strip "$APPDIR/usr/bin/$BIN"
+strip "$APPDIR/usr/bin/$(basename "$BIN")"
 strip "$APPDIR/usr/lib/"* 2>/dev/null || true
 
 ARCH=x86_64

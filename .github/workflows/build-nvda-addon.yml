@@ -198,7 +198,9 @@ jobs:
     - name: Install packages
       run: sudo apt-get update && sudo apt-get install libwxgtk3.2-dev squashfs-tools
     - name: Build
-      run: make -C platform/gui -j"$(nproc)"
+      run: |
+        cmake -S platform/gui -B platform/gui/build/native
+        cmake --build platform/gui/build/native -j"$(nproc)"
     - name: Create AppImage
       run: ./platform/gui/create_appimage.sh
     - name: Organize artifact
@@ -231,7 +233,9 @@ jobs:
     - name: Build dependencies
       run: ./platform/gui/build-windows-deps.sh
     - name: Build
-      run: make -C platform/gui TARGET=windows -j"$(nproc)"
+      run: |
+        cmake -S platform/gui -B platform/gui/build/windows -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/mingw-w64-x86_64.cmake"
+        cmake --build platform/gui/build/windows -j"$(nproc)"
     - name: Package
       run: ./platform/gui/create_windows_zip.sh
     - name: Organize artifact
