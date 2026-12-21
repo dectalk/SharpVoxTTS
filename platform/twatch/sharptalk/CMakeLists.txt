@@ -25,6 +25,7 @@ idf_component_register(
         "${ROOT}/src/PortugueseNumbers.c"
         "${ROOT}/src/RomanceNormalizer.c"
         "${ROOT}/src/SpanishNumbers.c"
+        "${ROOT}/src/Helpers.c"
         "${SHARPVOX_ASSETS_SOURCE}"
         "${ROOT}/src/LibraryDataSymbols.c"
         "${ROOT}/src/JapaneseParser.cpp"

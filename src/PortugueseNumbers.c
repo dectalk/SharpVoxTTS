@@ -1,4 +1,5 @@
 #include "../include/PortugueseNumbers.h"
+#include "../include/Helpers.h"
 #include "../include/stb_ds.h"
 
 #include <stdbool.h>
@@ -22,17 +23,6 @@ static const char* const PortugueseNumbers_kUnitMany[] = {"", "mil", "milhões",
 
 enum { PortugueseNumbers_kMaxGroups = 5 };
 
-static bool PortugueseNumbers_IsDigit(char c) {
-    return c >= '0' && c <= '9';
-}
-
-static void PortugueseNumbers_Append(char** out, const char* text) {
-    size_t n = strlen(text);
-    for(size_t i = 0; i < n; i++) {
-        arrput(*out, text[i]);
-    }
-}
-
 // byte before i ends a letter, UTF-8 accents included
 static bool PortugueseNumbers_IsWordByteBefore(const char* s, size_t i) {
     if(i == 0) {
@@ -55,33 +45,33 @@ static void PortugueseNumbers_DigitString(char** out, const char* digits, size_t
         if(i > 0) {
             arrput(*out, ' ');
         }
-        PortugueseNumbers_Append(out, PortugueseNumbers_kSmall[digits[i] - '0']);
+        Helpers_Append(out, PortugueseNumbers_kSmall[digits[i] - '0']);
     }
 }
 
 // 1..999, parts joined by "e"
 static void PortugueseNumbers_ReadHundreds(char** out, int32_t n) {
     if(n == 100) {
-        PortugueseNumbers_Append(out, "cem");
+        Helpers_Append(out, "cem");
         return;
     }
     int32_t hundreds = n / 100;
     int32_t rest     = n % 100;
     if(hundreds > 0) {
-        PortugueseNumbers_Append(out, PortugueseNumbers_kHundreds[hundreds]);
+        Helpers_Append(out, PortugueseNumbers_kHundreds[hundreds]);
         if(rest == 0) {
             return;
         }
-        PortugueseNumbers_Append(out, " e ");
+        Helpers_Append(out, " e ");
     }
     if(rest < 20) {
-        PortugueseNumbers_Append(out, PortugueseNumbers_kSmall[rest]);
+        Helpers_Append(out, PortugueseNumbers_kSmall[rest]);
         return;
     }
-    PortugueseNumbers_Append(out, PortugueseNumbers_kTens[rest / 10]);
+    Helpers_Append(out, PortugueseNumbers_kTens[rest / 10]);
     if(rest % 10 != 0) {
-        PortugueseNumbers_Append(out, " e ");
-        PortugueseNumbers_Append(out, PortugueseNumbers_kSmall[rest % 10]);
+        Helpers_Append(out, " e ");
+        Helpers_Append(out, PortugueseNumbers_kSmall[rest % 10]);
     }
 }
 
@@ -110,7 +100,7 @@ static void PortugueseNumbers_ReadInteger(char** out, const char* digits, size_t
         }
     }
     if(last < 0) {
-        PortugueseNumbers_Append(out, "zero");
+        Helpers_Append(out, "zero");
         return;
     }
     bool first = true;
@@ -121,17 +111,17 @@ static void PortugueseNumbers_ReadInteger(char** out, const char* digits, size_t
         }
         // "e" before the last part when it is under a hundred or a round hundred
         if(!first) {
-            PortugueseNumbers_Append(out, (gi == last && (value < 100 || value % 100 == 0)) ? " e " : " ");
+            Helpers_Append(out, (gi == last && (value < 100 || value % 100 == 0)) ? " e " : " ");
         }
         first = false;
         if(gi == 0) {
             PortugueseNumbers_ReadHundreds(out, value);
         } else if(value == 1) {
-            PortugueseNumbers_Append(out, PortugueseNumbers_kUnitOne[gi]);
+            Helpers_Append(out, PortugueseNumbers_kUnitOne[gi]);
         } else {
             PortugueseNumbers_ReadHundreds(out, value);
             arrput(*out, ' ');
-            PortugueseNumbers_Append(out, PortugueseNumbers_kUnitMany[gi]);
+            Helpers_Append(out, PortugueseNumbers_kUnitMany[gi]);
         }
     }
 }
@@ -140,7 +130,7 @@ static void PortugueseNumbers_ReadInteger(char** out, const char* digits, size_t
 static bool PortugueseNumbers_Parse(const char* s, size_t length, size_t pos, size_t* end, char** intDigits,
                                     char** fracDigits, char* point) {
     size_t p = pos;
-    while(p < length && PortugueseNumbers_IsDigit(s[p])) {
+    while(p < length && Helpers_IsDigit(s[p])) {
         arrput(*intDigits, s[p]);
         p++;
     }
@@ -151,8 +141,8 @@ static bool PortugueseNumbers_Parse(const char* s, size_t length, size_t pos, si
     if(p < length && s[p] == '.' && firstLength <= 3 && s[pos] != '0') {
         size_t q     = p;
         size_t added = 0;
-        while(q + 3 < length && s[q] == '.' && PortugueseNumbers_IsDigit(s[q + 1]) && PortugueseNumbers_IsDigit(s[q + 2]) &&
-              PortugueseNumbers_IsDigit(s[q + 3]) && !(q + 4 < length && PortugueseNumbers_IsDigit(s[q + 4]))) {
+        while(q + 3 < length && s[q] == '.' && Helpers_IsDigit(s[q + 1]) && Helpers_IsDigit(s[q + 2]) &&
+              Helpers_IsDigit(s[q + 3]) && !(q + 4 < length && Helpers_IsDigit(s[q + 4]))) {
             arrput(*intDigits, s[q + 1]);
             arrput(*intDigits, s[q + 2]);
             arrput(*intDigits, s[q + 3]);
@@ -164,10 +154,10 @@ static bool PortugueseNumbers_Parse(const char* s, size_t length, size_t pos, si
         }
     }
     *point = 0;
-    if(p + 1 < length && (s[p] == ',' || s[p] == '.') && PortugueseNumbers_IsDigit(s[p + 1])) {
+    if(p + 1 < length && (s[p] == ',' || s[p] == '.') && Helpers_IsDigit(s[p + 1])) {
         *point = s[p];
         p++;
-        while(p < length && PortugueseNumbers_IsDigit(s[p])) {
+        while(p < length && Helpers_IsDigit(s[p])) {
             arrput(*fracDigits, s[p]);
             p++;
         }
@@ -179,7 +169,7 @@ static bool PortugueseNumbers_Parse(const char* s, size_t length, size_t pos, si
 static void PortugueseNumbers_ReadParsed(char** out, const char* intDigits, const char* fracDigits, char point) {
     PortugueseNumbers_ReadInteger(out, intDigits, arrlenu(intDigits));
     if(point != 0) {
-        PortugueseNumbers_Append(out, point == ',' ? " vírgula " : " ponto ");
+        Helpers_Append(out, point == ',' ? " vírgula " : " ponto ");
         PortugueseNumbers_DigitString(out, fracDigits, arrlenu(fracDigits));
     }
 }
@@ -200,7 +190,7 @@ char* PortugueseNumbers_ToWords(const char* number, size_t length) {
     char*  out        = NULL;
     if(PortugueseNumbers_Parse(number, length, pos, &end, &intDigits, &fracDigits, &point) && end == length) {
         if(negative) {
-            PortugueseNumbers_Append(&out, "menos ");
+            Helpers_Append(&out, "menos ");
         }
         PortugueseNumbers_ReadParsed(&out, intDigits, fracDigits, point);
     }
@@ -218,12 +208,12 @@ char* PortugueseNumbers_ReplaceNumbers(const char* text, size_t length) {
         size_t pos      = i;
         bool   negative = false;
         // a minus sign counts only when it is not glued to a word
-        if(text[pos] == '-' && pos + 1 < length && PortugueseNumbers_IsDigit(text[pos + 1]) &&
-           !PortugueseNumbers_IsWordByteBefore(text, pos) && !(pos > 0 && PortugueseNumbers_IsDigit(text[pos - 1]))) {
+        if(text[pos] == '-' && pos + 1 < length && Helpers_IsDigit(text[pos + 1]) &&
+           !PortugueseNumbers_IsWordByteBefore(text, pos) && !(pos > 0 && Helpers_IsDigit(text[pos - 1]))) {
             negative = true;
             pos++;
         }
-        if(!PortugueseNumbers_IsDigit(text[pos])) {
+        if(!Helpers_IsDigit(text[pos])) {
             arrput(out, text[i]);
             i++;
             continue;
@@ -237,7 +227,7 @@ char* PortugueseNumbers_ReplaceNumbers(const char* text, size_t length) {
             arrput(out, ' ');
         }
         if(negative) {
-            PortugueseNumbers_Append(&out, "menos ");
+            Helpers_Append(&out, "menos ");
         }
         PortugueseNumbers_ReadParsed(&out, intDigits, fracDigits, point);
         if(PortugueseNumbers_IsWordByteAfter(text, length, end)) {

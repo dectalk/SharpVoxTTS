@@ -1,4 +1,5 @@
 #include "../include/RomanceNormalizer.h"
+#include "../include/Helpers.h"
 #include "../include/stb_ds.h"
 
 #include <stdbool.h>
@@ -49,10 +50,6 @@ static const RomanceNormalizer_Currency RomanceNormalizer_kCurrencyEs[] = {
 static const RomanceNormalizer_Currency RomanceNormalizer_kCurrencyPt[] = {
     {"US$", "dólar", "dólares"}, {"R$", "real", "reais"}, {"$", "dólar", "dólares"}, {"\xe2\x82\xac", "euro", "euros"}};
 
-static bool RomanceNormalizer_IsDigit(char c) {
-    return c >= '0' && c <= '9';
-}
-
 static bool RomanceNormalizer_IsUpper(char c) {
     return c >= 'A' && c <= 'Z';
 }
@@ -63,29 +60,14 @@ static bool RomanceNormalizer_IsLetterByte(char c) {
 }
 
 static bool RomanceNormalizer_IsWordByte(char c) {
-    return RomanceNormalizer_IsLetterByte(c) || RomanceNormalizer_IsDigit(c);
-}
-
-static void RomanceNormalizer_PutN(char** out, const char* text, size_t n) {
-    for(size_t i = 0; i < n; i++) {
-        arrput(*out, text[i]);
-    }
-}
-
-static void RomanceNormalizer_Put(char** out, const char* text) {
-    RomanceNormalizer_PutN(out, text, strlen(text));
-}
-
-static bool RomanceNormalizer_StartsWith(const char* s, size_t n, size_t i, const char* prefix) {
-    size_t k = strlen(prefix);
-    return i + k <= n && memcmp(s + i, prefix, k) == 0;
+    return RomanceNormalizer_IsLetterByte(c) || Helpers_IsDigit(c);
 }
 
 // end of a number at i (digits with inner dot or comma separators)
 static size_t RomanceNormalizer_NumberEnd(const char* s, size_t n, size_t i) {
     size_t p = i;
-    while(p < n && (RomanceNormalizer_IsDigit(s[p]) ||
-                    ((s[p] == '.' || s[p] == ',') && p > i && p + 1 < n && RomanceNormalizer_IsDigit(s[p + 1])))) {
+    while(p < n && (Helpers_IsDigit(s[p]) ||
+                    ((s[p] == '.' || s[p] == ',') && p > i && p + 1 < n && Helpers_IsDigit(s[p + 1])))) {
         p++;
     }
     return p;
@@ -101,8 +83,8 @@ static char* RomanceNormalizer_Abbreviations(const char* s, size_t n, int lang) 
         if(i == 0 || !RomanceNormalizer_IsWordByte(s[i - 1])) {
             for(size_t k = 0; k < count; k++) {
                 size_t len = strlen(table[k].from);
-                if(RomanceNormalizer_StartsWith(s, n, i, table[k].from) && (i + len >= n || !RomanceNormalizer_IsLetterByte(s[i + len]))) {
-                    RomanceNormalizer_Put(&out, table[k].to);
+                if(Helpers_StartsWithAt(s, n, i, table[k].from) && (i + len >= n || !RomanceNormalizer_IsLetterByte(s[i + len]))) {
+                    Helpers_Append(&out, table[k].to);
                     i += len;
                     matched = true;
                     break;
@@ -121,41 +103,41 @@ static char* RomanceNormalizer_Abbreviations(const char* s, size_t n, int lang) 
 static char* RomanceNormalizer_Ordinals(const char* s, size_t n, int lang) {
     char* out = NULL;
     for(size_t i = 0; i < n;) {
-        if(!RomanceNormalizer_IsDigit(s[i]) || (i > 0 && RomanceNormalizer_IsWordByte(s[i - 1]))) {
+        if(!Helpers_IsDigit(s[i]) || (i > 0 && RomanceNormalizer_IsWordByte(s[i - 1]))) {
             arrput(out, s[i]);
             i++;
             continue;
         }
         size_t  p     = i;
         int32_t value = 0;
-        while(p < n && RomanceNormalizer_IsDigit(s[p]) && p - i < 6) {
+        while(p < n && Helpers_IsDigit(s[p]) && p - i < 6) {
             value = value * 10 + (s[p] - '0');
             p++;
         }
         size_t q = p < n && s[p] == '.' ? p + 1 : p;
         int    gender = -1;
         size_t after  = q;
-        if(RomanceNormalizer_StartsWith(s, n, q, "\xc2\xba")) {
+        if(Helpers_StartsWithAt(s, n, q, "\xc2\xba")) {
             gender = 0;
             after  = q + 2;
-        } else if(RomanceNormalizer_StartsWith(s, n, q, "\xc2\xaa")) {
+        } else if(Helpers_StartsWithAt(s, n, q, "\xc2\xaa")) {
             gender = 1;
             after  = q + 2;
-        } else if(lang == RomanceNormalizer_kSpanish && RomanceNormalizer_StartsWith(s, n, p, "er") &&
+        } else if(lang == RomanceNormalizer_kSpanish && Helpers_StartsWithAt(s, n, p, "er") &&
                   (p + 2 >= n || !RomanceNormalizer_IsLetterByte(s[p + 2])) && (value == 1 || value == 3)) {
-            RomanceNormalizer_Put(&out, value == 1 ? "primer" : "tercer");
+            Helpers_Append(&out, value == 1 ? "primer" : "tercer");
             i = p + 2;
             continue;
         }
         if(gender < 0) {
-            RomanceNormalizer_PutN(&out, s + i, p - i);
+            Helpers_AppendN(&out, s + i, p - i);
             i = p;
             continue;
         }
         if(value >= 1 && value <= 10) {
-            RomanceNormalizer_Put(&out, RomanceNormalizer_kOrdinals[lang][gender][value - 1]);
+            Helpers_Append(&out, RomanceNormalizer_kOrdinals[lang][gender][value - 1]);
         } else {
-            RomanceNormalizer_PutN(&out, s + i, p - i);
+            Helpers_AppendN(&out, s + i, p - i);
         }
         i = after;
     }
@@ -166,24 +148,24 @@ static char* RomanceNormalizer_Ordinals(const char* s, size_t n, int lang) {
 static char* RomanceNormalizer_Times(const char* s, size_t n, int lang) {
     char* out = NULL;
     for(size_t i = 0; i < n;) {
-        if(!RomanceNormalizer_IsDigit(s[i]) || (i > 0 && (RomanceNormalizer_IsWordByte(s[i - 1]) || s[i - 1] == ':'))) {
+        if(!Helpers_IsDigit(s[i]) || (i > 0 && (RomanceNormalizer_IsWordByte(s[i - 1]) || s[i - 1] == ':'))) {
             arrput(out, s[i]);
             i++;
             continue;
         }
         size_t p = i;
-        while(p < n && RomanceNormalizer_IsDigit(s[p])) {
+        while(p < n && Helpers_IsDigit(s[p])) {
             p++;
         }
-        bool ok = (p - i == 1 || p - i == 2) && p + 2 < n && s[p] == ':' && RomanceNormalizer_IsDigit(s[p + 1]) &&
-                  RomanceNormalizer_IsDigit(s[p + 2]) && !(p + 3 < n && RomanceNormalizer_IsWordByte(s[p + 3]));
+        bool ok = (p - i == 1 || p - i == 2) && p + 2 < n && s[p] == ':' && Helpers_IsDigit(s[p + 1]) &&
+                  Helpers_IsDigit(s[p + 2]) && !(p + 3 < n && RomanceNormalizer_IsWordByte(s[p + 3]));
         int32_t hour = 0;
-        for(size_t k = i; k < p; k++) {
+        for(size_t k = i; ok && k < p; k++) {
             hour = hour * 10 + (s[k] - '0');
         }
         int32_t minute = ok ? (s[p + 1] - '0') * 10 + (s[p + 2] - '0') : 0;
         if(!ok || hour > 24 || minute > 59) {
-            RomanceNormalizer_PutN(&out, s + i, p - i);
+            Helpers_AppendN(&out, s + i, p - i);
             i = p;
             continue;
         }
@@ -195,21 +177,21 @@ static char* RomanceNormalizer_Times(const char* s, size_t n, int lang) {
             hourWord = hour == 1 ? "uma" : (hour == 2 ? "duas" : (hour == 21 ? "vinte e uma" : (hour == 22 ? "vinte e duas" : NULL)));
         }
         if(hourWord != NULL) {
-            RomanceNormalizer_Put(&out, hourWord);
+            Helpers_Append(&out, hourWord);
         } else {
-            RomanceNormalizer_PutN(&out, s + i, p - i);
+            Helpers_AppendN(&out, s + i, p - i);
         }
         if(minute == 0) {
             if(lang == RomanceNormalizer_kSpanish) {
-                RomanceNormalizer_Put(&out, " en punto");
+                Helpers_Append(&out, " en punto");
             } else {
-                RomanceNormalizer_Put(&out, hour == 1 ? " hora" : " horas");
+                Helpers_Append(&out, hour == 1 ? " hora" : " horas");
             }
         } else if(lang == RomanceNormalizer_kSpanish) {
             arrput(out, ' ');
-            RomanceNormalizer_PutN(&out, s + p + 1, 2);
+            Helpers_AppendN(&out, s + p + 1, 2);
         } else {
-            RomanceNormalizer_Put(&out, " e ");
+            Helpers_Append(&out, " e ");
             if(s[p + 1] != '0') {
                 arrput(out, s[p + 1]);
             }
@@ -226,21 +208,21 @@ static void RomanceNormalizer_PutAmount(char** out, const char* s, size_t start,
     char   decimal = lang == RomanceNormalizer_kSpanish ? '.' : ',';
     size_t intEnd  = end;
     bool   cents   = false;
-    if(end - start >= 4 && s[end - 3] == decimal && RomanceNormalizer_IsDigit(s[end - 2]) && RomanceNormalizer_IsDigit(s[end - 1])) {
+    if(end - start >= 4 && s[end - 3] == decimal && Helpers_IsDigit(s[end - 2]) && Helpers_IsDigit(s[end - 1])) {
         intEnd = end - 3;
         cents  = true;
     }
-    RomanceNormalizer_PutN(out, s + start, intEnd - start);
+    Helpers_AppendN(out, s + start, intEnd - start);
     arrput(*out, ' ');
     bool one = intEnd - start == 1 && s[start] == '1';
-    RomanceNormalizer_Put(out, one ? cur->one : cur->many);
+    Helpers_Append(out, one ? cur->one : cur->many);
     if(cents && !(s[end - 2] == '0' && s[end - 1] == '0')) {
-        RomanceNormalizer_Put(out, lang == RomanceNormalizer_kSpanish ? " con " : " e ");
+        Helpers_Append(out, lang == RomanceNormalizer_kSpanish ? " con " : " e ");
         if(s[end - 2] != '0') {
             arrput(*out, s[end - 2]);
         }
         arrput(*out, s[end - 1]);
-        RomanceNormalizer_Put(out, s[end - 2] == '0' && s[end - 1] == '1' ? " centavo" : " centavos");
+        Helpers_Append(out, s[end - 2] == '0' && s[end - 1] == '1' ? " centavo" : " centavos");
     }
 }
 
@@ -253,7 +235,7 @@ static char* RomanceNormalizer_Currencies(const char* s, size_t n, int lang) {
         bool done = false;
         for(size_t k = 0; k < count && !done; k++) {
             size_t len = strlen(table[k].symbol);
-            if(!RomanceNormalizer_StartsWith(s, n, i, table[k].symbol)) {
+            if(!Helpers_StartsWithAt(s, n, i, table[k].symbol)) {
                 continue;
             }
             // symbol before the amount
@@ -261,7 +243,7 @@ static char* RomanceNormalizer_Currencies(const char* s, size_t n, int lang) {
             while(p < n && s[p] == ' ') {
                 p++;
             }
-            if(p < n && RomanceNormalizer_IsDigit(s[p])) {
+            if(p < n && Helpers_IsDigit(s[p])) {
                 size_t end = RomanceNormalizer_NumberEnd(s, n, p);
                 RomanceNormalizer_PutAmount(&out, s, p, end, lang, &table[k]);
                 i    = end;
@@ -272,19 +254,19 @@ static char* RomanceNormalizer_Currencies(const char* s, size_t n, int lang) {
             continue;
         }
         // amount before the symbol, as in 50 € or 50€
-        if(RomanceNormalizer_IsDigit(s[i]) && (i == 0 || !RomanceNormalizer_IsWordByte(s[i - 1]))) {
+        if(Helpers_IsDigit(s[i]) && (i == 0 || !RomanceNormalizer_IsWordByte(s[i - 1]))) {
             size_t end = RomanceNormalizer_NumberEnd(s, n, i);
             size_t q   = end < n && s[end] == ' ' ? end + 1 : end;
             for(size_t k = 0; k < count && !done; k++) {
                 size_t len = strlen(table[k].symbol);
-                if(RomanceNormalizer_StartsWith(s, n, q, table[k].symbol) && strcmp(table[k].symbol, "\xe2\x82\xac") == 0) {
+                if(Helpers_StartsWithAt(s, n, q, table[k].symbol) && strcmp(table[k].symbol, "\xe2\x82\xac") == 0) {
                     RomanceNormalizer_PutAmount(&out, s, i, end, lang, &table[k]);
                     i    = q + len;
                     done = true;
                 }
             }
             if(!done) {
-                RomanceNormalizer_PutN(&out, s + i, end - i);
+                Helpers_AppendN(&out, s + i, end - i);
                 i = end;
             }
             continue;
@@ -299,7 +281,7 @@ static void RomanceNormalizer_PutSpaced(char** out, const char* word) {
     if(arrlenu(*out) > 0 && (*out)[arrlenu(*out) - 1] != ' ') {
         arrput(*out, ' ');
     }
-    RomanceNormalizer_Put(out, word);
+    Helpers_Append(out, word);
     arrput(*out, ' ');
 }
 
@@ -308,7 +290,7 @@ static char* RomanceNormalizer_Symbols(const char* s, size_t n, int lang) {
     char* out = NULL;
     for(size_t i = 0; i < n;) {
         char c    = s[i];
-        bool prevDigit = i > 0 && (RomanceNormalizer_IsDigit(s[i - 1]) || (s[i - 1] == ' ' && i > 1 && RomanceNormalizer_IsDigit(s[i - 2])));
+        bool prevDigit = i > 0 && (Helpers_IsDigit(s[i - 1]) || (s[i - 1] == ' ' && i > 1 && Helpers_IsDigit(s[i - 2])));
         if(c == '%') {
             RomanceNormalizer_PutSpaced(&out, es ? "por ciento" : "por cento");
             i++;
@@ -321,13 +303,13 @@ static char* RomanceNormalizer_Symbols(const char* s, size_t n, int lang) {
         } else if(c == '=') {
             RomanceNormalizer_PutSpaced(&out, "igual a");
             i++;
-        } else if(c == '+' && (prevDigit || (i > 0 && s[i - 1] == ' ')) && i + 1 < n && (s[i + 1] == ' ' || RomanceNormalizer_IsDigit(s[i + 1]))) {
+        } else if(c == '+' && (prevDigit || (i > 0 && s[i - 1] == ' ')) && i + 1 < n && (s[i + 1] == ' ' || Helpers_IsDigit(s[i + 1]))) {
             RomanceNormalizer_PutSpaced(&out, es ? "más" : "mais");
             i++;
-        } else if(c == '#' && i + 1 < n && RomanceNormalizer_IsDigit(s[i + 1])) {
+        } else if(c == '#' && i + 1 < n && Helpers_IsDigit(s[i + 1])) {
             RomanceNormalizer_PutSpaced(&out, "número");
             i++;
-        } else if(RomanceNormalizer_StartsWith(s, n, i, "\xc2\xb0") && prevDigit) {
+        } else if(Helpers_StartsWithAt(s, n, i, "\xc2\xb0") && prevDigit) {
             RomanceNormalizer_PutSpaced(&out, es ? "grados" : "graus");
             i += 2;
             // scale letter after the degree sign
@@ -426,7 +408,7 @@ static void RomanceNormalizer_Spell(char** out, const char* w, size_t n, int lan
         if(c >= 'a' && c <= 'z') {
             c = (char)(c - 'a' + 'A');
         }
-        RomanceNormalizer_Put(out, RomanceNormalizer_kLetters[lang][c - 'A']);
+        Helpers_Append(out, RomanceNormalizer_kLetters[lang][c - 'A']);
     }
 }
 
@@ -448,10 +430,10 @@ static char* RomanceNormalizer_Letters(const char* s, size_t n, int lang) {
         }
         size_t len = end - i;
         // letters glued to digits (MP3, T2) are spelled like acronyms
-        bool nearDigit = (i > 0 && RomanceNormalizer_IsDigit(s[i - 1])) || (end < n && RomanceNormalizer_IsDigit(s[end]));
+        bool nearDigit = (i > 0 && Helpers_IsDigit(s[i - 1])) || (end < n && Helpers_IsDigit(s[end]));
         bool spell     = false;
         if(len == 2 && memcmp(s + i, "\xc3\x91", 2) == 0) {
-            RomanceNormalizer_Put(&out, lang == RomanceNormalizer_kSpanish ? "eñe" : "ene til");
+            Helpers_Append(&out, lang == RomanceNormalizer_kSpanish ? "eñe" : "ene til");
             i = end;
             continue;
         }
@@ -476,7 +458,7 @@ static char* RomanceNormalizer_Letters(const char* s, size_t n, int lang) {
         if(spell) {
             RomanceNormalizer_Spell(&out, s + i, len, lang);
         } else {
-            RomanceNormalizer_PutN(&out, s + i, len);
+            Helpers_AppendN(&out, s + i, len);
         }
         i = end;
     }
@@ -494,7 +476,7 @@ char* RomanceNormalizer_Normalize(const char* text, size_t length, int language)
                                                        RomanceNormalizer_Times, RomanceNormalizer_Currencies,
                                                        RomanceNormalizer_Symbols, RomanceNormalizer_Letters};
     char* current = NULL;
-    RomanceNormalizer_PutN(&current, text, length);
+    Helpers_AppendN(&current, text, length);
     for(size_t k = 0; k < sizeof(kPasses) / sizeof(kPasses[0]); k++) {
         if(current == NULL) {
             break;
