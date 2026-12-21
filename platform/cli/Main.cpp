@@ -378,9 +378,7 @@ int main(int argc, char* argv[]) {
     try {
         engine = new TtsEngine(voice,
             dict.data, dict.size,
-            [](const std::string& key, size_t& outSize) -> const uint8_t* {
-                return LibraryData_FindSymbol(key.c_str(), &outSize);
-            },
+            LibraryData_FindSymbol,
             sampleRate);
     } catch (const std::invalid_argument& ex) {
         fprintf(stderr, "Error: %s\n", ex.what());

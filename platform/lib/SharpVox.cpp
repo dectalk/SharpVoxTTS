@@ -11,15 +11,9 @@
 
 namespace KonTalk {
 
-static std::function<const uint8_t*(const std::string&, size_t&)> MakeSymbolsLookup() {
-    return [](const std::string& key, size_t& outSize) -> const uint8_t* {
-        return LibraryData_FindSymbol(key.c_str(), &outSize);
-    };
-}
-
 static TtsEngine MakeEngine(const VoiceData& voice, int32_t sampleRate) {
     Asset dict = Asset_Find("english.dict");
-    return TtsEngine(voice, dict.data, dict.size, MakeSymbolsLookup(), sampleRate);
+    return TtsEngine(voice, dict.data, dict.size, LibraryData_FindSymbol, sampleRate);
 }
 
 SharpVoxSpeaker::SharpVoxSpeaker()

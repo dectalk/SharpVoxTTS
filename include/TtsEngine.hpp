@@ -13,7 +13,7 @@
 #include "../include/Language.h"
 #include "../include/TextCommands.h"
 #include "../include/KlattschParser.h"
-#include "../include/Phonemizer.hpp"
+#include "../include/Phonemizer.h"
 #include "../include/VoiceData.h"
 #include "../include/SynthData.h"
 
@@ -52,13 +52,13 @@ namespace KonTalk {
 		int32_t		     SampleRate;
 
 		TtsEngine(const uint8_t* dictData, size_t dictSize,
-			  std::function<const uint8_t*(const std::string&, size_t&)> symbolsTable,
-			  int32_t						     sampleRate = DefaultSampleRate);
+			  Phonemizer_SymbolFn symbolsTable,
+			  int32_t	      sampleRate = DefaultSampleRate);
 
 		TtsEngine(VoiceData	 voice,
 			  const uint8_t* dictData, size_t dictSize,
-			  std::function<const uint8_t*(const std::string&, size_t&)> symbolsTable,
-			  int32_t						     sampleRate = DefaultSampleRate);
+			  Phonemizer_SymbolFn symbolsTable,
+			  int32_t	      sampleRate = DefaultSampleRate);
 
 		VoiceData GetVoice() const {
 			return _voice;
@@ -76,10 +76,10 @@ namespace KonTalk {
 			return {_fe.StatDict, _fe.StatLts};
 		}
 		void ResetLookupStats() {
-			_fe.ResetStats();
+			Phonemizer_ResetStats(&_fe);
 		}
 		DictionaryReaderState* Dict() {
-			return _fe.Dict();
+			return &_fe.Dict;
 		}
 
 		std::vector<std::string> PhonemizeWord(const std::string& word);
@@ -131,7 +131,7 @@ namespace KonTalk {
 		    void* userdata = nullptr);
 
 	    private:
-		Phonemizer	   _fe;
+		PhonemizerState	   _fe;
 		VoiceData	   _voice;
 		KlattschParserState _klattsch;
 		TempCppTools_AudioProcessor _be;

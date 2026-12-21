@@ -5,27 +5,15 @@
 #include "AudioProcessor.h"
 #include "KlattschParser.h"
 #include "TextCommands.h"
-#include "TextTokenizer.h"
+#include "Phonemizer.h"
 #include "Synthesizer.h"
 #include "SynthData.h"
 #include "VoiceData.h"
 #include "stb_ds.h"
 
+#include <exception>
 #include <string>
 #include <vector>
-
-// Runs a C AppendWord on a vector, passing its last token along as context
-inline void TempCppTools_AppendWord(std::vector<PhonemeToken>& tokens, void (*append)(PhonemeToken**, const char*, size_t),
-				    const std::string& word) {
-	PhonemeToken* tmp = NULL;
-	if(!tokens.empty()) {
-		arrput(tmp, tokens.back());
-	}
-	size_t had = arrlenu(tmp);
-	append(&tmp, word.data(), word.size());
-	tokens.insert(tokens.end(), tmp + had, tmp + arrlenu(tmp));
-	arrfree(tmp);
-}
 
 // Tokenizes and compiles a Klattsch block into a vector
 inline std::vector<PhonemeToken> TempCppTools_CompileKlattsch(KlattschParserState* s, const std::string& text) {
@@ -35,6 +23,39 @@ inline std::vector<PhonemeToken> TempCppTools_CompileKlattsch(KlattschParserStat
 	arrfree(toks);
 	arrfree(phon);
 	return out;
+}
+
+// Runs the phonemizer with a C++ sink. A sink exception (a stop request) must not unwind
+// through C frames, so it stops the phonemizer and is rethrown here.
+template <class Sink>
+inline void TempCppTools_SentenceTokens(PhonemizerState* fe, const std::string& text, Sink&& sink) {
+	struct Ctx {
+		Sink* sink;
+#if defined(__cpp_exceptions)
+		std::exception_ptr failure;
+#endif
+	} ctx;
+	ctx.sink = &sink;
+	auto call = [](const PhonemeToken* tokens, size_t count, int16_t endPunct, bool isLast, void* user) -> bool {
+		Ctx* c = (Ctx*)user;
+#if defined(__cpp_exceptions)
+		try {
+			(*c->sink)(std::vector<PhonemeToken>(tokens, tokens + count), endPunct, isLast);
+		} catch(...) {
+			c->failure = std::current_exception();
+			return false;
+		}
+#else
+		(*c->sink)(std::vector<PhonemeToken>(tokens, tokens + count), endPunct, isLast);
+#endif
+		return true;
+	};
+	Phonemizer_TextToSentenceTokens(fe, text.data(), text.size(), call, &ctx);
+#if defined(__cpp_exceptions)
+	if(ctx.failure) {
+		std::rethrow_exception(ctx.failure);
+	}
+#endif
 }
 
 // Owns parsed text segments, freed even when a callback throws
@@ -64,34 +85,6 @@ struct TempCppTools_Segments {
 // Plain or Klattsch text of a segment
 inline std::string TempCppTools_SegText(const TextCommands_Segment& seg) {
 	return seg.Text ? std::string(seg.Text, arrlenu(seg.Text)) : std::string();
-}
-
-// Tokens as a vector so the array is freed even when a sink throws
-inline std::vector<TextTokenizer_Token> TempCppTools_Tokenize(const std::string& text, bool latin) {
-	TextTokenizer_Token*		 t = TextTokenizer_Tokenize(text.data(), text.size(), latin);
-	std::vector<TextTokenizer_Token> out(t, t + arrlenu(t));
-	arrfree(t);
-	return out;
-}
-
-// Copies an stb_ds byte array into a vector and frees it, NULL gives an empty vector
-inline std::vector<uint8_t> TempCppTools_TakeBytes(uint8_t* array) {
-	std::vector<uint8_t> out;
-	if(array != NULL) {
-		out.assign(array, array + arrlenu(array));
-		arrfree(array);
-	}
-	return out;
-}
-
-// Copies an stb_ds char array into a string and frees it, NULL gives an empty string
-inline std::string TempCppTools_TakeString(char* array) {
-	std::string out;
-	if(array != NULL) {
-		out.assign(array, arrlenu(array));
-		arrfree(array);
-	}
-	return out;
 }
 
 // Baseline VoiceData as a value, for constructor delegation and member initializers

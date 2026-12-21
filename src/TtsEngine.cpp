@@ -4,7 +4,7 @@
 #include "../include/SpeechRenderer.h"
 #include "../include/KlattschParser.h"
 #include "../include/TextCommands.h"
-#include "../include/Phonemizer.hpp"
+#include "../include/Phonemizer.h"
 #include "../include/VoiceData.h"
 #include "../include/SynthData.h"
 #include "../include/PitchInterpolator.h"
@@ -25,19 +25,19 @@ namespace {
 namespace KonTalk {
 
 	TtsEngine::TtsEngine(const uint8_t* dictData, size_t dictSize,
-			     std::function<const uint8_t*(const std::string&, size_t&)> symbolsTable,
-			     int32_t							sampleRate)
-	    : TtsEngine(TempCppTools_BaselineVoice(), dictData, dictSize, std::move(symbolsTable), sampleRate) {}
+			     Phonemizer_SymbolFn symbolsTable,
+			     int32_t		 sampleRate)
+	    : TtsEngine(TempCppTools_BaselineVoice(), dictData, dictSize, symbolsTable, sampleRate) {}
 
 	TtsEngine::TtsEngine(VoiceData	    voice,
 			     const uint8_t* dictData, size_t dictSize,
-			     std::function<const uint8_t*(const std::string&, size_t&)> symbolsTable,
-			     int32_t							sampleRate)
+			     Phonemizer_SymbolFn symbolsTable,
+			     int32_t		 sampleRate)
 	    : SampleRate(sampleRate),
-	      _fe(dictData, dictSize, std::move(symbolsTable)),
 	      _voice(voice),
 	      _be(voice),
 	      _synth(sampleRate) {
+		Phonemizer_Init(&_fe, dictData, dictSize, symbolsTable);
 		SpeechRenderer_Init(&_renderer, &voice);
 		KlattschParser_Init(&_klattsch);
 		RebuildPipeline();
@@ -56,7 +56,7 @@ namespace KonTalk {
 			if(seg.Kind == TextCommands_kKlattschText || seg.Kind == TextCommands_kSinging) {
 				continue;
 			}
-			_fe.TextToSentenceTokens(TempCppTools_SegText(seg), [&](const std::vector<PhonemeToken>& tokens, int16_t, bool) {
+			TempCppTools_SentenceTokens(&_fe, TempCppTools_SegText(seg), [&](const std::vector<PhonemeToken>& tokens, int16_t, bool) {
 				for(const auto& tok : tokens) {
 					const char* name = KlattschParser_PhonemeName(tok.Phon);
 					if(tok.Phon == _SIL_ || name == NULL) {
@@ -124,7 +124,7 @@ namespace KonTalk {
 			} else {
 				// Just take the first sentence for now if multi-sentence
 				bool gotFirst = false;
-				_fe.TextToSentenceTokens(TempCppTools_SegText(seg),
+				TempCppTools_SentenceTokens(&_fe, TempCppTools_SegText(seg),
 							 [&](const std::vector<PhonemeToken>& toks, int16_t ep, bool) {
 								 if(gotFirst) {
 									 return;
@@ -181,7 +181,7 @@ namespace KonTalk {
 				ProcessSentenceStreamingFromPlan(plan.p, cb);
 				continue;
 			}
-			_fe.TextToSentenceTokens(TempCppTools_SegText(seg),
+			TempCppTools_SentenceTokens(&_fe, TempCppTools_SegText(seg),
 						 [&](const std::vector<PhonemeToken>& tokens, int16_t ep, bool isLast) {
 							 if(ep == 0 && si == lastContent && isLast)
 								 ep = _Period_;
@@ -376,7 +376,7 @@ namespace KonTalk {
 				continue;
 			}
 
-			_fe.TextToSentenceTokens(TempCppTools_SegText(seg),
+			TempCppTools_SentenceTokens(&_fe, TempCppTools_SegText(seg),
 						 [&](const std::vector<PhonemeToken>& tokens, int16_t endPunct, bool isLast) {
 							 if(endPunct == 0 && si == lastContent && isLast)
 								 endPunct = _Period_;

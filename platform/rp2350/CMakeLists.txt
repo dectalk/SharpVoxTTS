@@ -54,7 +54,7 @@ add_executable(sharptalk_demo
     ${ROOT}/src/AudioProcessor.c
     ${ROOT}/src/SpeechRenderer.c
     ${ROOT}/src/TtsEngine.cpp
-    ${ROOT}/src/Phonemizer.cpp
+    ${ROOT}/src/Phonemizer.c
     ${ROOT}/src/LetterToSoundFlite.c
     ${ROOT}/src/DictionaryReader.c
     ${ROOT}/src/AssetArchive.c

@@ -24,7 +24,7 @@ LIB_SRCS := \
     src/AudioProcessor.c \
     src/SpeechRenderer.c \
     src/TtsEngine.cpp \
-    src/Phonemizer.cpp \
+    src/Phonemizer.c \
     src/LetterToSoundFlite.c \
     src/AssetArchive.c \
     src/DictionaryReader.c \

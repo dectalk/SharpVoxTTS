@@ -22,7 +22,7 @@ LIB_SRCS := \
     $(ROOT)/src/AudioProcessor.c \
     $(ROOT)/src/SpeechRenderer.c \
     $(ROOT)/src/TtsEngine.cpp \
-    $(ROOT)/src/Phonemizer.cpp \
+    $(ROOT)/src/Phonemizer.c \
     $(ROOT)/src/LetterToSoundFlite.c \
     $(ROOT)/src/AssetArchive.c \
     $(ROOT)/src/DictionaryReader.c \
