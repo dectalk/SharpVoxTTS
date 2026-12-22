@@ -58,9 +58,6 @@ typedef void (*SharpVoxSpeaker_ChunkFn)(SharpVoxSpeakerState* speaker, const int
 	X(BwGain1, _bwGain1, 150)                                     \
 	X(BwGain2, _bwGain2, 100)                                     \
 	X(BwGain3, _bwGain3, 100)                                     \
-	X(NasalBase, _nasalBase, 330) /* Nasal */                     \
-	X(NasalTarg, _nasalTarg, 400)                                 \
-	X(NasalBW, _nasalBW, 60)                                      \
 	X(NGain, _nGain, 100)                                         \
 	X(PitchRange, _pitchRange, 100) /* Intonation */              \
 	X(Intonation, _intonation, 100)                               \

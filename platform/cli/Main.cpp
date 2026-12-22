@@ -234,9 +234,6 @@ static bool TryLoadVoiceJson(const std::string& name, VoiceData& out) {
     v.BwGain1 = static_cast<int16_t>(getInt("BwGain1", v.BwGain1));
     v.BwGain2 = static_cast<int16_t>(getInt("BwGain2", v.BwGain2));
     v.BwGain3 = static_cast<int16_t>(getInt("BwGain3", v.BwGain3));
-    v.NasalBase = static_cast<int16_t>(getInt("NasalBase", v.NasalBase));
-    v.NasalTarg = static_cast<int16_t>(getInt("NasalTarg", v.NasalTarg));
-    v.NasalBW = static_cast<int16_t>(getInt("NasalBW", v.NasalBW));
     v.PitchRange = static_cast<int16_t>(getInt("PitchRange", v.PitchRange));
     v.Intonation = static_cast<int16_t>(getInt("Intonation", v.Intonation));
     v.BaselineFall = static_cast<int16_t>(getInt("BaselineFall", v.BaselineFall));

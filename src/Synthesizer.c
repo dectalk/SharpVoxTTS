@@ -6,6 +6,7 @@
 #include <string.h>
 
 #define Synthesizer_kKneeLevel ((int32_t)23197) // -3 dBFS
+#define Synthesizer_kNasalBW   ((int16_t)60)     // Hz
 // breath (BreathAmt) shaping
 // slow F0 flutter, three incommensurate sines (Klatt & Klatt 1990), sd in cents
 #define Synthesizer_kFlutterCents 7.0f
@@ -393,7 +394,6 @@ void Synthesizer_Init(SynthesizerState* s, int32_t sampleRate) {
     s->_breathGain    = 0.0f;
     s->_breathCycle   = 0;
     s->_nasalPoleFreq = 0;
-    s->_nasalPoleBW   = 0;
     s->_f4cFreq = s->_f4cBW = 0;
     s->_f5cFreq = s->_f5cBW = 0;
     s->_f4pFreq = s->_f4pBW = 0;
@@ -412,7 +412,6 @@ void Synthesizer_SetVoice(SynthesizerState* s, int16_t nGain, bool bit16,
                   int16_t f4p_Freq, int16_t bw4p_BW,
                   int16_t f5p_Freq, int16_t bw5p_BW,
                   int16_t f6p_Freq, int16_t bw6p_BW,
-                  int16_t nasal_Base, int16_t nasal_BW,
                   int16_t aGain, int16_t aCycle) {
     s->_breathGain  = (aGain * Synthesizer_kNoiseGain) / 100.0f;
     s->_breathCycle = aCycle;
@@ -440,8 +439,7 @@ void Synthesizer_SetVoice(SynthesizerState* s, int16_t nGain, bool bit16,
     s->_f5pBW	       = bw5p_BW;
     s->_f6pFreq       = Frame_HzToPitch(f6p_Freq);
     s->_f6pBW	       = bw6p_BW;
-    s->_nasalPoleFreq = Frame_HzToPitch(nasal_Base);
-    s->_nasalPoleBW   = nasal_BW;
+    s->_nasalPoleFreq = Frame_HzToPitch(kNasalPoleHz);
 
     // No _noiseScale here: the pink generator's pole and tail gains already
     // hold its PSD rate-invariant, so scaling again overshot at high rates.
@@ -492,7 +490,7 @@ static void Synthesizer_InitFixedFormants(SynthesizerState* s) {
     A *= (Synthesizer_kNoiseGain / 8192.0f) * Synthesizer_NoiseComp(s, s->_f6pFreq, s->_f6pBW, 2.85f);
     Synthesizer_ToQ15(A, B, C, &s->_f6pA, &s->_f6pB, &s->_f6pC);
 
-    Synthesizer_Calc_Pole_Coefficients(s, &A, &B, &C, s->_nasalPoleFreq, s->_nasalPoleBW, 50);
+    Synthesizer_Calc_Pole_Coefficients(s, &A, &B, &C, s->_nasalPoleFreq, Synthesizer_kNasalBW, 50);
     Synthesizer_ToQ15(A, B, C, &s->_npA, &s->_npB, &s->_npC);
 }
 
@@ -702,7 +700,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         s->_f3A	= 32768 - s->_f3B - s->_f3C;
 
         if(frame.FNZ != s->_nasalPoleFreq) {
-            Synthesizer_Calc_Zero_Coefficients(s, &A, &B, &C, (int16_t)(frame.FNZ + s->_nasalFreqOffset), s->_nasalPoleBW);
+            Synthesizer_Calc_Zero_Coefficients(s, &A, &B, &C, frame.FNZ, Synthesizer_kNasalBW);
             s->_nasalNorm_q15 = (A != 0.0f)
                          ? (int32_t)((s->_npA / 32768.0f) / A * 32768.0f)
                          : 32768;
@@ -737,7 +735,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     int32_t nzTA_q, nzTB_q, nzTC_q, tNasalNorm_q15 = 32768;
     if(frame.FNZ != s->_nasalPoleFreq) {
         float A, B, C;
-        Synthesizer_Calc_Zero_Coefficients(s, &A, &B, &C, (int16_t)(frame.FNZ + s->_nasalFreqOffset), s->_nasalPoleBW);
+        Synthesizer_Calc_Zero_Coefficients(s, &A, &B, &C, frame.FNZ, Synthesizer_kNasalBW);
         tNasalNorm_q15 = (A != 0.0f)
                      ? (int32_t)((s->_npA / 32768.0f) / A * 32768.0f)
                      : 32768;

@@ -23,6 +23,10 @@ static inline int32_t ClampI(int32_t v, int32_t lo, int32_t hi) {
 extern "C" {
 #endif
 
+// nasal pole, and zero that moves off it to open the nose
+#define kNasalPoleHz 330
+#define kNasalZeroHz 400
+
 typedef struct Frame {
 	int16_t Av;
 	int16_t Af;

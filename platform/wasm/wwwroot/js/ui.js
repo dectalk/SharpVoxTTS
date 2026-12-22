@@ -20,7 +20,6 @@ window.ui = {
             'NGain':'NGain',
             'F4Freq':'F4Freq','F4BW':'F4BW','F5Freq':'F5Freq','F5BW':'F5BW',
             'BwGain1':'BwGain1','BwGain2':'BwGain2','BwGain3':'BwGain3',
-            'NasalBase':'NasalBase','NasalTarg':'NasalTarg','NasalBW':'NasalBW',
             'PitchRange':'PitchRange','Intonation':'Intonation',
             'BaselineFall':'BaselineFall',
             'VocalConfidence':'VocalConfidence',

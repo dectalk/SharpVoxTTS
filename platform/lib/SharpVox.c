@@ -60,9 +60,6 @@ static VoiceData SharpVoxSpeaker_BuildVoice(const SharpVoxSpeakerState* s) {
 			v.BwGain1	   = (int16_t)s->_bwGain1;
 			v.BwGain2	   = (int16_t)s->_bwGain2;
 			v.BwGain3	   = (int16_t)s->_bwGain3;
-			v.NasalBase	   = (int16_t)s->_nasalBase;
-			v.NasalTarg	   = (int16_t)s->_nasalTarg;
-			v.NasalBW	   = (int16_t)s->_nasalBW;
 			v.NGain		   = (int16_t)s->_nGain;
 			v.PitchRange	   = (int16_t)s->_pitchRange;
 			v.Intonation	   = (int16_t)s->_intonation;
@@ -307,9 +304,6 @@ void SharpVoxSpeaker_SetPreset(SharpVoxSpeakerState* s, SharpVoxSpeaker_VoicePre
 	s->_bwGain1	    = v.BwGain1;
 	s->_bwGain2	    = v.BwGain2;
 	s->_bwGain3	    = v.BwGain3;
-	s->_nasalBase	    = v.NasalBase;
-	s->_nasalTarg	    = v.NasalTarg;
-	s->_nasalBW	    = v.NasalBW;
 	s->_nGain	    = v.NGain;
 	s->_pitchRange	    = v.PitchRange;
 	s->_intonation	    = v.Intonation;

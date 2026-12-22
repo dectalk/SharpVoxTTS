@@ -122,7 +122,7 @@ Additionally, you can design custom voices inline if a preset does not fit your 
 ```
 here's an example of the Jack voice:
 ```
-[:custom pitch 310 rate 155 tract 1.02 vgain 58 again 185 f4freq 3720 f4bw 275 f5freq 4280 f5bw 315 f4pfreq 3714 f4pbw 157 f5pfreq 4210 f5pbw 92 f6pfreq 4503 nasalbase 329 nasaltarg 404 nasalbw 67 ngain 101 bwgain1 126 bwgain2 107 bwgain3 118 pitchrange 80 intonation 106 riseamt 34 fallamt -17 baselinefall 47]
+[:custom pitch 310 rate 155 tract 1.02 vgain 58 again 185 f4freq 3720 f4bw 275 f5freq 4280 f5bw 315 f4pfreq 3714 f4pbw 157 f5pfreq 4210 f5pbw 92 f6pfreq 4503 ngain 101 bwgain1 126 bwgain2 107 bwgain3 118 pitchrange 80 intonation 106 riseamt 34 fallamt -17 baselinefall 47]
 ```
 Parameters at their default value removed from the output, for effects like breathiness, vocal fry, or vibrato, look at the WebUI sliders which share the same names.
 

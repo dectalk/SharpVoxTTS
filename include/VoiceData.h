@@ -40,10 +40,6 @@ typedef struct VoiceData {
 	int16_t F5Freq;
 	int16_t F5BW;
 
-	int16_t NasalBase;
-	int16_t NasalTarg;
-	int16_t NasalBW;
-
 	int16_t Locus;
 	int16_t BwGain1;
 	int16_t BwGain2;

@@ -31,7 +31,6 @@ static void TtsEngine_ResetSynthVoice(TtsEngineState* s) {
 			     f4p, 150,
 			     f5p, 400,
 			     f6p, 1000,
-			     v->NasalBase, v->NasalBW,
 			     v->AGain, v->ACycle);
 	s->Synth.Jitter		 = v->Jitter;
 	s->Synth.Shimmer	 = v->Shimmer;

@@ -138,8 +138,6 @@ typedef struct SpeechRendererState {
     const int16_t* _locusTable;
     const int16_t* _voiceAmplitudeVoicingTable;
     const int16_t* _voiceNoiseAmplitudeTable;
-    int32_t	   _nasalTargFreq;
-    int32_t	   _nasalBaseFreq;
     int32_t	   _locusOffset;
     int32_t	   _voiceBWgain1;
     int32_t	   _voiceBWgain2;

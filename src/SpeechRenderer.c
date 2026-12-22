@@ -110,8 +110,6 @@ void SpeechRenderer_Init(SpeechRendererState* s, const VoiceData* voice) {
     s->_voiceAmplitudeVoicingTable = s->_male ? Tables_MaleAmplitudeVoicingVolumeTable
                         : Tables_FemaleAmplitudeVoicingVolumeTable;
     s->_voiceNoiseAmplitudeTable   = s->_male ? Tables_MaleNoiseAmplitudeTable : Tables_FemaleNoiseAmplitudeTable;
-    s->_nasalTargFreq		    = voice->NasalTarg;
-    s->_nasalBaseFreq		    = voice->NasalBase;
     s->_locusOffset		    = voice->Locus;
     s->_voiceBWgain1		    = (voice->BwGain1 << 16) / 100;
     s->_voiceBWgain2		    = (voice->BwGain2 << 16) / 100;
@@ -940,10 +938,10 @@ static int16_t SpeechRenderer_GetTargetRaw(SpeechRendererState* s, int32_t index
             tv = (int16_t)SpeechRenderer_kMaxBandWidth;
         }
     } else if(bt == SpeechRenderer_kFNZType) {
-        tv = (int16_t)(((cf & kNasalF) != 0) ? s->_nasalTargFreq : s->_nasalBaseFreq);
+        tv = (int16_t)(((cf & kNasalF) != 0) ? kNasalZeroHz : kNasalPoleHz);
         if((cf & kNasalVowelF) != 0) {
             // a nasal vowel couples the nasal cavity only partly, the zero moves part of the way
-            tv = (int16_t)(s->_nasalBaseFreq + (s->_nasalTargFreq - s->_nasalBaseFreq) * SpeechRenderer_kNasalVowelPct / 100);
+            tv = (int16_t)(kNasalPoleHz + (kNasalZeroHz - kNasalPoleHz) * SpeechRenderer_kNasalVowelPct / 100);
         }
     } else if(bt == SpeechRenderer_kSourceAmpType) {
         if(s->_curBlockIndex == SpeechRenderer_kAV) {
@@ -1718,11 +1716,11 @@ static void SpeechRenderer_HeadRules(SpeechRendererState* s, SpeechRenderer_Cont
     } else if(bt == SpeechRenderer_kFNZType) {
         if((s->_prevPhonFlags & kNasalF) != 0 && (s->_curPhonFlags & kNasalF) == 0) {
             // Coming from a nasal: FNZ starts halfway between nasal base and target
-            s->_transLevel = s->_nasalBaseFreq + ((s->_nasalTargFreq - s->_nasalBaseFreq) >> 1);
+            s->_transLevel = (kNasalPoleHz + kNasalZeroHz) / 2;
             s->_transTime  = 80 / SpeechRenderer_kFrameTime;
         }
         if((s->_curPhonFlags & kNasalF) != 0) {
-            s->_transLevel = s->_nasalTargFreq;
+            s->_transLevel = kNasalZeroHz;
         }
     } else if(bt == SpeechRenderer_kBWType) {
         // Bandwidths widen at voicing onset because the folds are not yet fully
@@ -1953,7 +1951,7 @@ static void SpeechRenderer_TailRules(SpeechRendererState* s, SpeechRenderer_Cont
         }
     } else if(bt == SpeechRenderer_kFNZType) {
         if((s->_nextPhonFlags & kNasalF) != 0 && (s->_curPhonFlags & kNasalF) == 0) {
-            s->_transLevel = s->_nasalTargFreq;
+            s->_transLevel = kNasalZeroHz;
             s->_transTime  = 80 / SpeechRenderer_kFrameTime;
         }
     } else if(bt == SpeechRenderer_kBWType) {

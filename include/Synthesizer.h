@@ -224,7 +224,6 @@ typedef struct SynthesizerState {
 	float	_breathGain;
 	int16_t _breathCycle;
 	int16_t _nasalPoleFreq;
-	int16_t _nasalPoleBW;
 	int16_t _f4cFreq, _f4cBW;
 	int16_t _f5cFreq, _f5cBW;
 	int16_t _f6cFreq, _f6cBW; // fixed cascade F6 (Klatt 1980 higher-pole correction)
@@ -234,7 +233,6 @@ typedef struct SynthesizerState {
 	int16_t _f5pFreq, _f5pBW;
 	int16_t _f6pFreq, _f6pBW;
 	int16_t _f1FreqOffset, _f2FreqOffset, _f3FreqOffset;
-	int16_t _nasalFreqOffset;
 
 	//  Output / noise scaling
 	float _noiseScale;
@@ -259,7 +257,6 @@ void Synthesizer_SetVoice(SynthesizerState* s, int16_t nGain, bool bit16,
 			  int16_t f4p_Freq, int16_t bw4p_BW,
 			  int16_t f5p_Freq, int16_t bw5p_BW,
 			  int16_t f6p_Freq, int16_t bw6p_BW,
-			  int16_t nasal_Base, int16_t nasal_BW,
 			  int16_t aGain, int16_t aCycle);
 
 void Synthesizer_ComputeGlotWave(SynthesizerState* s, int16_t vGain);

@@ -256,9 +256,6 @@ public:
             else if (name == "BwGain1")        { SharpVoxSpeaker_SetBwGain1(&_speaker, iv); }
             else if (name == "BwGain2")        { SharpVoxSpeaker_SetBwGain2(&_speaker, iv); }
             else if (name == "BwGain3")        { SharpVoxSpeaker_SetBwGain3(&_speaker, iv); }
-            else if (name == "NasalBase")      { SharpVoxSpeaker_SetNasalBase(&_speaker, iv); }
-            else if (name == "NasalTarg")      { SharpVoxSpeaker_SetNasalTarg(&_speaker, iv); }
-            else if (name == "NasalBW")        { SharpVoxSpeaker_SetNasalBW(&_speaker, iv); }
             else if (name == "PitchRange")     { SharpVoxSpeaker_SetPitchRange(&_speaker, iv); }
             else if (name == "Intonation")     { SharpVoxSpeaker_SetIntonation(&_speaker, iv); }
             else if (name == "BaselineFall")   { SharpVoxSpeaker_SetBaselineFall(&_speaker, iv); }
@@ -550,7 +547,6 @@ public:
         KS("F4Freq",  SharpVoxSpeaker_GetF4Freq(&_speaker));  KS("F4BW",  SharpVoxSpeaker_GetF4BW(&_speaker));
         KS("F5Freq",  SharpVoxSpeaker_GetF5Freq(&_speaker));  KS("F5BW",  SharpVoxSpeaker_GetF5BW(&_speaker));
         KS("BwGain1", SharpVoxSpeaker_GetBwGain1(&_speaker)); KS("BwGain2", SharpVoxSpeaker_GetBwGain2(&_speaker)); KS("BwGain3", SharpVoxSpeaker_GetBwGain3(&_speaker));
-        KS("NasalBase", SharpVoxSpeaker_GetNasalBase(&_speaker)); KS("NasalTarg", SharpVoxSpeaker_GetNasalTarg(&_speaker)); KS("NasalBW", SharpVoxSpeaker_GetNasalBW(&_speaker));
         KS("PitchRange",   SharpVoxSpeaker_GetPitchRange(&_speaker));
         KS("Intonation",   SharpVoxSpeaker_GetIntonation(&_speaker));
         KS("BaselineFall",  SharpVoxSpeaker_GetBaselineFall(&_speaker));
@@ -606,9 +602,6 @@ public:
         addI("f4bw",            SharpVoxSpeaker_GetF4BW(&_speaker),                 (int32_t)def.F4BW);
         addI("f5freq",          SharpVoxSpeaker_GetF5Freq(&_speaker),               (int32_t)def.F5Freq);
         addI("f5bw",            SharpVoxSpeaker_GetF5BW(&_speaker),                 (int32_t)def.F5BW);
-        addI("nasalbase",       SharpVoxSpeaker_GetNasalBase(&_speaker),            (int32_t)def.NasalBase);
-        addI("nasaltarg",       SharpVoxSpeaker_GetNasalTarg(&_speaker),            (int32_t)def.NasalTarg);
-        addI("nasalbw",         SharpVoxSpeaker_GetNasalBW(&_speaker),              (int32_t)def.NasalBW);
         addI("ngain",           SharpVoxSpeaker_GetNGain(&_speaker),                (int32_t)def.NGain);
         addI("bwgain1",         SharpVoxSpeaker_GetBwGain1(&_speaker),              (int32_t)def.BwGain1);
         addI("bwgain2",         SharpVoxSpeaker_GetBwGain2(&_speaker),              (int32_t)def.BwGain2);
@@ -673,9 +666,6 @@ public:
             SharpVoxSpeaker_SetBwGain1(&_speaker, getInt("BwGain1", SharpVoxSpeaker_GetBwGain1(&_speaker)));
             SharpVoxSpeaker_SetBwGain2(&_speaker, getInt("BwGain2", SharpVoxSpeaker_GetBwGain2(&_speaker)));
             SharpVoxSpeaker_SetBwGain3(&_speaker, getInt("BwGain3", SharpVoxSpeaker_GetBwGain3(&_speaker)));
-            SharpVoxSpeaker_SetNasalBase(&_speaker, getInt("NasalBase", SharpVoxSpeaker_GetNasalBase(&_speaker)));
-            SharpVoxSpeaker_SetNasalTarg(&_speaker, getInt("NasalTarg", SharpVoxSpeaker_GetNasalTarg(&_speaker)));
-            SharpVoxSpeaker_SetNasalBW(&_speaker, getInt("NasalBW", SharpVoxSpeaker_GetNasalBW(&_speaker)));
             SharpVoxSpeaker_SetPitchRange(&_speaker, getInt("PitchRange",   SharpVoxSpeaker_GetPitchRange(&_speaker)));
             SharpVoxSpeaker_SetIntonation(&_speaker, getInt("Intonation",   SharpVoxSpeaker_GetIntonation(&_speaker)));
             SharpVoxSpeaker_SetBaselineFall(&_speaker, getInt("BaselineFall", SharpVoxSpeaker_GetBaselineFall(&_speaker)));
@@ -799,9 +789,6 @@ private:
         SharpVoxSpeaker_SetBwGain1(&_speaker, v.BwGain1);
         SharpVoxSpeaker_SetBwGain2(&_speaker, v.BwGain2);
         SharpVoxSpeaker_SetBwGain3(&_speaker, v.BwGain3);
-        SharpVoxSpeaker_SetNasalBase(&_speaker, v.NasalBase);
-        SharpVoxSpeaker_SetNasalTarg(&_speaker, v.NasalTarg);
-        SharpVoxSpeaker_SetNasalBW(&_speaker, v.NasalBW);
         SharpVoxSpeaker_SetPitchRange(&_speaker, v.PitchRange);
         SharpVoxSpeaker_SetIntonation(&_speaker, v.Intonation);
         SharpVoxSpeaker_SetBaselineFall(&_speaker, v.BaselineFall);
@@ -852,7 +839,6 @@ private:
         KS("F4Freq",  SharpVoxSpeaker_GetF4Freq(&_speaker));  KS("F4BW",  SharpVoxSpeaker_GetF4BW(&_speaker));
         KS("F5Freq",  SharpVoxSpeaker_GetF5Freq(&_speaker));  KS("F5BW",  SharpVoxSpeaker_GetF5BW(&_speaker));
         KS("BwGain1", SharpVoxSpeaker_GetBwGain1(&_speaker)); KS("BwGain2", SharpVoxSpeaker_GetBwGain2(&_speaker)); KS("BwGain3", SharpVoxSpeaker_GetBwGain3(&_speaker));
-        KS("NasalBase", SharpVoxSpeaker_GetNasalBase(&_speaker)); KS("NasalTarg", SharpVoxSpeaker_GetNasalTarg(&_speaker)); KS("NasalBW", SharpVoxSpeaker_GetNasalBW(&_speaker));
         KS("PitchRange",   SharpVoxSpeaker_GetPitchRange(&_speaker));
         KS("Intonation",   SharpVoxSpeaker_GetIntonation(&_speaker));
         KS("BaselineFall",  SharpVoxSpeaker_GetBaselineFall(&_speaker));

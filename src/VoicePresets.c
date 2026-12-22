@@ -87,9 +87,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->BwGain1 = 134;
         outVoice->BwGain2 = 120;
         outVoice->BwGain3 = 105;
-        outVoice->NasalBase = 323;
-        outVoice->NasalTarg = 405;
-        outVoice->NasalBW = 53;
         return true;
     }
     if(strcmp(key, "chris") == 0) {
@@ -109,9 +106,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->BwGain1 = 148;
         outVoice->BwGain2 = 109;
         outVoice->BwGain3 = 107;
-        outVoice->NasalBase = 331;
-        outVoice->NasalTarg = 398;
-        outVoice->NasalBW = 64;
         return true;
     }
     if(strcmp(key, "deborah") == 0) {
@@ -131,9 +125,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->BwGain1 = 136;
         outVoice->BwGain2 = 130;
         outVoice->BwGain3 = 100;
-        outVoice->NasalBase = 336;
-        outVoice->NasalTarg = 395;
-        outVoice->NasalBW = 58;
         return true;
     }
     if(strcmp(key, "jack") == 0) {
@@ -153,9 +144,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->BwGain1 = 126;
         outVoice->BwGain2 = 107;
         outVoice->BwGain3 = 118;
-        outVoice->NasalBase = 329;
-        outVoice->NasalTarg = 404;
-        outVoice->NasalBW = 67;
         return true;
     }
     if(strcmp(key, "jess") == 0) {
@@ -175,9 +163,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->BwGain1 = 138;
         outVoice->BwGain2 = 120;
         outVoice->BwGain3 = 103;
-        outVoice->NasalBase = 321;
-        outVoice->NasalTarg = 408;
-        outVoice->NasalBW = 50;
         return true;
     }
     if(strcmp(key, "john") == 0) {
@@ -211,9 +196,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->BwGain1 = 136;
         outVoice->BwGain2 = 112;
         outVoice->BwGain3 = 101;
-        outVoice->NasalBase = 327;
-        outVoice->NasalTarg = 402;
-        outVoice->NasalBW = 60;
         return true;
     }
     if(strcmp(key, "matt") == 0) {
@@ -233,9 +215,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->BwGain1 = 142;
         outVoice->BwGain2 = 111;
         outVoice->BwGain3 = 109;
-        outVoice->NasalBase = 326;
-        outVoice->NasalTarg = 401;
-        outVoice->NasalBW = 70;
         return true;
     }
     if(strcmp(key, "pirate") == 0) {
@@ -258,9 +237,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->BwGain1 = 98;
         outVoice->BwGain2 = 78;
         outVoice->BwGain3 = 95;
-        outVoice->NasalBase = 331;
-        outVoice->NasalTarg = 421;
-        outVoice->NasalBW = 68;
         outVoice->AGain = 260;
         outVoice->NGain = 115;
         outVoice->LarynxOffset = 125;
@@ -289,9 +265,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->BwGain1 = 138;
         outVoice->BwGain2 = 128;
         outVoice->BwGain3 = 109;
-        outVoice->NasalBase = 334;
-        outVoice->NasalTarg = 404;
-        outVoice->NasalBW = 54;
         return true;
     }
     if(strcmp(key, "whisper") == 0) {
@@ -311,9 +284,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->BwGain1 = 138;
         outVoice->BwGain2 = 115;
         outVoice->BwGain3 = 111;
-        outVoice->NasalBase = 331;
-        outVoice->NasalTarg = 403;
-        outVoice->NasalBW = 67;
         return true;
     }
     printf("unknown voice: ");
@@ -378,12 +348,6 @@ bool VoicePresets_SetParam(VoiceData* v, const char* name, float value) {
         v->F5Freq = VoicePresets_Clamp(value, 100, 7000);
     } else if(strcmp(name, "f5bw") == 0) {
         v->F5BW = VoicePresets_Clamp(value, 10, 3000);
-    } else if(strcmp(name, "nasalbase") == 0) {
-        v->NasalBase = VoicePresets_Clamp(value, 100, 800);
-    } else if(strcmp(name, "nasaltarg") == 0) {
-        v->NasalTarg = VoicePresets_Clamp(value, 100, 800);
-    } else if(strcmp(name, "nasalbw") == 0) {
-        v->NasalBW = VoicePresets_Clamp(value, 10, 500);
     } else if(strcmp(name, "ngain") == 0) {
         v->NGain = VoicePresets_Clamp(value, 0, 400);
     } else if(strcmp(name, "bwgain1") == 0) {

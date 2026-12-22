@@ -31,9 +31,6 @@ void VoiceData_Init(VoiceData* v) {
     v->F4BW = 260;
     v->F5Freq = 3650;
     v->F5BW = 330;
-    v->NasalBase = 330;
-    v->NasalTarg = 400;
-    v->NasalBW = 60;
     v->Locus = 55;
     v->BwGain1 = 135;
     v->BwGain2 = 110;
