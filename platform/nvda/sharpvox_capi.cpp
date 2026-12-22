@@ -87,9 +87,10 @@ void sharpvox_destroy(SharpVoxHandle h) {
 }
 
 static void speak_adapter(SharpVoxSpeakerState* /*sp*/, const int16_t* buf,
-                           int32_t len, void* ud) {
+                           int32_t len, const SharpVoxSpeaker_PhonemeEvent*, int32_t,
+                           const SharpVoxSpeaker_FormantEvent*, int32_t, void* ud) {
     auto* ctx = static_cast<SharpVoxCtx*>(ud);
-    if (ctx->cb) {
+    if (ctx->cb && len > 0) {
         ctx->cb(buf, len, ctx->cb_userdata);
     }
 }

@@ -33,9 +33,16 @@ void TextToSpeechFree(DT_HANDLE handle){
 }
 
 /* TODO: phoneme */
-static void onBuffer(SharpVoxSpeakerState* speaker, const int16_t* buf, int32_t len, void* userdata){
+static void onBuffer(SharpVoxSpeakerState* speaker, const int16_t* buf, int32_t len,
+		     const SharpVoxSpeaker_PhonemeEvent* events, int32_t count,
+		     const SharpVoxSpeaker_FormantEvent* formants, int32_t formantCount, void* userdata){
 	DTHandle* tts = (DTHandle*)userdata;
 	(void)speaker;
+	(void)events;
+	(void)count;
+	(void)formants;
+	(void)formantCount;
+	if(len <= 0) return;
 
 	if(tts->callback != NULL) tts->callback((short*)buf, len, 0);
 	if(tts->callback_ex != NULL) tts->callback_ex(tts, (short*)buf, len, 0);

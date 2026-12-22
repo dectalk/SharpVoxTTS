@@ -22,7 +22,7 @@ typedef TtsEngine_FormantEvent SharpVoxSpeaker_FormantEvent;
 
 typedef struct SharpVoxSpeakerState SharpVoxSpeakerState;
 
-typedef void (*SharpVoxSpeaker_BufferFn)(SharpVoxSpeakerState* speaker, const int16_t* buf, int32_t len, void* userdata);
+// len can be 0 when only events are left
 typedef void (*SharpVoxSpeaker_ChunkFn)(SharpVoxSpeakerState* speaker, const int16_t* buf, int32_t len,
 					const SharpVoxSpeaker_PhonemeEvent* events, int32_t count,
 					const SharpVoxSpeaker_FormantEvent* formants, int32_t formantCount,
@@ -120,11 +120,10 @@ static inline bool SharpVoxSpeaker_IsSpeaking(const SharpVoxSpeakerState* s) {
 	return s->_isSpeaking;
 }
 
-void SharpVoxSpeaker_Speak(SharpVoxSpeakerState* s, const char* text, SharpVoxSpeaker_BufferFn onBuffer, void* userdata);
 // Streams audio chunks with the phoneme events whose onsets fall inside each
 // chunk, plus the 60 Hz formant stream. The full lists accumulate in
 // PhonemeEvents() and FormantEvents() as chunks are delivered.
-void SharpVoxSpeaker_SpeakWithEvents(SharpVoxSpeakerState* s, const char* text, SharpVoxSpeaker_ChunkFn onChunk, void* userdata);
+void SharpVoxSpeaker_Speak(SharpVoxSpeakerState* s, const char* text, SharpVoxSpeaker_ChunkFn onChunk, void* userdata);
 // Called from a speak callback, ends that speak call after the callback returns
 void SharpVoxSpeaker_Stop(SharpVoxSpeakerState* s);
 

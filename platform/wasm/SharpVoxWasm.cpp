@@ -281,7 +281,7 @@ public:
             Ctx ctx { this, 0 };
 
             js_init_audio(_sampleRate);
-            SharpVoxSpeaker_SpeakWithEvents(&_speaker, buildSynText(text).c_str(),
+            SharpVoxSpeaker_Speak(&_speaker, buildSynText(text).c_str(),
                 [](SharpVoxSpeakerState* /*speaker*/, const int16_t* buf, int32_t len,
                    const SharpVoxSpeaker_PhonemeEvent* /*events*/, int32_t /*count*/,
                    const SharpVoxSpeaker_FormantEvent* /*formants*/, int32_t /*formantCount*/, void* ud) {
@@ -327,7 +327,9 @@ public:
             struct AudCtx { SharpVoxInterop* self; };
             AudCtx audCtx { this };
             js_init_audio(_sampleRate);
-            SharpVoxSpeaker_Speak(&_speaker, buf, [](SharpVoxSpeakerState* /*speaker*/, const int16_t* chunk, int32_t len, void* ud) {
+            SharpVoxSpeaker_Speak(&_speaker, buf, [](SharpVoxSpeakerState* /*speaker*/, const int16_t* chunk, int32_t len,
+                const SharpVoxSpeaker_PhonemeEvent*, int32_t,
+                const SharpVoxSpeaker_FormantEvent*, int32_t, void* ud) {
                 auto* c = static_cast<AudCtx*>(ud);
                 if (std::fabs(c->self->_outputVolume - 1.0f) > 0.001f) {
                     std::vector<int16_t> tmp(chunk, chunk + len);
@@ -352,7 +354,9 @@ public:
             prepareEngine();
             _speaker.KlattschMode = false;
             std::vector<int16_t> samples;
-            SharpVoxSpeaker_Speak(&_speaker, buildSynText(text).c_str(), [](SharpVoxSpeakerState* /*speaker*/, const int16_t* buf, int32_t len, void* ud) {
+            SharpVoxSpeaker_Speak(&_speaker, buildSynText(text).c_str(), [](SharpVoxSpeakerState* /*speaker*/, const int16_t* buf, int32_t len,
+                const SharpVoxSpeaker_PhonemeEvent*, int32_t,
+                const SharpVoxSpeaker_FormantEvent*, int32_t, void* ud) {
                 auto* s = static_cast<std::vector<int16_t>*>(ud);
                 s->insert(s->end(), buf, buf + len);
             }, &samples);
@@ -379,7 +383,7 @@ public:
             struct Ctx { SharpVoxInterop* self; std::vector<int16_t>* samples; };
             Ctx ctx { this, &samples };
 
-            SharpVoxSpeaker_SpeakWithEvents(&_speaker, buildSynText(text).c_str(),
+            SharpVoxSpeaker_Speak(&_speaker, buildSynText(text).c_str(),
                 [](SharpVoxSpeakerState* /*speaker*/, const int16_t* buf, int32_t len,
                    const SharpVoxSpeaker_PhonemeEvent* /*events*/, int32_t /*count*/,
                    const SharpVoxSpeaker_FormantEvent* /*formants*/, int32_t /*formantCount*/, void* ud) {
@@ -450,7 +454,7 @@ public:
             _speaker.KlattschMode = false;
 
             std::vector<int16_t> samples;
-            SharpVoxSpeaker_SpeakWithEvents(&_speaker, text.c_str(),
+            SharpVoxSpeaker_Speak(&_speaker, text.c_str(),
                 [](SharpVoxSpeakerState* /*speaker*/, const int16_t* buf, int32_t len,
                    const SharpVoxSpeaker_PhonemeEvent* /*events*/, int32_t /*count*/,
                    const SharpVoxSpeaker_FormantEvent* /*formants*/, int32_t /*formantCount*/, void* ud) {

@@ -399,7 +399,8 @@ int main(int argc, char* argv[]) {
         }
         struct SinkCtx { void (*sink)(const int16_t*, int32_t, void*); void* ctx; } sc { sink, ctx };
         auto speakText = [&](const std::string& t) {
-            TtsEngine_Speak(engine, t.data(), t.size(), [](const int16_t* buf, int32_t len, void* ud) {
+            TtsEngine_Speak(engine, t.data(), t.size(), [](const int16_t* buf, int32_t len, const TtsEngine_PhonemeEvent*, int32_t,
+                                                          const TtsEngine_FormantEvent*, int32_t, void* ud) {
                 auto* c = static_cast<SinkCtx*>(ud);
                 c->sink(buf, len, c->ctx);
                 return true;

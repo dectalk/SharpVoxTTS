@@ -232,7 +232,9 @@ bool WriteWav(const wxString& path, const std::string& text, int sampleRate) {
 	bool ok = file.Write(header, sizeof(header));
 	WavCtx ctx{&file, 0, ok};
 	if(ok) {
-		SharpVoxSpeaker_Speak(&speaker, text.c_str(), [](SharpVoxSpeakerState*, const int16_t* buf, int32_t len, void* ud) {
+		SharpVoxSpeaker_Speak(&speaker, text.c_str(), [](SharpVoxSpeakerState*, const int16_t* buf, int32_t len,
+				const SharpVoxSpeaker_PhonemeEvent*, int32_t,
+				const SharpVoxSpeaker_FormantEvent*, int32_t, void* ud) {
 			auto* c = static_cast<WavCtx*>(ud);
 			if(!c->ok) {
 				return;
@@ -563,7 +565,7 @@ void Speak() {
 	synthesizing = true;
 	worker	     = std::thread([speechText = SpeechText(text), gen]() {
 		ChunkCtx ctx{gen};
-		SharpVoxSpeaker_SpeakWithEvents(&Speaker(), speechText.c_str(), OnChunk, &ctx);
+		SharpVoxSpeaker_Speak(&Speaker(), speechText.c_str(), OnChunk, &ctx);
 		synthesizing = false;
 	});
 }

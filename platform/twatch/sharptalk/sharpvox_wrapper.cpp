@@ -39,7 +39,7 @@ void sharpvox_speak(const char* text, sharpvox_buffer_cb on_buffer, void* userda
     ctx.phon = -1;
     ctx.sample_pos = 0;
 
-    TtsEngine_SpeakWithEvents(
+    TtsEngine_Speak(
         s_engine.get(), text, strlen(text),
         [](const int16_t* buf, int32_t len,
            const TtsEngine_PhonemeEvent* ev, int32_t n,

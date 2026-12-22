@@ -14,9 +14,15 @@ static void w16(FILE* f, short v) {
 	fwrite(&v, 2, 1, f);
 }
 
-static void on_wav_buffer(SharpVoxSpeakerState* speaker, const int16_t* buf, int32_t len, void* ud) {
+static void on_wav_buffer(SharpVoxSpeakerState* speaker, const int16_t* buf, int32_t len,
+			  const SharpVoxSpeaker_PhonemeEvent* events, int32_t count,
+			  const SharpVoxSpeaker_FormantEvent* formants, int32_t formantCount, void* ud) {
 	WavCtx* c = (WavCtx*)ud;
 	(void)speaker;
+	(void)events;
+	(void)count;
+	(void)formants;
+	(void)formantCount;
 	fwrite(buf, 2, (size_t)len, c->f);
 	c->total += len;
 }
@@ -65,7 +71,7 @@ static void on_chunk(SharpVoxSpeakerState* speaker, const int16_t* buf, int32_t 
 
 static void speak_with_phonemes(SharpVoxSpeakerState* speaker, const char* text) {
 	int total = 0;
-	SharpVoxSpeaker_SpeakWithEvents(speaker, text, on_chunk, &total);
+	SharpVoxSpeaker_Speak(speaker, text, on_chunk, &total);
 	printf("total samples: %d\n", total);
 }
 

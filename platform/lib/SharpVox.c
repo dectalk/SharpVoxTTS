@@ -134,7 +134,6 @@ static char* SharpVoxSpeaker_PrepareText(SharpVoxSpeakerState* s, const char* te
 
 typedef struct SharpVoxSpeaker_SpeakCtx {
 	SharpVoxSpeakerState*	 speaker;
-	SharpVoxSpeaker_BufferFn userOnBuffer;
 	SharpVoxSpeaker_ChunkFn	 userOnChunk;
 	void*			 userdata;
 } SharpVoxSpeaker_SpeakCtx;
@@ -154,14 +153,7 @@ static const int16_t* SharpVoxSpeaker_ScaleForVolume(SharpVoxSpeakerState* s, co
 	return s->_scaleScratch;
 }
 
-static bool SharpVoxSpeaker_SpeakBufAdapter(const int16_t* buf, int32_t len, void* ud) {
-	SharpVoxSpeaker_SpeakCtx* c   = (SharpVoxSpeaker_SpeakCtx*)ud;
-	const int16_t*		  out = SharpVoxSpeaker_ScaleForVolume(c->speaker, buf, len);
-	c->userOnBuffer(c->speaker, out, len, c->userdata);
-	return !c->speaker->_stopRequested;
-}
-
-static bool SharpVoxSpeaker_SpeakChunkAdapter(const int16_t* buf, int32_t len,
+static bool SharpVoxSpeaker_SpeakAdapter(const int16_t* buf, int32_t len,
 					      const SharpVoxSpeaker_PhonemeEvent* events, int32_t count,
 					      const SharpVoxSpeaker_FormantEvent* formants, int32_t formantCount, void* ud) {
 	SharpVoxSpeaker_SpeakCtx* c = (SharpVoxSpeaker_SpeakCtx*)ud;
@@ -177,17 +169,7 @@ static bool SharpVoxSpeaker_SpeakChunkAdapter(const int16_t* buf, int32_t len,
 	return !s->_stopRequested;
 }
 
-void SharpVoxSpeaker_Speak(SharpVoxSpeakerState* s, const char* text, SharpVoxSpeaker_BufferFn onBuffer, void* userdata) {
-	s->_isSpeaking		     = true;
-	s->_stopRequested	     = false;
-	SharpVoxSpeaker_SpeakCtx ctx = {s, onBuffer, NULL, userdata};
-	char*			 prepared = SharpVoxSpeaker_PrepareText(s, text);
-	TtsEngine_Speak(&s->_engine, prepared, strlen(prepared), SharpVoxSpeaker_SpeakBufAdapter, &ctx);
-	free(prepared);
-	s->_isSpeaking = false;
-}
-
-void SharpVoxSpeaker_SpeakWithEvents(SharpVoxSpeakerState* s, const char* text, SharpVoxSpeaker_ChunkFn onChunk, void* userdata) {
+void SharpVoxSpeaker_Speak(SharpVoxSpeakerState* s, const char* text, SharpVoxSpeaker_ChunkFn onChunk, void* userdata) {
 	s->_isSpeaking	  = true;
 	s->_stopRequested = false;
 	if(s->_phonemeEvents) stbds_header(s->_phonemeEvents)->length = 0;
@@ -195,9 +177,9 @@ void SharpVoxSpeaker_SpeakWithEvents(SharpVoxSpeakerState* s, const char* text, 
 	s->_nextPhonemeIndex	     = 0;
 	s->_nextFormantIndex	     = 0;
 	s->_pollElapsed		     = 0.0f;
-	SharpVoxSpeaker_SpeakCtx ctx = {s, NULL, onChunk, userdata};
+	SharpVoxSpeaker_SpeakCtx ctx = {s, onChunk, userdata};
 	char*			 prepared = SharpVoxSpeaker_PrepareText(s, text);
-	TtsEngine_SpeakWithEvents(&s->_engine, prepared, strlen(prepared), SharpVoxSpeaker_SpeakChunkAdapter, &ctx);
+	TtsEngine_Speak(&s->_engine, prepared, strlen(prepared), SharpVoxSpeaker_SpeakAdapter, &ctx);
 	free(prepared);
 	s->_isSpeaking = false;
 }

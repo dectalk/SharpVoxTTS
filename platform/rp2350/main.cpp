@@ -129,7 +129,7 @@ static void onChunk(SharpVoxSpeakerState* speaker, const int16_t* buf, int32_t l
 
 static void speakLine(SharpVoxSpeakerState& speaker, const std::string& text) {
     gWritten = 0;
-    SharpVoxSpeaker_SpeakWithEvents(&speaker, text.c_str(), onChunk, nullptr);
+    SharpVoxSpeaker_Speak(&speaker, text.c_str(), onChunk, nullptr);
 }
 
 static void core1TtsTask() {

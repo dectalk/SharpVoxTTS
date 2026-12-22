@@ -34,8 +34,8 @@ typedef struct TtsEngine_FormantEvent {
 	float F3;
 } TtsEngine_FormantEvent;
 
-// Audio sinks return false to stop speaking
-typedef bool (*TtsEngine_BufferFn)(const int16_t* buf, int32_t len, void* user);
+// Phoneme events whose onsets fall inside the chunk (often 0 or 1) and 60 Hz formant events
+// len can be 0 when only events are left, return false to stop speaking
 typedef bool (*TtsEngine_ChunkFn)(const int16_t* buf, int32_t len,
 				  const TtsEngine_PhonemeEvent* events, int32_t count,
 				  const TtsEngine_FormantEvent* formants, int32_t formantCount,
@@ -45,7 +45,7 @@ typedef bool (*TtsEngine_ChunkFn)(const int16_t* buf, int32_t len,
 //   Phonemizer (text -> PhonemeToken[]) -> AudioProcessor (phoneme processing) ->
 //   SpeechRenderer (formant targets) -> Synthesizer (PCM samples).
 //
-// Both speak paths stream clause by clause, so memory is bounded by the longest
+// Speak streams clause by clause, so memory is bounded by the longest
 // clause rather than the whole input. Each sentence or clause gets its own
 // AudioProcessor.Process() call so pitch and duration resets happen at natural
 // boundaries.
@@ -69,11 +69,8 @@ void TtsEngine_SetVoice(TtsEngineState* s, const VoiceData* voice);
 // Lowercase phoneme names of a word, each NUL terminated, an stb_ds array
 char* TtsEngine_PhonemizeWord(TtsEngineState* s, const char* word, size_t length);
 
-// Both return false when a sink stopped them
-bool TtsEngine_Speak(TtsEngineState* s, const char* text, size_t length, TtsEngine_BufferFn onBuffer, void* user);
-// Streams audio chunks together with the phoneme events whose onsets fall
-// inside each chunk (often 0 or 1), and the 60hz formant events
-bool TtsEngine_SpeakWithEvents(TtsEngineState* s, const char* text, size_t length, TtsEngine_ChunkFn onChunk, void* user);
+// Returns false when the sink stopped it
+bool TtsEngine_Speak(TtsEngineState* s, const char* text, size_t length, TtsEngine_ChunkFn onChunk, void* user);
 
 #ifdef __cplusplus
 }

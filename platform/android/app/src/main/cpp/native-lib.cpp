@@ -22,7 +22,9 @@ struct CallbackInfo {
 };
 static CallbackInfo g_callbackInfo;
 
-static void onBuffer(SharpVoxSpeakerState* /*speaker*/, const int16_t* buf, int32_t len, void* /*userdata*/) {
+static void onBuffer(SharpVoxSpeakerState* /*speaker*/, const int16_t* buf, int32_t len,
+                     const SharpVoxSpeaker_PhonemeEvent*, int32_t,
+                     const SharpVoxSpeaker_FormantEvent*, int32_t, void* /*userdata*/) {
     if (halting) return;
 
     if (total_size + len <= MAX_BUFFER) {
