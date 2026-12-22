@@ -628,6 +628,13 @@ static void AudioProcessor_BuildClausePlan(AudioProcessorState* s, ClausePlan* o
     out->Pitch = pitch;
 }
 
+// Sung slots track written time and frames used, a timed slot rounds so it ends on its written time.
+// Untimed slots add their frame time to writtenMs themselves.
+static int32_t AudioProcessor_TimedFrames(int32_t* writtenMs, int32_t frames, int32_t ms) {
+    *writtenMs += ms;
+    return AudioProcessor_MaxI32(1, (*writtenMs + AudioProcessor_kFrameTime / 2) / AudioProcessor_kFrameTime - frames);
+}
+
 // ProcessSinging  zero-large-buffer path for singing segments.
 //
 // All tokens in a singing segment carry explicit timing (UserDur for the
@@ -673,6 +680,7 @@ void AudioProcessor_ProcessSinging(AudioProcessorState* s, const PhonemeToken* t
 
     // Slot 0: initial SIL, always 1 frame (matches ModDuration line: _durBuf[0] = 1).
     durBuf[0] = 1;
+    int32_t writtenMs = AudioProcessor_kFrameTime, frames = 1;
 
     for(int32_t i = 0; i < n; i++) {
         const PhonemeToken* tok	 = &tokens[i];
@@ -694,7 +702,8 @@ void AudioProcessor_ProcessSinging(AudioProcessorState* s, const PhonemeToken* t
         // LoadPhonemes normalises UserDur=0 to kDur_One before passing to
         // ModDuration, so we do the same here.
         const int32_t userDur = tok->UserDur == 0 ? (int32_t)AudioProcessor_kDur_One : tok->UserDur;
-        int32_t	      dd;
+        int32_t	      dd      = 0;
+        bool	      timed   = (tok->Ctrl & kSingingDuration) != 0 && ((tok->Ctrl & kSingingPhon) != 0 || tok->Phon == _SIL_);
 
         if((tok->Ctrl & kSingingPhon) != 0) {
             if(tok->Phon == _SIL_ && (tok->Ctrl & kSingingDuration) == 0) {
@@ -702,10 +711,7 @@ void AudioProcessor_ProcessSinging(AudioProcessorState* s, const PhonemeToken* t
                 dd = 1;
             } else if((tok->Ctrl & kSingingDuration) != 0) {
                 // Note-timed vowel: use the explicit duration directly (ms  frames).
-                dd = userDur / AudioProcessor_kFrameTime;
-                if(dd < 1) {
-                    dd = 1;
-                }
+                dd = AudioProcessor_TimedFrames(&writtenMs, frames, userDur);
             } else {
                 // Consonant bracketing a note vowel: minimum duration.
                 dd = Tables_GetMinimumDuration(tok->Phon) / AudioProcessor_kFrameTime;
@@ -718,10 +724,7 @@ void AudioProcessor_ProcessSinging(AudioProcessorState* s, const PhonemeToken* t
             // if kSingingDuration is set, honour the explicit millisecond count;
             // otherwise treat it as a 1-frame gap.
             if((tok->Ctrl & kSingingDuration) != 0) {
-                dd = userDur / AudioProcessor_kFrameTime;
-                if(dd < 1) {
-                    dd = 1;
-                }
+                dd = AudioProcessor_TimedFrames(&writtenMs, frames, userDur);
             } else {
                 dd = 1;
             }
@@ -732,6 +735,8 @@ void AudioProcessor_ProcessSinging(AudioProcessorState* s, const PhonemeToken* t
                 dd = 1;
             }
         }
+        writtenMs += timed ? 0 : dd * AudioProcessor_kFrameTime;
+        frames += dd;
         durBuf[slot] = dd;
     }
     // Terminal SIL so the final note's amplitude can ramp fully down to
@@ -1656,7 +1661,8 @@ static void AudioProcessor_ModDuration(AudioProcessorState* s) {
         s->_rateRatioLowGain = 65536;
     }
 
-    bool emphatic = false;
+    bool    emphatic = false;
+    int32_t singMs = 0, singFrames = 0;
     for(int32_t i = 1; i < s->_phonBuf2InIndex; i++) {
         int16_t	 curPhon    = AudioProcessor_GetPhon2(s, i);
         int64_t	 curCtrl    = AudioProcessor_GetCtrl2(s, i);
@@ -1670,11 +1676,7 @@ static void AudioProcessor_ModDuration(AudioProcessorState* s) {
                 s->_durBuf[i] = 1;
             } else if((curCtrl & kSingingDuration) != 0) {
                 // Note-timed vowels use exact user duration
-                int32_t dd = s->_userDurBuf2[i] / AudioProcessor_kFrameTime;
-                if(dd < 1) {
-                    dd = 1;
-                }
-                s->_durBuf[i] = dd;
+                s->_durBuf[i] = AudioProcessor_TimedFrames(&singMs, singFrames, s->_userDurBuf2[i]);
             } else {
                 // Consonants before/after the note vowel use minimum duration
                 // so consonants are brief and the vowel sustains the note.
@@ -1684,6 +1686,8 @@ static void AudioProcessor_ModDuration(AudioProcessorState* s) {
                 }
                 s->_durBuf[i] = dd;
             }
+            singMs += (curCtrl & kSingingDuration) != 0 ? 0 : s->_durBuf[i] * AudioProcessor_kFrameTime;
+            singFrames += s->_durBuf[i];
             continue;
         }
 
