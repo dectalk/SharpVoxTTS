@@ -242,6 +242,16 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->VGain = 60;
         return true;
     }
+    if(strcmp(key, "robot") == 0) {
+        VoiceData_Init(outVoice);
+        outVoice->BwGain1 = 12;
+        outVoice->BwGain2 = 12;
+        outVoice->BwGain3 = 12;
+        outVoice->PitchRange = 0;
+        outVoice->Intonation = 0;
+        outVoice->BaselineFall = 0;
+        return true;
+    }
     if(strcmp(key, "tommy") == 0) {
         VoiceData_Init(outVoice);
         outVoice->Rate = 164;

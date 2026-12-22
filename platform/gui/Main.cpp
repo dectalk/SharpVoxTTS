@@ -144,7 +144,8 @@ constexpr int kSampleRate = 44100;
 const char* const kVoices[][2] = {
 	{"Paul", "paul"}, {"Dan", "dan"}, {"Beth", "beth"}, {"Chris", "chris"},
 	{"Deborah", "deborah"}, {"Jack", "jack"}, {"Jess", "jess"}, {"John", "john"},
-	{"Matt", "matt"}, {"Pirate", "pirate"}, {"Tommy", "tommy"}, {"Whisper", "whisper"},
+	{"Matt", "matt"}, {"Pirate", "pirate"}, {"Robot", "robot"}, {"Tommy", "tommy"},
+	{"Whisper", "whisper"},
 };
 
 struct Settings {

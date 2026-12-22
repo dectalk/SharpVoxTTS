@@ -194,6 +194,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
             "john",
             "matt",
             "pirate",
+            "robot",
             "tommy",
             "whisper"
     );
