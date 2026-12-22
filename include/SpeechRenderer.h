@@ -145,7 +145,6 @@ typedef struct SpeechRendererState {
     float	   _tractScale;
     uint8_t	   _voiceTremDepth;
     uint8_t	   _voiceTremRate;
-    int32_t	   _voiceOnsetHardness;
     bool	   _male;
 } SpeechRendererState;
 

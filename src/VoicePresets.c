@@ -186,7 +186,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->PharyngealAmt = 0;
         outVoice->PitchOffsetHz = 0;
         outVoice->LipRounding = 0;
-        outVoice->OnsetHardness = 50;
         outVoice->NGain = 100;
         outVoice->F4Freq = 3400;
         outVoice->F4BW = 240;
@@ -240,7 +239,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->LarynxOffset = 125;
         outVoice->PharyngealAmt = 0;
         outVoice->LipRounding = -22;
-        outVoice->OnsetHardness = 74;
         outVoice->ACycle = 192;
         outVoice->PitchOffsetHz = 0;
         outVoice->VGain = 60;
@@ -330,8 +328,6 @@ bool VoicePresets_SetParam(VoiceData* v, const char* name, float value) {
         v->PitchOffsetHz = VoicePresets_Clamp(value, -500, 500);
     } else if(strcmp(name, "liprounding") == 0) {
         v->LipRounding = VoicePresets_Clamp(value, -100, 100);
-    } else if(strcmp(name, "onset") == 0 || strcmp(name, "onsethard") == 0) {
-        v->OnsetHardness = VoicePresets_Clamp(value, 0, 100);
     } else if(strcmp(name, "f4freq") == 0) {
         v->F4Freq = VoicePresets_Clamp(value, 100, 7000);
     } else if(strcmp(name, "f4bw") == 0) {

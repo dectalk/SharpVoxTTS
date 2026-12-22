@@ -25,7 +25,6 @@ void VoiceData_Init(VoiceData* v) {
     v->PharyngealAmt = 0;
     v->PitchOffsetHz = 0;
     v->LipRounding = 0;
-    v->OnsetHardness = 50;
     v->F4Freq = 3300;
     v->F4BW = 260;
     v->F5Freq = 3650;

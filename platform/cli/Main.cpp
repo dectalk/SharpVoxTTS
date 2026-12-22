@@ -248,7 +248,6 @@ static bool TryLoadVoiceJson(const std::string& name, VoiceData& out) {
     v.PharyngealAmt = static_cast<int16_t>(getInt("PharyngealAmt", v.PharyngealAmt));
     v.PitchOffsetHz = static_cast<int16_t>(getInt("PitchOffsetHz", v.PitchOffsetHz));
     v.LipRounding = static_cast<int16_t>(getInt("LipRounding", v.LipRounding));
-    v.OnsetHardness = static_cast<int16_t>(getInt("OnsetHardness", v.OnsetHardness));
     out = v;
     return true;
 }

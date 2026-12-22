@@ -32,7 +32,6 @@ typedef struct VoiceData {
 	int16_t PharyngealAmt; // 0-100: pharyngeal constriction - F1 up (+1 Hz/unit), F2 dn (-2 Hz/unit)
 	int16_t PitchOffsetHz; // Hz: shifts F0 up/down for all speech and singing; transposes explicit notes
 	int16_t LipRounding; // -100=spread (F1 up,F2++,F3 up), 0=neutral, +100=rounded (F1 dn,F2--,F3 dn)
-	int16_t OnsetHardness; // 0=soft breathy onset (slow ramp), 50=natural, 100=hard glottal attack (instant)
 
 	int16_t F4Freq;
 	int16_t F4BW;
@@ -43,7 +42,7 @@ typedef struct VoiceData {
 	int16_t BwGain1;
 	int16_t BwGain2;
 	int16_t BwGain3;
-	int16_t NGain;
+	int16_t NGain; // frication and burst noise
 
 
 

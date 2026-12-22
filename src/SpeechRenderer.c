@@ -117,7 +117,6 @@ void SpeechRenderer_Init(SpeechRendererState* s, const VoiceData* voice) {
     s->_tractScale		    = voice->TractScale > 0 ? voice->TractScale : 1.0f;
     s->_voiceTremDepth		    = (uint8_t)ClampI(voice->TremoloDepth, 0, 100);
     s->_voiceTremRate		    = (uint8_t)ClampI(voice->TremoloRate, 0, 200);
-    s->_voiceOnsetHardness	    = ClampI(voice->OnsetHardness, 0, 100);
     // Seed tremolo state so it is active from the very first frame
     s->_curKlattsch[SpeechRenderer_kTremDIdx] = s->_voiceTremDepth << 16;
     s->_curKlattsch[SpeechRenderer_kTremRIdx] = s->_voiceTremRate << 16;
@@ -1339,20 +1338,6 @@ static void SpeechRenderer_InitCtrlsForNewPhon(SpeechRendererState* s) {
         s->_transTime  = 32 / SpeechRenderer_kFrameTime;
         SpeechRenderer_HeadRules(s, cb, bt);
         s->_transTime = SpeechRenderer_LinearizeTransTime(s, s->_transTime);
-
-        // Onset hardness scales the AV ramp: 0 = soft (slow ramp from deep below),
-        // 50 = neutral, 100 = hard (near-instant onset at target level)
-        if(s->_curBlockIndex == SpeechRenderer_kAV && s->_voiceOnsetHardness != 50) {
-            float scale = (100 - s->_voiceOnsetHardness) / 50.0f;
-            s->_transLevel = cb->curP_START_Targ + (int32_t)((s->_transLevel - cb->curP_START_Targ) * scale);
-            s->_transTime  = (int32_t)(s->_transTime * scale);
-            if(s->_transTime < 0) {
-                s->_transTime = 0;
-            }
-            if(s->_transTime > s->_curPhonDur) {
-                s->_transTime = s->_curPhonDur;
-            }
-        }
 
         // Capture the onset ramp. The offset ramp is computed next so the combined
         // transition cap can be applied before either envelope is built.

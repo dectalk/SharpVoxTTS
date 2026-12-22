@@ -516,6 +516,10 @@
                     <input type="range" min="-100" max="100" value="0" id="v-LipRounding" oninput="ui.onParamInput('LipRounding', this.value)">
                     <span id="v-LipRounding-val">0</span>
                 </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>excitation</legend>
                 <div class="slider-group" onmouseover="ui.updateDesc('Jitter', 'Random cycle-to-cycle pitch perturbation — adds roughness and creak')">
                     <label>Jitter</label>
                     <input type="range" min="0" max="100" value="0" id="v-Jitter" oninput="ui.onParamInput('Jitter', this.value)">
@@ -545,11 +549,6 @@
                     <label>BreathAmt</label>
                     <input type="range" min="0" max="100" value="0" id="v-BreathAmt" oninput="ui.onParamInput('BreathAmt', this.value)">
                     <span id="v-BreathAmt-val">0</span>
-                </div>
-                <div class="slider-group" onmouseover="ui.updateDesc('OnsetHardness', 'Voiced onset ramp — 0=soft breathy onset (slow AV ramp, choir-like), 50=natural, 100=hard glottal attack (AV snaps to target instantly, aggressive vowel onset)')">
-                    <label>OnsetHardness</label>
-                    <input type="range" min="0" max="100" value="50" id="v-OnsetHardness" oninput="ui.onParamInput('OnsetHardness', this.value)">
-                    <span id="v-OnsetHardness-val">50</span>
                 </div>
                 <div class="slider-group" onmouseover="ui.updateDesc('VoicingGain', 'Strength of voiced (periodic) excitation')">
                     <label>VoicingGain</label>
@@ -586,8 +585,8 @@
                     <input type="range" min="0" max="100" value="65" id="v-VibratoRate" oninput="ui.onParamInput('VibratoRate', this.value)">
                     <span id="v-VibratoRate-val">65</span>
                 </div>
-                <div class="slider-group" onmouseover="ui.updateDesc('NGain', 'Nasal resonator gain')">
-                    <label>NGain</label>
+                <div class="slider-group" onmouseover="ui.updateDesc('NoiseGain', 'Noise gain, loudness of S, F, SH and stop bursts')">
+                    <label>NoiseGain</label>
                     <input type="range" min="0" max="400" value="100" id="v-NGain" oninput="ui.onParamInput('NGain', this.value)">
                     <span id="v-NGain-val">100</span>
                 </div>
