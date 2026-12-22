@@ -199,9 +199,16 @@ static inline float Synthesizer_fp_iir_zff(float b0, float b1, float B, float C,
 // KLGLOTT88 flow tau^2*(1-tau) blended with the legacy pulse; kGlotTilt sets
 // brightness (0 = full bass/-6 dB/oct, higher lifts 1-3 kHz presence).
 static const float Synthesizer_kGlotTilt = 0.10f;
-static inline float Synthesizer_GlotPulse(float tau) {
-    return (1.0f - Synthesizer_kGlotTilt) * (tau * tau * (1.0f - tau)) + Synthesizer_kGlotTilt * (tau * (0.33333333f - tau * 0.5f));
+static inline float Synthesizer_GlotPulse(float tau, float w) {
+    return (1.0f - w) * (tau * tau * (1.0f - tau)) + w * (tau * (0.33333333f - tau * 0.5f));
 }
+
+// Above kPulseRefHz stiffer folds close faster against the period, so the closing share shrinks,
+// the open quotient grows and the closure step keeps its share of the highs (rates per octave).
+#define Synthesizer_kPulseRefHz	   120.0f
+#define Synthesizer_kCloseShareRate 0.6f
+#define Synthesizer_kOqRate	   0.25f
+#define Synthesizer_kStepRate	   1.5f
 
 // polyBLEP band-limited value-step correction (t = phase distance in [0,1), dt = f0/fs).
 // Scale by step/2 at the call site.
@@ -234,17 +241,20 @@ static inline float Synthesizer_PolyBlamp(float t, float dt) {
 
 // KLGLOTT pulse + polyBLEP/polyBLAMP corrections for its closure step and slope kinks
 // kills low sample rate foldback
-static inline float Synthesizer_GlotPulseBL(int32_t phi, int32_t ne, int32_t phaseInc) {
-    float s = 0.0f;
+// k scales the closing share of the open phase, w is the step weight
+static inline float Synthesizer_GlotPulseBL(int32_t phi, int32_t ne, int32_t phaseInc, float k, float w) {
+    float s  = 0.0f;
+    float tc = (float)ne * (1.0f / 3.0f) * k, to = (float)ne - tc;
     if(phi < ne) {
-        s = Synthesizer_GlotPulse((float)phi / (float)ne);
+        float u = (float)phi;
+        s	= Synthesizer_GlotPulse(u < to ? (2.0f / 3.0f) * u / to : (2.0f / 3.0f) + (1.0f / 3.0f) * (u - to) / tc, w);
     }
     float dt = (float)phaseInc * (1.0f / 16777216.0f);
     if(dt > 0.0f && dt < 1.0f) {
         float tCl   = (float)((phi - ne) & 0xFFFFFF) * (1.0f / 16777216.0f);
         float tOn   = (float)(phi & 0xFFFFFF) * (1.0f / 16777216.0f);
         float invOq = 16777216.0f / (float)ne;
-        s += (1.0f / 120.0f) * Synthesizer_PolyBlep(tCl, dt) + 0.9667f * invOq * Synthesizer_PolyBlamp(tCl, dt) - 0.0333f * invOq * Synthesizer_PolyBlamp(tOn, dt);
+        s += (w / 12.0f) * Synthesizer_PolyBlep(tCl, dt) + (1.0f - w / 3.0f) * (invOq / k) * Synthesizer_PolyBlamp(tCl, dt) - (w / 3.0f) * (16777216.0f * (2.0f / 3.0f) / to) * Synthesizer_PolyBlamp(tOn, dt);
     }
     return s;
 }
@@ -924,6 +934,18 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         }
     }
 
+    float closeK = 1.0f, glotW = Synthesizer_kGlotTilt;
+    int32_t oqGrow = 0;
+    {
+        float f0Hz = (float)Frame_PitchToHz(frame.F0) + s->PitchOffsetHz;
+        if(frame.F0 > 0 && f0Hz > Synthesizer_kPulseRefHz) {
+            float oct = log2f(f0Hz / Synthesizer_kPulseRefHz);
+            closeK	  = Synthesizer_MaxF(0.25f, exp2f(-Synthesizer_kCloseShareRate * oct));
+            glotW	  = Synthesizer_MinF(0.5f, Synthesizer_kGlotTilt * exp2f(Synthesizer_kStepRate * oct));
+            oqGrow	  = (int32_t)(Synthesizer_kOqRate * oct * 16777216.0f);
+        }
+    }
+
     float breathGainBase = s->_breathGain / 8192.0f;
 
     // breath high bank, retune to this frame's formants
@@ -1111,22 +1133,22 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
                 }
 
                 float	fryFactor = (s->FryAmount > 0) ? Synthesizer_MaxF(0.05f, 1.0f - s->FryAmount * 0.003f) : 1.0f;
-                int32_t effNe	  = (int32_t)(s->_Ne_fp * fryFactor);
+                int32_t effNe	  = Synthesizer_MinI32((int32_t)((s->_Ne_fp + oqGrow) * fryFactor), (int32_t)15000000);
 
 
                 int32_t phi = (int32_t)s->_glotPhase;
-                glotSample  = Synthesizer_GlotPulseBL(phi, effNe, s->_glotPhaseInc) * s->_voiceGain_f;
+                glotSample  = Synthesizer_GlotPulseBL(phi, effNe, s->_glotPhaseInc, closeK, glotW) * s->_voiceGain_f;
                 if(s->VoiceChorus != 0) {
                     s->_chorusPhase   = (s->_chorusPhaseInc + s->_chorusPhase) & 0xFFFFFF;
                     int32_t phi2   = (int32_t)s->_chorusPhase;
-                    float	chorus = Synthesizer_GlotPulseBL(phi2, s->_chorusNe_fp, s->_chorusPhaseInc) * s->_voiceGain_f;
+                    float	chorus = Synthesizer_GlotPulseBL(phi2, s->_chorusNe_fp, s->_chorusPhaseInc, closeK, glotW) * s->_voiceGain_f;
                     glotSample     = (glotSample + chorus) * 0.5f;
                 }
 
                 if(s->Diplophonia > 0) {
                     s->_diploPhase  = (s->_diploPhase + (s->_glotPhaseInc >> 1)) & 0xFFFFFF;
                     int32_t phiD = s->_diploPhase;
-                    glotSample += Synthesizer_GlotPulseBL(phiD, effNe, s->_glotPhaseInc >> 1) * s->_voiceGain_f * (s->Diplophonia * 0.007f);
+                    glotSample += Synthesizer_GlotPulseBL(phiD, effNe, s->_glotPhaseInc >> 1, closeK, glotW) * s->_voiceGain_f * (s->Diplophonia * 0.007f);
                 }
 
                 s->_emphLp += emphA * (glotSample - s->_emphLp);
