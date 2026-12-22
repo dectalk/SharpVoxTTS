@@ -658,9 +658,12 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
 
     //  Frame-boundary target amplitudes (Q8 = float * 256)
     // Level rises 8.7 dB per doubling of pressure above phonation threshold (Titze and Sundberg 1992).
-    // Threshold is 0.2 kPa at speaking pitch against 0.96 kPa phrase-initial lung pressure.
+    // Threshold Pth = 0.14 + 0.06 (F0/F0mean)^2 kPa is 0.2 at speaking pitch against 0.96 kPa phrase-initial
+    // lung pressure, and excess is taken over the threshold at the current pitch.
     s->_psDrive	  = frame.Drive / 100.0f;
-    float excess	  = Synthesizer_MaxF(0.0f, (s->_psDrive - 0.208f) / 0.792f);
+    float pthR	  = frame.F0 > 0 && s->BasePitchHz > 0 ? (float)Frame_PitchToHz(frame.F0) / (float)s->BasePitchHz : 1.0f;
+    float pth	  = 0.14f + 0.06f * pthR * pthR;
+    float excess	  = Synthesizer_MaxF(0.0f, (0.96f * s->_psDrive / pth - 1.0f) / 3.8f);
     float levelExcess = excess;
     // Effort scales pressure above threshold, 50 conversational and 0 unset. Loud adds 10 dB,
     // soft takes 4.5 dB off (Holmberg et al. 1988, Traunmuller and Eriksson 2000). Listeners judge
@@ -670,7 +673,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         float m	 = exp2f((e > 0.0f ? 7.6f : 3.6f) * e / 8.7f);
         excess *= m;
         levelExcess *= powf(m, 0.35f);
-        s->_psDrive = 0.208f + 0.792f * excess;
+        s->_psDrive = pth * (1.0f + 3.8f * excess) / 0.96f;
     }
     // Faster closure at higher pressure lifts partials above 2 F0 against the fundamental. Shelf gain is 3x
     // the target since a third of it reaches the 1-5 kHz balance, 0.33 dB per dB of level, 0.44 for high
@@ -1041,10 +1044,9 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             s->_f0FrameHz = frame.F0 > 0
                      ? 25.0f * (float)(1 << ((frame.F0 & 0xF00) >> 8)) * powf(2.0f, (frame.F0 & 0xFF) / 256.0f)
                      : 0.0f;
-            // lower drive lowers pitch in speech, but singing keeps the written pitch
-            if(!frame.Singing) {
-                s->_f0FrameHz *= 1.0f - 0.35f * (1.0f - s->_psDrive);
-            }
+            // pressure below the one the pitch was planned at lowers it, above raises it
+            float ref = Synthesizer_MaxF(0.05f, frame.DriveRef / 100.0f);
+            s->_f0FrameHz *= 1.0f - 0.35f * (1.0f - s->_psDrive / ref);
         }
         float f0Hz = s->_f0FrameHz;
         if(s->_f0PrevHz > 0.0f && s->_f0FrameHz > 0.0f) {

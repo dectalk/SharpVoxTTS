@@ -5,7 +5,8 @@
 
 void Frame_Init(Frame* f) {
     memset(f, 0, sizeof(*f));
-    f->Drive = 100;
+    f->Drive	= 100;
+    f->DriveRef = 100;
 }
 
 int16_t Frame_HzToPitch(int16_t hz) {

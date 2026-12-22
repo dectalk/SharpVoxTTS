@@ -99,6 +99,8 @@ typedef struct SpeechRendererState {
     int32_t  _nextPhonDur;
     float    _breath; // lung pressure, runs down while speaking and refills on a breath
     float    _pulse;  // stress pulse on top of it
+    bool     _singStarted;
+    float    _singCmd, _singPs, _singVel, _singRef; // sung pressure, intended, actual and its rate (drive units), last note's intent
     uint32_t _curPhonFlags, _prevPhonFlags, _nextPhonFlags, _prev2PhonFlags;
     int32_t  _curPhonCtrl, _prevPhonCtrl, _nextPhonCtrl, _prev2PhonCtrl;
     int32_t  _curPhonDur;
