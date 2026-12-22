@@ -101,8 +101,7 @@ typedef struct PitchState {
     // index of this clause within the sentence (0 = sentence-initial)
     int16_t ClauseInSentence;
 
-    int64_t VibratoDepth1;
-    int64_t VibratoDepth2;
+    int64_t VibratoDepth;
     int64_t VibratoFreq;
     int32_t VibratoPhase1;
 

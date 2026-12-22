@@ -71,8 +71,7 @@ typedef struct PitchInterpolatorState {
     int32_t _moraFallPitch; // pitch units
 
     // Vibrato
-    int64_t _vibratoDepth1;
-    int64_t _vibratoDepth2;
+    int64_t _vibratoDepth;
     int64_t _vibratoFreq;
     int32_t _vibratoPhase1;
     int64_t _vibNoteFreq; // sung rate fitted to current note, 0 when too short
@@ -87,7 +86,6 @@ typedef struct PitchInterpolatorState {
     int64_t _portamentoStep;
     bool    _newPortaTarget;
     bool    _newSentence;
-    int32_t _speechRate;
 
     // Fujisaki-Bartman filter state (phrase + accent command filters)
     FujisakiPitchModel _fuji;
@@ -118,7 +116,6 @@ typedef struct PitchInterpolatorState {
 
     int32_t _controlF0;
     int32_t _voiceNaturalPitch;
-    int64_t _curPhonCtrlSinging;
 
     int32_t _baselineOffset; // declination without the voice pitch
 

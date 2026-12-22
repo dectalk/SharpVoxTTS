@@ -68,7 +68,7 @@ typedef struct KlattschParserState {
 
 void KlattschParser_Init(KlattschParserState* s);
 void KlattschParser_Reset(KlattschParserState* s);
-// Starts from the voice's pitch, rate, tract scale, vibrato and aspiration.
+// Starts from the voice's pitch, rate, tract scale and aspiration.
 void KlattschParser_ResetVoice(KlattschParserState* s, const VoiceData* voice);
 // Klattsch source to tokens (stb_ds, caller frees).
 KlattschParser_Token* KlattschParser_Tokenize(const char* text, size_t len);

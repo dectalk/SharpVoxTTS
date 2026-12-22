@@ -92,8 +92,7 @@ void PitchInterpolator_Init(PitchInterpolatorState* s, const ClausePlan* plan) {
     s->_vpPitchRange	= ps->VpPitchRange;
     s->_vpBaselinePitch = ps->VpBaselinePitch;
 
-    s->_vibratoDepth1 = ps->VibratoDepth1;
-    s->_vibratoDepth2 = ps->VibratoDepth2;
+    s->_vibratoDepth = ps->VibratoDepth;
     s->_vibratoFreq   = ps->VibratoFreq;
     s->_vibNoteFreq   = s->_vibratoFreq;
     s->_vibratoPhase1 = ps->VibratoPhase1;
@@ -105,7 +104,6 @@ void PitchInterpolator_Init(PitchInterpolatorState* s, const ClausePlan* plan) {
     s->_portamentoStep	  = ps->PortamentoStep;
     s->_newPortaTarget	  = ps->NewPortaTarget != 0;
     s->_newSentence	  = ps->NewSentence != 0;
-    s->_speechRate	  = ps->SpeechRate;
 
     s->_voiceNaturalPitch = ps->VpBaselinePitch;
 
@@ -133,7 +131,6 @@ void PitchInterpolator_Init(PitchInterpolatorState* s, const ClausePlan* plan) {
     s->_phraseFireFrame = 0;
 
     s->_controlF0	   = 0;
-    s->_curPhonCtrlSinging = 0;
     s->_baselineOffset  = 0;
     s->_punctOffset	   = 0;
     s->_fujiMeanOffset	   = 0;
@@ -213,7 +210,6 @@ static void PitchInterpolator_LockVibrato(PitchInterpolatorState* s, int32_t pho
 void PitchInterpolator_DoNote(PitchInterpolatorState* s, int32_t phonIndex) {
     const ClausePlan* plan = s->_plan;
     s->_hzGlide		   = false;
-    s->_curPhonCtrlSinging = PitchInterpolator_GetPhonCtrl(s, phonIndex);
 
     int64_t ctrl = (phonIndex >= 0 && phonIndex < (int32_t)arrlenu(plan->PhonCtrlBuf))
                        ? plan->PhonCtrlBuf[phonIndex]
@@ -950,18 +946,6 @@ static void PitchInterpolator_Interpolate_Pitch(PitchInterpolatorState* s) {
         s->_controlF0 += s->_uvPhonPitchTarg;
         s->_uvPhonPitchTarg = (int32_t)(((int64_t)s->_uvPhonPitchTarg * 98 * PitchInterpolator_kPct) >> 16);
 
-        // Vibrato
-        s->_vibratoPhase1 = (int32_t)(s->_vibratoPhase1 + s->_vibratoFreq) & 0x00FFFFFF;
-        double	phaseNorm = (double)s->_vibratoPhase1 / 16777216.0;
-        double	angle	  = phaseNorm * 2.0 * M_PI;
-        int32_t vibrato	  = (int32_t)(sin(angle) * 128.0);
-
-        if(s->_speechRate >= 100) {
-            s->_controlF0 += (int32_t)((vibrato * s->_vibratoDepth1) >> 16);
-        } else {
-            s->_controlF0 += (int32_t)((vibrato * s->_vibratoDepth2) >> 16);
-        }
-
         // Final backstop smoother (alpha = 0.75, tau ~ 14ms).
         if(s->_f0SmoothPrime) {
             s->_f0Smooth      = s->_controlF0;
@@ -1011,8 +995,7 @@ static void PitchInterpolator_Interpolate_Pitch(PitchInterpolatorState* s) {
         int32_t vibrato	  = (int32_t)(sin(angle) * 128.0);
 
         if(!s->_hzGlide && s->_musicalNoteActive && s->_vibNoteFreq > 0) {
-            int64_t depth = (s->_curPhonCtrlSinging & kLowVibrato) != 0 ? s->_vibratoDepth2 : s->_vibratoDepth1;
-            s->_controlF0 += (int32_t)((vibrato * depth) >> 16);
+            s->_controlF0 += (int32_t)((vibrato * s->_vibratoDepth) >> 16);
         }
     }
 

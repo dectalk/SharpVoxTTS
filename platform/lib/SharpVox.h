@@ -35,8 +35,7 @@ typedef void (*SharpVoxSpeaker_ChunkFn)(SharpVoxSpeakerState* speaker, const int
 	X(AspirationCycle, _aspirationCycle, 192)                     \
 	X(TremoloDepth, _tremoloDepth, 0)                             \
 	X(TremoloRate, _tremoloRate, 0)                               \
-	X(VibratoDepth1, _vibratoDepth1, 14)                          \
-	X(VibratoDepth2, _vibratoDepth2, 16)                          \
+	X(VibratoDepth, _vibratoDepth, 14)                            \
 	X(VibratoRate, _vibratoRate, 65)                              \
 	X(Jitter, _jitter, 0) /* Glottal source */                    \
 	X(Shimmer, _shimmer, 0)                                       \
@@ -151,12 +150,6 @@ bool  SharpVoxSpeaker_GetFemale(const SharpVoxSpeakerState* s);
 void  SharpVoxSpeaker_SetFemale(SharpVoxSpeakerState* s, bool v);
 float SharpVoxSpeaker_GetTractScale(const SharpVoxSpeakerState* s);
 void  SharpVoxSpeaker_SetTractScale(SharpVoxSpeakerState* s, float v);
-
-// Voice vibrato default; seeds both core and klattsch synth vibrato per speak.
-// Depth1/Depth2 are the alternating half-cycle depths; the plain depth
-// accessor reads depth1 and writes both for symmetric vibrato.
-int32_t SharpVoxSpeaker_GetVibratoDepth(const SharpVoxSpeakerState* s);
-void	SharpVoxSpeaker_SetVibratoDepth(SharpVoxSpeakerState* s, int32_t v);
 
 // Core vibrato depth is 0.128*raw pitch-units peak (256 units/octave, log).
 // Klattsch synth vibrato is additive Hz, so convert at the base F0 to match.

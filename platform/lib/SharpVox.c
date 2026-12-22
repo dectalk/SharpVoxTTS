@@ -36,8 +36,7 @@ static VoiceData SharpVoxSpeaker_BuildVoice(const SharpVoxSpeakerState* s) {
 			v.ACycle	   = (int16_t)s->_aspirationCycle;
 			v.TremoloDepth	   = (int16_t)s->_tremoloDepth;
 			v.TremoloRate	   = (int16_t)s->_tremoloRate;
-			v.VibratoDepth1Raw = (int16_t)s->_vibratoDepth1;
-			v.VibratoDepth2Raw = (int16_t)s->_vibratoDepth2;
+			v.VibratoDepthRaw = (int16_t)s->_vibratoDepth;
 			v.VibratoFreqRaw   = (int16_t)s->_vibratoRate;
 			v.Jitter	   = (int16_t)s->_jitter;
 			v.Shimmer	   = (int16_t)s->_shimmer;
@@ -283,8 +282,7 @@ void SharpVoxSpeaker_SetPreset(SharpVoxSpeakerState* s, SharpVoxSpeaker_VoicePre
 	s->_aspirationCycle = v.ACycle;
 	s->_tremoloDepth    = v.TremoloDepth;
 	s->_tremoloRate	    = v.TremoloRate;
-	s->_vibratoDepth1   = v.VibratoDepth1Raw;
-	s->_vibratoDepth2   = v.VibratoDepth2Raw;
+	s->_vibratoDepth   = v.VibratoDepthRaw;
 	s->_vibratoRate	    = v.VibratoFreqRaw;
 	s->_jitter	    = v.Jitter;
 	s->_shimmer	    = v.Shimmer;
@@ -332,18 +330,8 @@ void SharpVoxSpeaker_SetTractScale(SharpVoxSpeakerState* s, float v) {
 	SharpVoxSpeaker_MarkCustom(s);
 }
 
-int32_t SharpVoxSpeaker_GetVibratoDepth(const SharpVoxSpeakerState* s) {
-	return s->_vibratoDepth1;
-}
-
-void SharpVoxSpeaker_SetVibratoDepth(SharpVoxSpeakerState* s, int32_t v) {
-	s->_vibratoDepth1 = v;
-	s->_vibratoDepth2 = v;
-	SharpVoxSpeaker_MarkCustom(s);
-}
-
 float SharpVoxSpeaker_VibratoDepthToKlattschHz(const SharpVoxSpeakerState* s) {
-	double peakUnits = 0.128 * (double)s->_vibratoDepth1;
+	double peakUnits = 0.128 * (double)s->_vibratoDepth;
 	return (float)(s->KlBaseF0 * (pow(2.0, peakUnits / 256.0) - 1.0));
 }
 

@@ -196,7 +196,6 @@ enum SVX_ENUM_TYPE(uint8_t) {
 #define kPitchFall ((int64_t)0x0040L)
 #define kPitchRise1 ((int64_t)0x04000000L)
 #define kPitchFall1 ((int64_t)0x08000000L)
-#define kLowVibrato ((int64_t)0x10L)
 #define kCompoundNoun ((int64_t)0x8000L)
 #define kJapaneseMora ((int64_t)0x100000000LL)
 // content word that is usually left unaccented or weakly accented like light verbs, quantifiers, degree adverbs, set on every phoneme

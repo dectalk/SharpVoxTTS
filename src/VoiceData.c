@@ -37,8 +37,7 @@ void VoiceData_Init(VoiceData* v) {
     v->BwGain3 = 100;
     v->NGain = 100;
     v->BaselineFall = 18;
-    v->VibratoDepth1Raw = 14;
-    v->VibratoDepth2Raw = 16;
+    v->VibratoDepthRaw = 14;
     v->VibratoFreqRaw = 58;
     v->Intonation = 100;
     v->FujisakiPhraseAmpQ16 = (int32_t)(0.057 * 65536);

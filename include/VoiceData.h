@@ -49,8 +49,7 @@ typedef struct VoiceData {
 
 
 	int16_t BaselineFall;
-	int16_t VibratoDepth1Raw;
-	int16_t VibratoDepth2Raw;
+	int16_t VibratoDepthRaw;
 	int16_t VibratoFreqRaw; // 5.8hz
 	int16_t Intonation;
 

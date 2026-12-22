@@ -96,8 +96,7 @@ typedef struct AudioProcessorState {
     int16_t _speechRate;
     int64_t _vpPitchRange; // 16.16 fixed
     int16_t _vpBaselineFall;
-    int64_t _vibratoDepth1;
-    int64_t _vibratoDepth2;
+    int64_t _vibratoDepth;
     int64_t _vibratoFreq;
     int64_t _vpIntonation;
     int16_t _voiceNaturalPitch;

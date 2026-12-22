@@ -310,8 +310,7 @@ static void AudioProcessor_InitFromVoice(AudioProcessorState* s, const VoiceData
     s->_speechRate	   = vd->Rate;
     s->_vpBaselineFall	   = vd->BaselineFall;
     s->_vpPitchRange	   = ((int64_t)vd->PitchRange << 16) / 100;
-    s->_vibratoDepth1	   = ((int64_t)vd->VibratoDepth1Raw << 16) / 1000;
-    s->_vibratoDepth2	   = ((int64_t)vd->VibratoDepth2Raw << 16) / 1000;
+    s->_vibratoDepth	   = ((int64_t)vd->VibratoDepthRaw << 16) / 1000;
     int64_t vf	   = ((int64_t)vd->VibratoFreqRaw << 16) / 10;
     s->_vibratoFreq	   = (vf * 256) / 200;
     s->_vpIntonation	   = ((int64_t)vd->Intonation << 16) / 100;
@@ -504,8 +503,7 @@ static void AudioProcessor_BuildClausePlan(AudioProcessorState* s, ClausePlan* o
     pitch.FujisakiFinalDropPct	    = s->_vpFujiFinalDropPct;
     pitch.ClauseInSentence		    = s->_clauseInSentence;
 
-    pitch.VibratoDepth1 = s->_vibratoDepth1;
-    pitch.VibratoDepth2 = s->_vibratoDepth2;
+    pitch.VibratoDepth = s->_vibratoDepth;
     pitch.VibratoFreq   = s->_vibratoFreq;
     pitch.VibratoPhase1 = 0;
 
@@ -661,8 +659,7 @@ void AudioProcessor_ProcessSinging(AudioProcessorState* s, const PhonemeToken* t
     pitch.VpIntonation	  = s->_vpIntonation;
     pitch.VpPitchRange	  = s->_vpPitchRange;
     pitch.VpBaselinePitch	  = s->_voiceNaturalPitch;
-    pitch.VibratoDepth1	  = s->_vibratoDepth1;
-    pitch.VibratoDepth2	  = s->_vibratoDepth2;
+    pitch.VibratoDepth	  = s->_vibratoDepth;
     pitch.VibratoFreq	  = s->_vibratoFreq;
     pitch.Singing		  = 1;
     pitch.NewSentence	  = 1;

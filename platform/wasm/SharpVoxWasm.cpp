@@ -233,8 +233,6 @@ public:
             else if (name == "TremoloDepth")   { SharpVoxSpeaker_SetTremoloDepth(&_speaker, iv); }
             else if (name == "TremoloRate")    { SharpVoxSpeaker_SetTremoloRate(&_speaker, iv); }
             else if (name == "VibratoDepth")   { SharpVoxSpeaker_SetVibratoDepth(&_speaker, iv); }
-            else if (name == "VibratoDepth1")  { SharpVoxSpeaker_SetVibratoDepth1(&_speaker, iv); }
-            else if (name == "VibratoDepth2")  { SharpVoxSpeaker_SetVibratoDepth2(&_speaker, iv); }
             else if (name == "VibratoRate")    { SharpVoxSpeaker_SetVibratoRate(&_speaker, iv); }
             else if (name == "Jitter")         { SharpVoxSpeaker_SetJitter(&_speaker, iv); }
             else if (name == "Shimmer")        { SharpVoxSpeaker_SetShimmer(&_speaker, iv); }
@@ -527,8 +525,7 @@ public:
         KS("AspirationCycle",SharpVoxSpeaker_GetAspirationCycle(&_speaker));
         KS("TremoloDepth",   SharpVoxSpeaker_GetTremoloDepth(&_speaker));
         KS("TremoloRate",    SharpVoxSpeaker_GetTremoloRate(&_speaker));
-        KS("VibratoDepth",   SharpVoxSpeaker_GetVibratoDepth1(&_speaker));
-        KS("VibratoDepth2",  SharpVoxSpeaker_GetVibratoDepth2(&_speaker));
+        KS("VibratoDepth",   SharpVoxSpeaker_GetVibratoDepth(&_speaker));
         KS("VibratoRate",    SharpVoxSpeaker_GetVibratoRate(&_speaker));
         KS("Jitter",         SharpVoxSpeaker_GetJitter(&_speaker));
         KS("Shimmer",        SharpVoxSpeaker_GetShimmer(&_speaker));
@@ -583,8 +580,7 @@ public:
         addI("acycle",          SharpVoxSpeaker_GetAspirationCycle(&_speaker),      (int32_t)def.ACycle);
         addI("tremolodepth",    SharpVoxSpeaker_GetTremoloDepth(&_speaker),         (int32_t)def.TremoloDepth);
         addI("tremolorate",     SharpVoxSpeaker_GetTremoloRate(&_speaker),          (int32_t)def.TremoloRate);
-        addI("vibratodepth1",   SharpVoxSpeaker_GetVibratoDepth1(&_speaker),        (int32_t)def.VibratoDepth1Raw);
-        addI("vibratodepth2",   SharpVoxSpeaker_GetVibratoDepth2(&_speaker),        (int32_t)def.VibratoDepth2Raw);
+        addI("vibratodepth",    SharpVoxSpeaker_GetVibratoDepth(&_speaker),        (int32_t)def.VibratoDepthRaw);
         addI("vibratofreq",     SharpVoxSpeaker_GetVibratoRate(&_speaker),          (int32_t)def.VibratoFreqRaw);
         addI("jitter",          SharpVoxSpeaker_GetJitter(&_speaker),               (int32_t)def.Jitter);
         addI("shimmer",         SharpVoxSpeaker_GetShimmer(&_speaker),              (int32_t)def.Shimmer);
@@ -645,7 +641,6 @@ public:
             SharpVoxSpeaker_SetTremoloDepth(&_speaker, getInt("TremoloDepth", 0));
             SharpVoxSpeaker_SetTremoloRate(&_speaker, getInt("TremoloRate", 0));
             SharpVoxSpeaker_SetVibratoDepth(&_speaker, getInt("VibratoDepth", 14));
-            SharpVoxSpeaker_SetVibratoDepth2(&_speaker, getInt("VibratoDepth2", SharpVoxSpeaker_GetVibratoDepth2(&_speaker)));
             SharpVoxSpeaker_SetVibratoRate(&_speaker, getInt("VibratoRate", 65));
             SharpVoxSpeaker_SetJitter(&_speaker, getInt("Jitter", 0));
             SharpVoxSpeaker_SetShimmer(&_speaker, getInt("Shimmer", 0));
@@ -765,8 +760,7 @@ private:
         SharpVoxSpeaker_SetAspirationCycle(&_speaker, v.ACycle);
         SharpVoxSpeaker_SetTremoloDepth(&_speaker, v.TremoloDepth);
         SharpVoxSpeaker_SetTremoloRate(&_speaker, v.TremoloRate);
-        SharpVoxSpeaker_SetVibratoDepth1(&_speaker, v.VibratoDepth1Raw);
-        SharpVoxSpeaker_SetVibratoDepth2(&_speaker, v.VibratoDepth2Raw);
+        SharpVoxSpeaker_SetVibratoDepth(&_speaker, v.VibratoDepthRaw);
         SharpVoxSpeaker_SetVibratoRate(&_speaker, v.VibratoFreqRaw);
         SharpVoxSpeaker_SetJitter(&_speaker, v.Jitter);
         SharpVoxSpeaker_SetShimmer(&_speaker, v.Shimmer);
@@ -819,8 +813,7 @@ private:
         KS("ACycle", SharpVoxSpeaker_GetAspirationCycle(&_speaker));
         KS("TremoloDepth", SharpVoxSpeaker_GetTremoloDepth(&_speaker));
         KS("TremoloRate",  SharpVoxSpeaker_GetTremoloRate(&_speaker));
-        KS("VibratoDepth", SharpVoxSpeaker_GetVibratoDepth1(&_speaker));
-        KS("VibratoDepth2",SharpVoxSpeaker_GetVibratoDepth2(&_speaker));
+        KS("VibratoDepth", SharpVoxSpeaker_GetVibratoDepth(&_speaker));
         KS("VibratoRate",  SharpVoxSpeaker_GetVibratoRate(&_speaker));
         KS("Jitter",       SharpVoxSpeaker_GetJitter(&_speaker));
         KS("Shimmer",      SharpVoxSpeaker_GetShimmer(&_speaker));

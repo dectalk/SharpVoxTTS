@@ -360,14 +360,10 @@ bool VoicePresets_SetParam(VoiceData* v, const char* name, float value) {
         v->BaselineFall = VoicePresets_Clamp(value, 0, 200);
     } else if(strcmp(name, "vocalconfidence") == 0) {
         v->VocalConfidence = VoicePresets_Clamp(value, 0, 100);
-    } else if(strcmp(name, "vibratodepth1") == 0) {
-        v->VibratoDepth1Raw = VoicePresets_Clamp(value, 0, 100);
-    } else if(strcmp(name, "vibratodepth2") == 0) {
-        v->VibratoDepth2Raw = VoicePresets_Clamp(value, 0, 100);
     } else if(strcmp(name, "vibratofreq") == 0) {
         v->VibratoFreqRaw = VoicePresets_Clamp(value, 0, 100);
     } else if(strcmp(name, "vibratodepth") == 0) {
-        v->VibratoDepth1Raw = v->VibratoDepth2Raw = VoicePresets_Clamp(value, 0, 100);
+        v->VibratoDepthRaw = VoicePresets_Clamp(value, 0, 100);
     } else if(strcmp(name, "vibratorate") == 0) {
         v->VibratoFreqRaw = VoicePresets_Clamp(value, 0, 100);
     }

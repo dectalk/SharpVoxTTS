@@ -306,8 +306,8 @@ void KlattschParser_ResetVoice(KlattschParserState* s, const VoiceData* v) {
 	s->_curF0	 = (float)v->PitchHz;
 	s->_curRate	 = (float)v->Rate;
 	s->_curScale	 = v->TractScale;
-	s->_curVibDepth	 = (float)v->TremoloDepth;
-	s->_curVibRate	 = (float)v->TremoloRate / 10.0f;
+	s->_curVibDepth	 = 0.0f;
+	s->_curVibRate	 = 6.5f;
 	s->_curTremDepth = 0.0f;
 	s->_curTremRate	 = 5.0f;
 	s->_curAsp	 = (float)v->AGain / 100.0f;
