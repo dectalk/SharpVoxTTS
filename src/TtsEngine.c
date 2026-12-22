@@ -42,7 +42,6 @@ static void TtsEngine_ResetSynthVoice(TtsEngineState* s) {
 	s->Synth.BasePitchHz   = v->PitchHz;
 	s->Synth.LarynxOffset  = lo;
 	s->Synth.PharyngealAmt = v->PharyngealAmt;
-	s->Synth.PitchOffsetHz = v->PitchOffsetHz;
 	s->Synth.LipRounding   = v->LipRounding;
 	Synthesizer_ComputeGlotWave(&s->Synth, (int16_t)v->VGain);
 }

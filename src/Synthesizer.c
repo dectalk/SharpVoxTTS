@@ -882,7 +882,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     // so attenuate voiced excitation above a reference pitch to avoid clipping.
     float voiceF0Comp = 1.0f;
     {
-        float	    f0Hz	 = (float)Frame_PitchToHz(frame.F0) + s->PitchOffsetHz;
+        float	    f0Hz	 = (float)Frame_PitchToHz(frame.F0);
         const float kF0CompRef	 = 220.0f; // pitch at/below which gain is unchanged
         const float kF0CompExp	 = 0.85f;  // attenuation slope in log-pitch
         const float kF0CompFloor = 0.40f;  // strongest attenuation allowed
@@ -895,7 +895,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     float closeK = 1.0f, glotW = Synthesizer_kGlotTilt;
     int32_t oqGrow = 0;
     {
-        float f0Hz = (float)Frame_PitchToHz(frame.F0) + s->PitchOffsetHz;
+        float f0Hz = (float)Frame_PitchToHz(frame.F0);
         if(frame.F0 > 0 && f0Hz > Synthesizer_kPulseRefHz) {
             float oct = log2f(f0Hz / Synthesizer_kPulseRefHz);
             closeK	  = fmaxf(0.25f, exp2f(-Synthesizer_kCloseShareRate * oct));
@@ -1011,7 +1011,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             // sum of three unit sines has sd 1.2247, cents to ratio via ln2/1200
             f0Hz *= 1.0f + (float)fl * (Synthesizer_kFlutterCents / 1.2247f * 0.00057762f / 32768.0f);
         }
-        f0Hz += (float)s->PitchOffsetHz + (float)((int64_t)s->_vibDepth_q8 * sinVib) / 8388608.0f;
+        f0Hz += (float)((int64_t)s->_vibDepth_q8 * sinVib) / 8388608.0f;
         if(f0Hz < 20.0f) f0Hz = 20.0f;
         s->_glotPhaseInc = (int32_t)(f0Hz * (float)(1 << 24) / (float)s->_sampleRate);
 

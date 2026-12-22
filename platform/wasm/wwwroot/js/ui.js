@@ -10,7 +10,7 @@ window.ui = {
     },
     _collectVoiceJson: () => {
         const intMap = {
-            'Rate':'Rate','PitchHz':'PitchHz','PitchOffsetHz':'PitchOffsetHz',
+            'Rate':'Rate','PitchHz':'PitchHz',
             'VGain':'VoicingGain','AGain':'AspirationGain','ACycle':'AspirationCycle',
             'TremoloDepth':'TremoloDepth','TremoloRate':'TremoloRate',
             'VibratoDepth':'VibratoDepth','VibratoRate':'VibratoRate',

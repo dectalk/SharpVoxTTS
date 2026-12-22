@@ -491,11 +491,6 @@
                     <input type="range" min="40" max="500" value="104" id="v-PitchHz" oninput="ui.onParamInput('PitchHz', this.value)">
                     <span id="v-PitchHz-val">104</span>
                 </div>
-                <div class="slider-group" onmouseover="ui.updateDesc('PitchOffsetHz', 'F0 offset in Hz — shifts fundamental frequency up or down for all speech and singing. Use to transpose a voice or force singing notes lower/higher.')">
-                    <label>PitchOffsetHz</label>
-                    <input type="range" min="-200" max="200" value="0" id="v-PitchOffsetHz" oninput="ui.onParamInput('PitchOffsetHz', this.value)">
-                    <span id="v-PitchOffsetHz-val">0</span>
-                </div>
                 <div class="slider-group" onmouseover="ui.updateDesc('TractScale', 'Vocal tract scale — &lt;1 larger/deeper, &gt;1 smaller/brighter')">
                     <label>TractScale</label>
                     <input type="range" min="0.5" max="2.0" step="0.01" value="1.0" id="v-TractScale" oninput="ui.onParamInput('TractScale', this.value, true)">

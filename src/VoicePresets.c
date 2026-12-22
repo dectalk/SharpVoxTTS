@@ -184,7 +184,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->BreathAmt = 0;
         outVoice->LarynxOffset = 0;
         outVoice->PharyngealAmt = 0;
-        outVoice->PitchOffsetHz = 0;
         outVoice->LipRounding = 0;
         outVoice->NGain = 100;
         outVoice->F4Freq = 3400;
@@ -240,7 +239,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->PharyngealAmt = 0;
         outVoice->LipRounding = -22;
         outVoice->ACycle = 192;
-        outVoice->PitchOffsetHz = 0;
         outVoice->VGain = 60;
         return true;
     }
@@ -324,8 +322,6 @@ bool VoicePresets_SetParam(VoiceData* v, const char* name, float value) {
         v->LarynxOffset = VoicePresets_Clamp(value, -800, 800);
     } else if(strcmp(name, "pharyngeal") == 0) {
         v->PharyngealAmt = VoicePresets_Clamp(value, 0, 100);
-    } else if(strcmp(name, "pitchoffset") == 0) {
-        v->PitchOffsetHz = VoicePresets_Clamp(value, -500, 500);
     } else if(strcmp(name, "liprounding") == 0) {
         v->LipRounding = VoicePresets_Clamp(value, -100, 100);
     } else if(strcmp(name, "f4freq") == 0) {

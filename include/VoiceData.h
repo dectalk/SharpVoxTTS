@@ -30,7 +30,6 @@ typedef struct VoiceData {
 	int16_t BreathAmt; // 0-100: cycle-synchronous breathiness - open-phase noise via glottal waveform envelope
 	int16_t LarynxOffset; // Hz: shifts F1-F6 up/down coherently; >0 raised larynx (brighter), <0 lowered (darker/operatic)
 	int16_t PharyngealAmt; // 0-100: pharyngeal constriction - F1 up (+1 Hz/unit), F2 dn (-2 Hz/unit)
-	int16_t PitchOffsetHz; // Hz: shifts F0 up/down for all speech and singing; transposes explicit notes
 	int16_t LipRounding; // -100=spread (F1 up,F2++,F3 up), 0=neutral, +100=rounded (F1 dn,F2--,F3 dn)
 
 	int16_t F4Freq;

@@ -242,7 +242,6 @@ public:
             else if (name == "BreathAmt")      { SharpVoxSpeaker_SetBreathAmt(&_speaker, iv); }
             else if (name == "LarynxOffset")   { SharpVoxSpeaker_SetLarynxOffset(&_speaker, iv); }
             else if (name == "PharyngealAmt")  { SharpVoxSpeaker_SetPharyngealAmt(&_speaker, iv); }
-            else if (name == "PitchOffsetHz")  { SharpVoxSpeaker_SetPitchOffsetHz(&_speaker, iv); }
             else if (name == "LipRounding")    { SharpVoxSpeaker_SetLipRounding(&_speaker, iv); }
             else if (name == "NGain")          { SharpVoxSpeaker_SetNGain(&_speaker, iv); }
             else if (name == "F4Freq")         { SharpVoxSpeaker_SetF4Freq(&_speaker, iv); }
@@ -534,7 +533,6 @@ public:
         KS("IdentityProfile", SharpVoxSpeaker_GetIdentityProfile(&_speaker));
         KS("LarynxOffset",   SharpVoxSpeaker_GetLarynxOffset(&_speaker));
         KS("PharyngealAmt",  SharpVoxSpeaker_GetPharyngealAmt(&_speaker));
-        KS("PitchOffsetHz",  SharpVoxSpeaker_GetPitchOffsetHz(&_speaker));
         KS("LipRounding",    SharpVoxSpeaker_GetLipRounding(&_speaker));
         KS("NGain",   SharpVoxSpeaker_GetNGain(&_speaker));
         KS("F4Freq",  SharpVoxSpeaker_GetF4Freq(&_speaker));  KS("F4BW",  SharpVoxSpeaker_GetF4BW(&_speaker));
@@ -586,7 +584,6 @@ public:
         addI("breath",          SharpVoxSpeaker_GetBreathAmt(&_speaker),            (int32_t)def.BreathAmt);
         addI("larynx",          SharpVoxSpeaker_GetLarynxOffset(&_speaker),         (int32_t)def.LarynxOffset);
         addI("pharyngeal",      SharpVoxSpeaker_GetPharyngealAmt(&_speaker),        (int32_t)def.PharyngealAmt);
-        addI("pitchoffset",     SharpVoxSpeaker_GetPitchOffsetHz(&_speaker),        (int32_t)def.PitchOffsetHz);
         addI("liprounding",     SharpVoxSpeaker_GetLipRounding(&_speaker),          (int32_t)def.LipRounding);
         addI("f4freq",          SharpVoxSpeaker_GetF4Freq(&_speaker),               (int32_t)def.F4Freq);
         addI("f4bw",            SharpVoxSpeaker_GetF4BW(&_speaker),                 (int32_t)def.F4BW);
@@ -645,7 +642,6 @@ public:
             SharpVoxSpeaker_SetIdentityProfile(&_speaker, getInt("IdentityProfile", 0));
             SharpVoxSpeaker_SetLarynxOffset(&_speaker, getInt("LarynxOffset", 0));
             SharpVoxSpeaker_SetPharyngealAmt(&_speaker, getInt("PharyngealAmt", 0));
-            SharpVoxSpeaker_SetPitchOffsetHz(&_speaker, getInt("PitchOffsetHz", 0));
             SharpVoxSpeaker_SetLipRounding(&_speaker, getInt("LipRounding", 0));
             SharpVoxSpeaker_SetNGain(&_speaker, getInt("NGain",  SharpVoxSpeaker_GetNGain(&_speaker)));
             SharpVoxSpeaker_SetF4Freq(&_speaker, getInt("F4Freq", SharpVoxSpeaker_GetF4Freq(&_speaker))); SharpVoxSpeaker_SetF4BW(&_speaker, getInt("F4BW", SharpVoxSpeaker_GetF4BW(&_speaker)));
@@ -763,7 +759,6 @@ private:
         SharpVoxSpeaker_SetIdentityProfile(&_speaker, v.IdentityProfile);
         SharpVoxSpeaker_SetLarynxOffset(&_speaker, v.LarynxOffset);
         SharpVoxSpeaker_SetPharyngealAmt(&_speaker, v.PharyngealAmt);
-        SharpVoxSpeaker_SetPitchOffsetHz(&_speaker, v.PitchOffsetHz);
         SharpVoxSpeaker_SetLipRounding(&_speaker, v.LipRounding);
         SharpVoxSpeaker_SetNGain(&_speaker, v.NGain);
         SharpVoxSpeaker_SetF4Freq(&_speaker, v.F4Freq);
@@ -814,7 +809,6 @@ private:
         KS("IdentityProfile", SharpVoxSpeaker_GetIdentityProfile(&_speaker));
         KS("LarynxOffset", SharpVoxSpeaker_GetLarynxOffset(&_speaker));
         KS("PharyngealAmt",SharpVoxSpeaker_GetPharyngealAmt(&_speaker));
-        KS("PitchOffsetHz",SharpVoxSpeaker_GetPitchOffsetHz(&_speaker));
         KS("LipRounding",  SharpVoxSpeaker_GetLipRounding(&_speaker));
         KS("NGain",   SharpVoxSpeaker_GetNGain(&_speaker));
         KS("F4Freq",  SharpVoxSpeaker_GetF4Freq(&_speaker));  KS("F4BW",  SharpVoxSpeaker_GetF4BW(&_speaker));

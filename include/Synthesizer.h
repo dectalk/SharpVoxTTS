@@ -60,7 +60,6 @@ typedef struct SynthesizerState {
 	int16_t FryAmount;
 	int16_t SubglottalAmt;
 	int16_t BreathAmt;
-	int16_t PitchOffsetHz;
 
 	int16_t IdentityProfile;
 

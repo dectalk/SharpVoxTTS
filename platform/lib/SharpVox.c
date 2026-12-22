@@ -45,7 +45,6 @@ static VoiceData SharpVoxSpeaker_BuildVoice(const SharpVoxSpeakerState* s) {
 			v.SubglottalAmt	   = (int16_t)s->_subglottalAmt;
 			v.BreathAmt	   = (int16_t)s->_breathAmt;
 			v.IdentityProfile  = (int16_t)s->_identityProfile;
-			v.PitchOffsetHz	   = (int16_t)s->_pitchOffsetHz;
 			v.LarynxOffset	   = (int16_t)s->_larynxOffset;
 			v.PharyngealAmt	   = (int16_t)s->_pharyngealAmt;
 			v.LipRounding	   = (int16_t)s->_lipRounding;
@@ -289,7 +288,6 @@ void SharpVoxSpeaker_SetPreset(SharpVoxSpeakerState* s, SharpVoxSpeaker_VoicePre
 	s->_subglottalAmt   = v.SubglottalAmt;
 	s->_breathAmt	    = v.BreathAmt;
 	s->_identityProfile = v.IdentityProfile;
-	s->_pitchOffsetHz   = v.PitchOffsetHz;
 	s->_larynxOffset    = v.LarynxOffset;
 	s->_pharyngealAmt   = v.PharyngealAmt;
 	s->_lipRounding	    = v.LipRounding;
