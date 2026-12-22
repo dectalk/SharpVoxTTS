@@ -108,6 +108,7 @@ void PitchInterpolator_Init(PitchInterpolatorState* s, const ClausePlan* plan) {
     s->_vibratoDepth1 = ps->VibratoDepth1;
     s->_vibratoDepth2 = ps->VibratoDepth2;
     s->_vibratoFreq   = ps->VibratoFreq;
+    s->_vibNoteFreq   = s->_vibratoFreq;
     s->_vibratoPhase1 = ps->VibratoPhase1;
 
     s->_singing		  = ps->Singing != 0;
@@ -235,6 +236,38 @@ static int64_t PitchInterpolator_GetPhonCtrl(const PitchInterpolatorState* s, in
     return 0;
 }
 
+static int16_t PitchInterpolator_GetNote(const PitchInterpolatorState* s, int32_t index) {
+    if(index >= 0 && index < s->_plan->PhonBufInIndex) {
+        return s->_plan->UserNoteBuf[index];
+    }
+    return 0;
+}
+
+// Singers time note changes in phase with vibrato, loosely (Prame 1994, citing Sundberg 1979), and the
+// pitch heard on a short tone follows its final phase (d'Alessandro and Castellengo 1994). A note enters
+// 45 deg past its mean toward the step in and aims to leave at 350 deg toward the next note.
+static void PitchInterpolator_LockVibrato(PitchInterpolatorState* s, int32_t phonIndex, int32_t pitch) {
+    int32_t frames = 0, k = phonIndex;
+    do {
+        frames += s->_plan->DurBuf[k++];
+    } while(k < s->_plan->PhonBufInIndex && PitchInterpolator_GetNote(s, k) == 0 && PitchInterpolator_GetPhon(s, k) != _SIL_);
+    int16_t next = PitchInterpolator_GetNote(s, k);
+    int32_t dir	 = pitch >= s->_vpBaselinePitch ? 1 : -1, out = next > 0 ? PitchInterpolator_HzToPitch(next) - pitch : 0;
+
+    // half a turn more when the melody turns back
+    double base = (double)s->_vibratoFreq, fastest = 8.7 * 0.005 * 16777216.0, cycles = (out * dir < 0 ? 125.0 : 305.0) / 360.0;
+    cycles += floor(frames * base / 16777216.0 - cycles + 0.5);
+    if(cycles < 1.0) {
+        cycles += 1.0;
+    }
+    // rate bends 4% toward the target so phase error follows note length, notes under two cycles may
+    // reach the fastest single cycle measured (8.7 Hz), and shorter ones get no vibrato
+    double rate	    = cycles * 16777216.0 / frames;
+    s->_vibNoteFreq = rate > fastest ? 0 : (int64_t)fmin(fmax(rate, base * 0.96), cycles < 2.0 ? fastest : base * 1.04);
+    // phase advances before use, so back off one step to land on the start
+    s->_vibratoPhase1 = (int32_t)(((dir > 0 ? 0x200000 : 0xA00000) - s->_vibNoteFreq) & 0xFFFFFF);
+}
+
 void PitchInterpolator_DoNote(PitchInterpolatorState* s, int32_t phonIndex) {
     const ClausePlan* plan = s->_plan;
     s->_hzGlide		   = false;
@@ -248,9 +281,7 @@ void PitchInterpolator_DoNote(PitchInterpolatorState* s, int32_t phonIndex) {
         s->_musicalNoteActive = false;
     }
 
-    int16_t note = (phonIndex >= 0 && phonIndex < (int32_t)arrlenu(plan->UserNoteBuf))
-                       ? plan->UserNoteBuf[phonIndex]
-                       : (int16_t)0;
+    int16_t note = PitchInterpolator_GetNote(s, phonIndex);
 
     if(note != 0 && (ctrl & kSilenceDuration) == 0) {
         if((ctrl & kSingingPhon) != 0) {
@@ -268,6 +299,7 @@ void PitchInterpolator_DoNote(PitchInterpolatorState* s, int32_t phonIndex) {
                 s->_hzGlide	   = true;
             } else {
                 int32_t targetPitch   = PitchInterpolator_HzToPitch(note);
+                PitchInterpolator_LockVibrato(s, phonIndex, targetPitch);
                 s->_vpBaselinePitch   = targetPitch;
                 s->_portamentoStep    = 0;
                 s->_newPortaTarget    = true;
@@ -284,6 +316,7 @@ void PitchInterpolator_DoNote(PitchInterpolatorState* s, int32_t phonIndex) {
         }
     } else if((ctrl & kSilenceDuration) == 0 && (ctrl & kSingingPhon) != 0 && (ctrl & kSingingDuration) != 0 && PitchInterpolator_GetPhon(s, phonIndex) != _SIL_) {
         // if no pitch specified, hold the last pitch
+        s->_vibNoteFreq	      = s->_vibratoFreq;
         s->_vpBaselinePitch   = s->_voiceNaturalPitch;
         s->_portamentoStep    = 0;
         s->_newPortaTarget    = true;
@@ -1004,12 +1037,12 @@ static void PitchInterpolator_Interpolate_Pitch(PitchInterpolatorState* s) {
 
         s->_controlF0 = (int32_t)(s->_portamentoAccum >> 16);
 
-        s->_vibratoPhase1 = (int32_t)((s->_vibratoPhase1 + s->_vibratoFreq) & 0xFFFFFF);
+        s->_vibratoPhase1 = (int32_t)((s->_vibratoPhase1 + s->_vibNoteFreq) & 0xFFFFFF);
         double	phaseNorm = (double)s->_vibratoPhase1 / 16777216.0;
         double	angle	  = phaseNorm * 2.0 * M_PI;
         int32_t vibrato	  = (int32_t)(sin(angle) * 128.0);
 
-        if(!s->_hzGlide && s->_musicalNoteActive) {
+        if(!s->_hzGlide && s->_musicalNoteActive && s->_vibNoteFreq > 0) {
             int64_t depth = (s->_curPhonCtrlSinging & kLowVibrato) != 0 ? s->_vibratoDepth2 : s->_vibratoDepth1;
             s->_controlF0 += (int32_t)((vibrato * depth) >> 16);
         }

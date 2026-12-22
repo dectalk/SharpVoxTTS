@@ -75,6 +75,7 @@ typedef struct PitchInterpolatorState {
     int64_t _vibratoDepth2;
     int64_t _vibratoFreq;
     int32_t _vibratoPhase1;
+    int64_t _vibNoteFreq; // sung rate fitted to current note, 0 when too short
 
     // Flutter: two fixed-freq oscillators (~5 Hz, ~3 Hz), difference applied post-range-scale
 

@@ -55,7 +55,7 @@ void VoiceData_Init(VoiceData* v) {
     v->StressDurTime = 50;
     v->VibratoDepth1Raw = 14;
     v->VibratoDepth2Raw = 16;
-    v->VibratoFreqRaw = 65;
+    v->VibratoFreqRaw = 58;
     v->Intonation = 100;
     v->FujisakiPhraseAmpQ16 = (int32_t)(0.057 * 65536);
     v->FujisakiPrimaryAccentAmpQ16 = (int32_t)(0.18 * 65536);

@@ -68,7 +68,7 @@ typedef struct VoiceData {
 	int16_t StressDurTime;
 	int16_t VibratoDepth1Raw;
 	int16_t VibratoDepth2Raw;
-	int16_t VibratoFreqRaw; // 6.5hz
+	int16_t VibratoFreqRaw; // 5.8hz
 	int16_t Intonation;
 
 	// Fujisaki intonation model (replaces Taylor-tilt).  Command amplitudes
