@@ -41,8 +41,8 @@ typedef struct Frame {
 	uint8_t VibRate;
 	uint8_t TremDepth;
 	uint8_t TremRate;
-	uint8_t Drive; // subglottal pressure, percent of a full breath
-	uint8_t DriveRef; // pressure the pitch was planned at, same units
+	uint16_t Drive; // subglottal pressure, percent of a full breath
+	uint16_t DriveRef; // pressure the pitch was planned at, same units
 	uint8_t Singing; // 1 for TextCommands singing and Klattsch frames
 } Frame;
 

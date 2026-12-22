@@ -619,11 +619,12 @@ static Frame SpeechRenderer_SaveFrame(SpeechRendererState* s, int16_t f0) {
         // (Titze and Sundberg 1992). Breathing muscles reach it with a second-order lag, fast enough for six
         // notes a second (Leanderson et al. 1987). Support makes up most of the recoil lost with lung volume
         // (Sundberg et al. 1993). Short rests are stopped at the glottis with pressure held (Leanderson et al. 1987),
-        // only a breath drops it, and it builds again over the last 100 ms before the next note.
+        // only a breath drops it, and it builds again over the last 100 ms before the next note. Any rest refills
+        // the lungs in proportion to its length, a full breath per breath pause, so short catch breaths add up.
         bool rest = s->_curPhon == _SIL_;
-        if(rest && SpeechRenderer_IsBreathPause(s->_curPhonDur)) {
-            s->_breath = 1.0f;
-            if(left > SpeechRenderer_kSingPrepMs) {
+        if(rest) {
+            s->_breath = SpeechRenderer_MinF(1.0f, s->_breath + (float)SpeechRenderer_kFrameTime / SpeechRenderer_kBreathPauseMs);
+            if(SpeechRenderer_IsBreathPause(s->_curPhonDur) && left > SpeechRenderer_kSingPrepMs) {
                 s->_singCmd = 0.0f;
             }
         }
@@ -646,12 +647,12 @@ static Frame SpeechRenderer_SaveFrame(SpeechRendererState* s, int16_t f0) {
         float dt  = SpeechRenderer_kFrameTime * 0.001f, wn = 2.0f * 3.14159265f * SpeechRenderer_kSingPsHz;
         s->_singVel += (wn * wn * (s->_singCmd * s->_breath - s->_singPs) - 2.0f * SpeechRenderer_kSingPsDamp * wn * s->_singVel) * dt;
         s->_singPs  = SpeechRenderer_MaxF(0.0f, s->_singPs + s->_singVel * dt);
-        f.Drive	    = (uint8_t)SpeechRenderer_MinF(255.0f, 100.0f * s->_singPs + 0.5f);
+        f.Drive	    = (uint16_t)SpeechRenderer_MinF(65535.0f, 100.0f * s->_singPs + 0.5f);
         // hearing corrects slow pitch drift by retuning the folds to the pressure they get, within about 200 ms
         if(s->_singCmd > 0.0f) {
             s->_singRef += (s->_singPs - s->_singRef) * (SpeechRenderer_kFrameTime / 200.0f);
         }
-        f.DriveRef = (uint8_t)SpeechRenderer_MinF(255.0f, 100.0f * s->_singRef + 0.5f);
+        f.DriveRef = (uint16_t)SpeechRenderer_MinF(65535.0f, 100.0f * s->_singRef + 0.5f);
         return f;
     }
     if(s->_curPhon == _SIL_) {
@@ -664,7 +665,7 @@ static Frame SpeechRenderer_SaveFrame(SpeechRendererState* s, int16_t f0) {
     // stressed vowels get a 4% pressure pulse, rising and falling over about 30 ms
     bool stressedVowel = (s->_curPhonFlags & kVowelF) != 0 && (s->_curPhonCtrl & kStressField) != 0;
     s->_pulse += ((stressedVowel ? 0.04f : 0.0f) - s->_pulse) * 0.15f;
-    f.Drive		= (uint8_t)SpeechRenderer_MinF(255.0f, 100.0f * s->_breath * release * (1.0f + s->_pulse) + 0.5f);
+    f.Drive		= (uint16_t)SpeechRenderer_MinF(65535.0f, 100.0f * s->_breath * release * (1.0f + s->_pulse) + 0.5f);
 
     return f;
 }
