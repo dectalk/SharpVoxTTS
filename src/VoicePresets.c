@@ -182,7 +182,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->FryAmount = 0;
         outVoice->SubglottalAmt = 0;
         outVoice->BreathAmt = 0;
-        outVoice->OpenQuotient = 50;
         outVoice->LarynxOffset = 0;
         outVoice->PharyngealAmt = 0;
         outVoice->PitchOffsetHz = 0;
@@ -223,7 +222,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->TractScale = 0.944f;
         outVoice->VoiceType = 0;
         outVoice->Rate = 178;
-        outVoice->OpenQuotient = 27;
         outVoice->BreathAmt = 18;
         outVoice->Jitter = 38;
         outVoice->Shimmer = 25;
@@ -324,8 +322,6 @@ bool VoicePresets_SetParam(VoiceData* v, const char* name, float value) {
         v->SubglottalAmt = VoicePresets_Clamp(value, 0, 100);
     } else if(strcmp(name, "breath") == 0 || strcmp(name, "breathamt") == 0) {
         v->BreathAmt = VoicePresets_Clamp(value, 0, 100);
-    } else if(strcmp(name, "oq") == 0 || strcmp(name, "openquotient") == 0) {
-        v->OpenQuotient = VoicePresets_Clamp(value, 0, 100);
     } else if(strcmp(name, "larynx") == 0 || strcmp(name, "larynxoffset") == 0) {
         v->LarynxOffset = VoicePresets_Clamp(value, -800, 800);
     } else if(strcmp(name, "pharyngeal") == 0) {

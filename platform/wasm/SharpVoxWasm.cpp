@@ -240,7 +240,6 @@ public:
             else if (name == "FryAmount")      { SharpVoxSpeaker_SetFryAmount(&_speaker, iv); }
             else if (name == "SubglottalAmt")  { SharpVoxSpeaker_SetSubglottalAmt(&_speaker, iv); }
             else if (name == "BreathAmt")      { SharpVoxSpeaker_SetBreathAmt(&_speaker, iv); }
-            else if (name == "OpenQuotient")   { SharpVoxSpeaker_SetOpenQuotient(&_speaker, iv); }
             else if (name == "LarynxOffset")   { SharpVoxSpeaker_SetLarynxOffset(&_speaker, iv); }
             else if (name == "PharyngealAmt")  { SharpVoxSpeaker_SetPharyngealAmt(&_speaker, iv); }
             else if (name == "PitchOffsetHz")  { SharpVoxSpeaker_SetPitchOffsetHz(&_speaker, iv); }
@@ -534,7 +533,6 @@ public:
         KS("SubglottalAmt",  SharpVoxSpeaker_GetSubglottalAmt(&_speaker));
         KS("BreathAmt",      SharpVoxSpeaker_GetBreathAmt(&_speaker));
         KS("IdentityProfile", SharpVoxSpeaker_GetIdentityProfile(&_speaker));
-        KS("OpenQuotient",   SharpVoxSpeaker_GetOpenQuotient(&_speaker));
         KS("LarynxOffset",   SharpVoxSpeaker_GetLarynxOffset(&_speaker));
         KS("PharyngealAmt",  SharpVoxSpeaker_GetPharyngealAmt(&_speaker));
         KS("PitchOffsetHz",  SharpVoxSpeaker_GetPitchOffsetHz(&_speaker));
@@ -588,7 +586,6 @@ public:
         addI("fry",             SharpVoxSpeaker_GetFryAmount(&_speaker),            (int32_t)def.FryAmount);
         addI("subglottal",      SharpVoxSpeaker_GetSubglottalAmt(&_speaker),        (int32_t)def.SubglottalAmt);
         addI("breath",          SharpVoxSpeaker_GetBreathAmt(&_speaker),            (int32_t)def.BreathAmt);
-        addI("oq",              SharpVoxSpeaker_GetOpenQuotient(&_speaker),         (int32_t)def.OpenQuotient);
         addI("larynx",          SharpVoxSpeaker_GetLarynxOffset(&_speaker),         (int32_t)def.LarynxOffset);
         addI("pharyngeal",      SharpVoxSpeaker_GetPharyngealAmt(&_speaker),        (int32_t)def.PharyngealAmt);
         addI("pitchoffset",     SharpVoxSpeaker_GetPitchOffsetHz(&_speaker),        (int32_t)def.PitchOffsetHz);
@@ -649,7 +646,6 @@ public:
             SharpVoxSpeaker_SetSubglottalAmt(&_speaker, getInt("SubglottalAmt", 0));
             SharpVoxSpeaker_SetBreathAmt(&_speaker, getInt("BreathAmt", 0));
             SharpVoxSpeaker_SetIdentityProfile(&_speaker, getInt("IdentityProfile", 0));
-            SharpVoxSpeaker_SetOpenQuotient(&_speaker, getInt("OpenQuotient", 50));
             SharpVoxSpeaker_SetLarynxOffset(&_speaker, getInt("LarynxOffset", 0));
             SharpVoxSpeaker_SetPharyngealAmt(&_speaker, getInt("PharyngealAmt", 0));
             SharpVoxSpeaker_SetPitchOffsetHz(&_speaker, getInt("PitchOffsetHz", 0));
@@ -769,7 +765,6 @@ private:
         SharpVoxSpeaker_SetSubglottalAmt(&_speaker, v.SubglottalAmt);
         SharpVoxSpeaker_SetBreathAmt(&_speaker, v.BreathAmt);
         SharpVoxSpeaker_SetIdentityProfile(&_speaker, v.IdentityProfile);
-        SharpVoxSpeaker_SetOpenQuotient(&_speaker, v.OpenQuotient);
         SharpVoxSpeaker_SetLarynxOffset(&_speaker, v.LarynxOffset);
         SharpVoxSpeaker_SetPharyngealAmt(&_speaker, v.PharyngealAmt);
         SharpVoxSpeaker_SetPitchOffsetHz(&_speaker, v.PitchOffsetHz);
@@ -822,7 +817,6 @@ private:
         KS("SubglottalAmt",SharpVoxSpeaker_GetSubglottalAmt(&_speaker));
         KS("BreathAmt",    SharpVoxSpeaker_GetBreathAmt(&_speaker));
         KS("IdentityProfile", SharpVoxSpeaker_GetIdentityProfile(&_speaker));
-        KS("OpenQuotient", SharpVoxSpeaker_GetOpenQuotient(&_speaker));
         KS("LarynxOffset", SharpVoxSpeaker_GetLarynxOffset(&_speaker));
         KS("PharyngealAmt",SharpVoxSpeaker_GetPharyngealAmt(&_speaker));
         KS("PitchOffsetHz",SharpVoxSpeaker_GetPitchOffsetHz(&_speaker));

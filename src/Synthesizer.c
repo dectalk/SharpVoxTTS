@@ -6,6 +6,7 @@
 #include <string.h>
 
 #define Synthesizer_kKneeLevel ((int32_t)23197) // -3 dBFS
+#define Synthesizer_kOpenPhase ((int32_t)8388608) // folds open for half of cycle, 24 bit phase
 #define Synthesizer_kNasalBW   ((int16_t)60)     // Hz
 // breath (BreathAmt) shaping
 // slow F0 flutter, three incommensurate sines (Klatt & Klatt 1990), sd in cents
@@ -347,7 +348,6 @@ void Synthesizer_Init(SynthesizerState* s, int32_t sampleRate) {
     s->_nasalNorm_q15						  = 32768;
 
     s->_glotPhase = s->_glotPhaseInc = 0;
-    s->_Ne_fp = 655360;
     s->_voiceGain_f	      = 0.0f;
 
     s->_shimmerScale	 = 1.0f;
@@ -400,8 +400,6 @@ void Synthesizer_Init(SynthesizerState* s, int32_t sampleRate) {
     s->_f5pFreq = s->_f5pBW = 0;
     s->_f6pFreq = s->_f6pBW = 0;
 
-    s->_voiceTiltBias = 0.0f;
-    s->_openQuotient  = 50;
 }
 
 //  SetVoice
@@ -495,9 +493,6 @@ static void Synthesizer_InitFixedFormants(SynthesizerState* s) {
 }
 
 void Synthesizer_ComputeGlotWave(SynthesizerState* s, int16_t vGain) {
-    float Oq = 0.30f + s->_openQuotient * 0.004f;
-
-    s->_Ne_fp	     = MaxI((int32_t)655360, MinI((int32_t)16056320, (int32_t)roundf(Oq * 16777216.0f)));
     s->_voiceGain_f = (vGain > 0) ? (vGain * 1140.0f) : 0.0f;
 }
 
@@ -878,13 +873,10 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     int32_t dAsp	   = (tAsp - s->_asp_q15) / s->SampFrameLen;
     int32_t dTilt	   = (tTilt - s->_tilt_q15) / s->SampFrameLen;
 
-    // OQ/tilt bias  computed once in float before the hot loop.
-    float frameTiltBias	  = fmaxf(-0.8728125f, fminf(0.8728125f, s->_voiceTiltBias));
-    int32_t frameTiltBias_q15 = (int32_t)(frameTiltBias * 32768.0f);
     // tilt values map to the source lowpass corner, fc = -Synthesizer_kTiltCornerScaleHz * ln(value),
     // converted per frame and interpolated per sample
-    float tiltD  = Synthesizer_TiltPole(s, s->_tilt_q15 + frameTiltBias_q15);
-    float dTiltD = (Synthesizer_TiltPole(s, tTilt + frameTiltBias_q15) - tiltD) / s->SampFrameLen;
+    float tiltD  = Synthesizer_TiltPole(s, s->_tilt_q15);
+    float dTiltD = (Synthesizer_TiltPole(s, tTilt) - tiltD) / s->SampFrameLen;
 
     // F0-dependent voicing gain compensation: cascade output climbs with F0,
     // so attenuate voiced excitation above a reference pitch to avoid clipping.
@@ -1086,7 +1078,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
                 }
 
                 float	fryFactor = (s->FryAmount > 0) ? fmaxf(0.05f, 1.0f - s->FryAmount * 0.003f) : 1.0f;
-                int32_t effNe	  = MinI((int32_t)((s->_Ne_fp + oqGrow) * fryFactor), (int32_t)15000000);
+                int32_t effNe	  = MinI((int32_t)((Synthesizer_kOpenPhase + oqGrow) * fryFactor), (int32_t)15000000);
 
                 int32_t phi = (int32_t)s->_glotPhase;
                 glotSample  = Synthesizer_GlotPulseBL(phi, effNe, s->_glotPhaseInc, closeK, glotW) * s->_voiceGain_f;
@@ -1347,9 +1339,4 @@ void Synthesizer_Free(SynthesizerState* s) {
     arrfree(s->_idHpc);
     arrfree(s->_idFixLog);
     arrfree(s->_idWork);
-}
-
-void Synthesizer_OpenQuotient_set(SynthesizerState* s, int16_t value) {
-    s->_openQuotient  = value;
-    s->_voiceTiltBias = (50 - value) * 0.011025f;
 }

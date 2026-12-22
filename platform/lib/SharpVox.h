@@ -44,7 +44,6 @@ typedef void (*SharpVoxSpeaker_ChunkFn)(SharpVoxSpeakerState* speaker, const int
 	X(SubglottalAmt, _subglottalAmt, 0)                           \
 	X(BreathAmt, _breathAmt, 0)                                   \
 	X(IdentityProfile, _identityProfile, 0)                       \
-	X(OpenQuotient, _openQuotient, 50)                            \
 	X(OnsetHardness, _onsetHardness, 50)                          \
 	X(PitchOffsetHz, _pitchOffsetHz, 0) /* Tract articulation */  \
 	X(LarynxOffset, _larynxOffset, 0)                             \

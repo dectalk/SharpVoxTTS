@@ -15,7 +15,7 @@ window.ui = {
             'TremoloDepth':'TremoloDepth','TremoloRate':'TremoloRate',
             'VibratoDepth':'VibratoDepth','VibratoRate':'VibratoRate',
             'Jitter':'Jitter','Shimmer':'Shimmer','Diplophonia':'Diplophonia',
-            'FryAmount':'FryAmount','SubglottalAmt':'SubglottalAmt','BreathAmt':'BreathAmt','OpenQuotient':'OpenQuotient','OnsetHardness':'OnsetHardness',
+            'FryAmount':'FryAmount','SubglottalAmt':'SubglottalAmt','BreathAmt':'BreathAmt','OnsetHardness':'OnsetHardness',
             'LarynxOffset':'LarynxOffset','PharyngealAmt':'PharyngealAmt','LipRounding':'LipRounding',
             'NGain':'NGain',
             'F4Freq':'F4Freq','F4BW':'F4BW','F5Freq':'F5Freq','F5BW':'F5BW',

@@ -28,7 +28,6 @@ typedef struct VoiceData {
 	int16_t SubglottalAmt; // 0-100: subglottal resonance coupling (~350 Hz chest cavity texture)
 	int16_t IdentityProfile; // 0 none, else IdentityProfiles ID (LPC identity layer)
 	int16_t BreathAmt; // 0-100: cycle-synchronous breathiness - open-phase noise via glottal waveform envelope
-	int16_t OpenQuotient; // 0=pressed/bright (short open phase), 50=neutral, 100=breathy/dark (long open phase)
 	int16_t LarynxOffset; // Hz: shifts F1-F6 up/down coherently; >0 raised larynx (brighter), <0 lowered (darker/operatic)
 	int16_t PharyngealAmt; // 0-100: pharyngeal constriction - F1 up (+1 Hz/unit), F2 dn (-2 Hz/unit)
 	int16_t PitchOffsetHz; // Hz: shifts F0 up/down for all speech and singing; transposes explicit notes

@@ -21,7 +21,6 @@ void VoiceData_Init(VoiceData* v) {
     v->SubglottalAmt = 0;
     v->IdentityProfile = 0;
     v->BreathAmt = 0;
-    v->OpenQuotient = 50;
     v->LarynxOffset = 0;
     v->PharyngealAmt = 0;
     v->PitchOffsetHz = 0;

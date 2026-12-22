@@ -39,7 +39,6 @@ static void TtsEngine_ResetSynthVoice(TtsEngineState* s) {
 	s->Synth.SubglottalAmt	 = v->SubglottalAmt;
 	s->Synth.BreathAmt	 = v->BreathAmt;
 	s->Synth.IdentityProfile = v->IdentityProfile;
-	Synthesizer_OpenQuotient_set(&s->Synth, v->OpenQuotient);
 	s->Synth.BasePitchHz   = v->PitchHz;
 	s->Synth.LarynxOffset  = lo;
 	s->Synth.PharyngealAmt = v->PharyngealAmt;

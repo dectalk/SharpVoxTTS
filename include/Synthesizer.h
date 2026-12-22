@@ -175,7 +175,6 @@ typedef struct SynthesizerState {
 	int32_t _glotPhaseInc;
 	float	_f0PrevHz, _f0FrameHz;
 	// Inline polynomial parameters (replace lookup tables, eliminates staircase quantization).
-	int32_t _Ne_fp; // open-phase end in 24-bit phase units
 	float	_voiceGain_f; // vGain * 288.0f (matches float synth _lfGain)
 
 	// Precomputed (1<<24)/sampleRate in Q4 for integer glotPhaseInc calculation.
@@ -215,10 +214,6 @@ typedef struct SynthesizerState {
 	//  Noise PRNG
 	int32_t _noiseSeed;
 
-	//  OQ/tilt coupling
-	float	_voiceTiltBias;
-	int16_t _openQuotient;
-
 	//  Voice configuration (set by SetVoice)
 	float	_noiseAmp;
 	float	_breathGain;
@@ -248,8 +243,6 @@ typedef struct SynthesizerState {
 void Synthesizer_Init(SynthesizerState* s, int32_t sampleRate);
 // Releases the identity buffers, the state needs Init before reuse
 void Synthesizer_Free(SynthesizerState* s);
-
-void Synthesizer_OpenQuotient_set(SynthesizerState* s, int16_t value);
 
 void Synthesizer_SetVoice(SynthesizerState* s, int16_t nGain, bool bit16,
 			  int16_t f4_Freq, int16_t f4_BW,
