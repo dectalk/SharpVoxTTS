@@ -490,7 +490,7 @@ const int16_t Tables_MinimumDurationTable[] = {
 	45,
 	30,
 	40,
-	60,
+	30,
 	30,
 	30,
 	40,
