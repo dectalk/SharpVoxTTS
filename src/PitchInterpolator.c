@@ -341,6 +341,12 @@ static int32_t PitchInterpolator_ComputeIntonationOffset(PitchInterpolatorState*
     return baseLineOffset + excursion;
 }
 
+// comfort range in semitones around PitchHz, contour bends at easy limits and never passes room beyond them
+static const double PitchInterpolator_kDefaultRange = 1.2;
+static const double PitchInterpolator_kLivelyGain = 0.76, PitchInterpolator_kLivelyFloor = -2.5;
+static const double PitchInterpolator_kEasyTop = 6.0, PitchInterpolator_kTopRoom = 4.0;
+static const double PitchInterpolator_kEasyBottom = -3.0, PitchInterpolator_kBottomRoom = 0.9;
+
 // semitones at vowel start and end
 typedef struct PitchInterpolator_VowelRule {
     double onset;
@@ -356,7 +362,6 @@ static const PitchInterpolator_VowelRule PitchInterpolator_kDecline	  = {-1.94, 
 static const PitchInterpolator_VowelRule PitchInterpolator_kAccentDecline	  = {0.37, -0.57};
 static const PitchInterpolator_VowelRule PitchInterpolator_kFinalFall	  = {-0.90, -2.40}; // pressure release supplies the rest of the drop
 static const PitchInterpolator_VowelRule PitchInterpolator_kEmphatic	  = {-0.50, -2.50}; // emphatic syllable starts on its effort peak and glides down
-static const double    PitchInterpolator_kEffortAccentRange = 2.0;	    // accent size gain per unit of effort above conversational
 // context
 static const PitchInterpolator_VowelRule PitchInterpolator_kOpening[4]  = {{0.73, 0.76}, {0.82, 0.94}, {0.89, 0.88}, {0.49, 0.49}}; // first unaccented syllables
 static const PitchInterpolator_VowelRule PitchInterpolator_kLongOpening = {0.30, 0.42}; // second and third syllable, scaled by syllables past ten per eight, negative when shorter
@@ -384,6 +389,8 @@ static const PitchInterpolator_VowelRule PitchInterpolator_kSchwa		 = {0.31, 0.3
 // semitones off vowel after accent, sharpens post-accent fall, share of it falls inside accent
 static const double PitchInterpolator_kPostAccentDrop  = 2.2;
 static const double PitchInterpolator_kAccentFallShare = 0.5;
+// between ordinary accents voice stays near the last one and sinks per syllable
+static const double PitchInterpolator_kLinkedDrop = 0.8, PitchInterpolator_kLinkedSink = 0.3, PitchInterpolator_kLinkedFall = 0.7;
 // level vowel arch, semitones and share of vowel
 static const double PitchInterpolator_kArchLevelSpan = 0.5, PitchInterpolator_kArchBase = 0.5, PitchInterpolator_kArchPerMs = 0.01,
                     PitchInterpolator_kArchMax = 2.5, PitchInterpolator_kArchPeak = 0.75;
@@ -482,6 +489,8 @@ static void PitchInterpolator_BuildCommands(PitchInterpolatorState* s, const dou
 
     int32_t accented   = -1; // word whose accent has passed
     size_t  lastAccent = numVowels;
+    bool    linked     = false; // from ordinary accent to next one
+    double  lastEnd    = 0.0;
     int32_t inWord     = 0;
     for(size_t n = 0; n < numVowels; n++) {
         const PitchInterpolator_Vowel* v    = &vowels[n];
@@ -512,13 +521,13 @@ static void PitchInterpolator_BuildCommands(PitchInterpolatorState* s, const dou
             if((PitchInterpolator_GetPhonCtrl(s, v->phon) & kSpanishWord) != 0) {
                 size *= zone == 2 ? (question ? 1.0 : PitchInterpolator_kSpanishNuclearScale) : PitchInterpolator_kSpanishHeadScale;
             }
-            // effort widens accent range, loud speech swings further and soft speech flattens
-            int32_t eff = v->phon < (int32_t)arrlenu(plan->EffortBuf) && plan->EffortBuf[v->phon] != 0 ? plan->EffortBuf[v->phon] : 50;
-            size *= fmax(0.5, 1.0 + PitchInterpolator_kEffortAccentRange * (eff - 50) / 50.0);
             rule.onset = PitchInterpolator_kFunction[1].onset + size * (rule.onset - PitchInterpolator_kFunction[1].onset);
             rule.end   = PitchInterpolator_kFunction[1].end + size * (rule.end - PitchInterpolator_kFunction[1].end);
             accented   = v->word;
             lastAccent = n;
+            // Spanish keeps its own fall between accents
+            linked = next < numVowels && (PitchInterpolator_GetPhonCtrl(s, v->phon) & (kSpanishWord | kEmphaticStress)) == 0 &&
+                     (PitchInterpolator_GetPhonCtrl(s, vowels[next].phon) & kStressField) != kEmphaticStress;
         } else {
             rule = accented == v->word ? PitchInterpolator_kAfterAccent[zone] : PitchInterpolator_kBeforeAccent[zone];
             if(accented == v->word && inWord + 1 == syllables[v->word]) {
@@ -563,18 +572,22 @@ static void PitchInterpolator_BuildCommands(PitchInterpolatorState* s, const dou
         double fall    = isFinal && !question && punct != _Comma_ ? s->_finalFallScale : 0.0; // boundary rise takes over
         double on      = rule.onset + pos * (PitchInterpolator_kDecline.onset + (accent ? PitchInterpolator_kAccentDecline.onset : 0.0)) + fall * PitchInterpolator_kFinalFall.onset;
         double end     = rule.end + pos * (PitchInterpolator_kDecline.end + (accent ? PitchInterpolator_kAccentDecline.end : 0.0)) + fall * PitchInterpolator_kFinalFall.end;
-        if(!isFinal && !accent && n > 0 && lastAccent == n - 1) {
+        if(linked && !accent) {
+            on  = lastEnd - PitchInterpolator_kLinkedDrop - PitchInterpolator_kLinkedSink * (double)(n - lastAccent - 1);
+            end = on - PitchInterpolator_kLinkedFall;
+        } else if(!isFinal && !accent && n > 0 && lastAccent == n - 1) {
             on -= PitchInterpolator_kPostAccentDrop;
             end -= PitchInterpolator_kPostAccentDrop;
         }
         bool emphatic = accent && (PitchInterpolator_GetPhonCtrl(s, v->phon) & kStressField) == kEmphaticStress;
+        if(accent) lastEnd = end;
         if(emphatic) {
             on += PitchInterpolator_kEmphatic.onset;
             end += PitchInterpolator_kEmphatic.end;
         }
         if(accent && !isFinal && n + 1 < numVowels) {
             // fall starts inside accented vowel
-            end -= PitchInterpolator_kAccentFallShare * PitchInterpolator_kPostAccentDrop;
+            end -= PitchInterpolator_kAccentFallShare * (linked ? PitchInterpolator_kLinkedDrop : PitchInterpolator_kPostAccentDrop);
         }
         int32_t from = s->_phonStartFrame[v->phon], to = s->_phonStartFrame[v->phon + 1];
         int32_t mid  = (from + to) / 2;
@@ -866,6 +879,23 @@ static void PitchInterpolator_FireAccentEvent(PitchInterpolatorState* s, int16_t
     FujisakiPitchModel_Accent(&s->_fuji, amp, dur, attack);
 }
 
+// Scales contour around clause mean, in pitch units. Past default range lows stay put and height above
+// them stretches more the higher it is, and both ends level off within easy reach.
+static double PitchInterpolator_Comfort(int32_t offset, double range) {
+    const double perSemitone = 256.0 / 12.0;
+    double	 st	     = offset * fmin(range, PitchInterpolator_kDefaultRange) / perSemitone;
+    if(range > PitchInterpolator_kDefaultRange) {
+        double height = fmax(0.0, st - PitchInterpolator_kLivelyFloor);
+        st += PitchInterpolator_kLivelyGain * (1.0 - PitchInterpolator_kDefaultRange / range) * height * height;
+    }
+    if(st > PitchInterpolator_kEasyTop) {
+        st = PitchInterpolator_kEasyTop + PitchInterpolator_kTopRoom * (1.0 - exp((PitchInterpolator_kEasyTop - st) / PitchInterpolator_kTopRoom));
+    } else if(st < PitchInterpolator_kEasyBottom) {
+        st = PitchInterpolator_kEasyBottom - PitchInterpolator_kBottomRoom * (1.0 - exp((st - PitchInterpolator_kEasyBottom) / PitchInterpolator_kBottomRoom));
+    }
+    return st * perSemitone;
+}
+
 static void PitchInterpolator_Interpolate_Pitch(PitchInterpolatorState* s) {
     const ClausePlan* plan = s->_plan;
     PitchInterpolator_FirePitchEvents(s);
@@ -909,10 +939,10 @@ static void PitchInterpolator_Interpolate_Pitch(PitchInterpolatorState* s) {
             }
         }
 
-        // Scale around the clause mean so PitchHz stays the average pitch
-        int32_t totalOffset = (int32_t)(((int64_t)(intonBase - s->_fujiMeanOffset + s->_clauseLevel) * s->_vpIntonation) >> 16);
-        totalOffset	    = (int16_t)totalOffset; // preserve C short-truncation behaviour
-        s->_controlF0	    = (int32_t)((((int64_t)totalOffset * s->_vpPitchRange) >> 16) + s->_vpBaselinePitch);
+        // pitch set by user is not held to comfort range
+        double range	 = (double)s->_vpIntonation * (double)s->_vpPitchRange / (65536.0 * 65536.0);
+        double contour	 = PitchInterpolator_Comfort(intonBase - userPitch - s->_fujiMeanOffset + s->_clauseLevel, range);
+        s->_controlF0	 = s->_vpBaselinePitch + (int32_t)lround(contour + userPitch * range);
 
         // Phoneme onset spikes (range-independent, applied post-scaling)
         s->_controlF0 += s->_phonPitchOffset1;

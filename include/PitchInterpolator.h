@@ -21,7 +21,7 @@ extern "C" {
 // Generates F0 via the Fujisaki-Bartman model (phrase + accent commands,
 // ported from TGSpeechBox) or portamento for singing.  Pitch-buffer events
 // fire the phrase/accent filters; the clause is centered on its voiced-frame
-// mean so Intonation/PitchRange scale the movement, not the level.
+// mean, and past default Intonation/PitchRange stretch the highs more than the lows.
 
 typedef struct PitchInterpolator_PitchPoint {
     int32_t frame;
@@ -110,7 +110,7 @@ typedef struct PitchInterpolatorState {
     int32_t _clauseLevel;
 
     // Voiced-frame mean offset, precomputed in BuildFujiProsody; subtracted
-    // before Intonation/PitchRange scaling so PitchHz is the clause average.
+    // before scaling so PitchHz is the clause average at default range.
     int32_t _fujiMeanOffset;
 
     // Boundary tone pitch offset (comma, question, tilde), smoothed by the IIR
