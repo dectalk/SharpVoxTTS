@@ -244,6 +244,11 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
     }
     if(strcmp(key, "robot") == 0) {
         VoiceData_Init(outVoice);
+        outVoice->TractScale = 1.2f;
+        outVoice->F4Freq = 5000;
+        outVoice->F4BW = 2048;
+        outVoice->F5Freq = 8000;
+        outVoice->F5BW = 2048;
         outVoice->BwGain1 = 12;
         outVoice->BwGain2 = 12;
         outVoice->BwGain3 = 12;
