@@ -40,8 +40,9 @@
         .app-wrap { display: flex; justify-content: center; gap: 0; padding: 20px 48px 20px 20px; margin: 0 auto; align-items: flex-start; }
         .left { flex: 0 1 760px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
         .right { flex: 0 0 0; width: 0; opacity: 0; overflow: hidden; position: sticky; top: 20px; max-height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 8px; transition: flex-basis 0.3s ease, opacity 0.2s ease, margin 0.3s ease; }
-        .right { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-        body.settings-open .right { flex-basis: 440px; opacity: 1; overflow-y: auto; margin-left: 24px; padding-right: 4px; }
+        .right-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+        .right-scroll > * { flex-shrink: 0; }
+        body.settings-open .right { flex-basis: 440px; opacity: 1; margin-left: 24px; }
         @media (max-width: 1100px) {
             body.settings-open .right { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); max-height: none; margin: 0; padding: 16px 40px 16px 16px; background: var(--bg, #111); z-index: 15; }
         }
@@ -122,7 +123,7 @@
         .slider-group label { width: 126px; flex-shrink: 0; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .slider-group input[type=range] { flex: 1; margin: 0 8px; min-width: 50px; accent-color: var(--accent); }
         .slider-group span { width: 48px; text-align: right; flex-shrink: 0; font-size: 0.78rem; }
-        .description-box { padding: 10px; border: 1px solid var(--line); font-size: 0.78rem; background: var(--panel); border-radius: 2px; min-height: 70px; color: var(--dim); }
+        .description-box { padding: 10px; border: 1px solid var(--line); font-size: 0.78rem; background: var(--panel); border-radius: 2px; flex: none; min-height: 112px; color: var(--dim); }
         .description-box strong { color: var(--fg); display: block; margin-bottom: 3px; }
         .phoneme-tracker { display: flex; flex-wrap: wrap; gap: 3px; padding: 7px; border: 1px solid var(--line); background: #0c0c0c; border-radius: 2px; min-height: 38px; }
         .phon { padding: 1px 5px; border: 1px solid transparent; border-radius: 2px; font-size: 0.72rem; color: #555; }
@@ -441,7 +442,7 @@
                 <strong id="activeTitle"></strong>
                 <span id="activeDesc">hover a parameter for details</span>
             </div>
-
+            <div class="right-scroll">
             <fieldset class="kl-only" style="display:none">
                 <legend>klattsch defaults</legend>
                 <div class="slider-group" onmouseover="ui.updateDesc('Base F0 (Hz)', 'Starting fundamental frequency in Hz')">
@@ -654,6 +655,7 @@
                     <span id="v-VocalConfidence-val">0</span>
                 </div>
             </fieldset>
+            </div>
         </div>
     </div>
 
