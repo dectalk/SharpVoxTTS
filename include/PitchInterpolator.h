@@ -77,8 +77,6 @@ typedef struct PitchInterpolatorState {
     int32_t _vibratoPhase1;
 
     // Flutter: two fixed-freq oscillators (~5 Hz, ~3 Hz), difference applied post-range-scale
-    int32_t _flutterPhaseA;
-    int32_t _flutterPhaseB;
 
     // Singing state
     bool    _singing;

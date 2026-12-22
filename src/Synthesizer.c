@@ -7,6 +7,9 @@
 
 #define Synthesizer_kKneeLevel ((int32_t)23197) // -3 dBFS
 // breath (BreathAmt) shaping
+// slow F0 flutter, three incommensurate sines (Klatt & Klatt 1990), sd in cents
+#define Synthesizer_kFlutterCents 7.0f
+static const float Synthesizer_kFlutterHz[3] = {12.7f, 7.1f, 4.7f};
 #define Synthesizer_kBreathTilt	      0.95f   // first difference pre emphasis
 #define Synthesizer_kBreathHighShift 5500.0f // Hz added to each formant
 #define Synthesizer_kBreathHighBwMul 3.0f    // bank bandwidth = formant BW x this
@@ -279,6 +282,11 @@ void Synthesizer_Init(SynthesizerState* s, int32_t sampleRate) {
 
     // (1<<28)/sampleRate in Q4: glotPhaseInc = effF0Hz * _phaseIncPerHz_q4 >> 4
     s->_phaseIncPerHz_q4 = (int32_t)((1LL << 28) / sampleRate);
+
+    for(int k = 0; k < 3; ++k) {
+        s->_flutterInc[k]   = (uint32_t)(Synthesizer_kFlutterHz[k] * 4294967296.0 / sampleRate);
+        s->_flutterPhase[k] = (uint32_t)k * 0x55555555u;
+    }
 
     double	rawLen = sampleRate * Synthesizer_kFrameMs / 1000.0;
     int32_t len    = (int32_t)floor(rawLen + 0.5);
@@ -1020,6 +1028,15 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         if(s->_f0PrevHz > 0.0f && s->_f0FrameHz > 0.0f) {
             float t = (float)(s->SampFrameLen - sampCtr) / (float)s->SampFrameLen;
             f0Hz	= s->_f0PrevHz + (s->_f0FrameHz - s->_f0PrevHz) * t;
+        }
+        {
+            int32_t fl = 0;
+            for(int k = 0; k < 3; ++k) {
+                s->_flutterPhase[k] += s->_flutterInc[k];
+                fl += s_sin_lut[s->_flutterPhase[k] >> 23];
+            }
+            // sum of three unit sines has sd 1.2247, cents to ratio via ln2/1200
+            f0Hz *= 1.0f + (float)fl * (Synthesizer_kFlutterCents / 1.2247f * 0.00057762f / 32768.0f);
         }
         f0Hz += (float)s->PitchOffsetHz + (float)((int64_t)s->_vibDepth_q8 * sinVib) / 8388608.0f;
         if(f0Hz < 20.0f) f0Hz = 20.0f;

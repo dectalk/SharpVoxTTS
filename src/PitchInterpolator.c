@@ -146,8 +146,6 @@ void PitchInterpolator_Init(PitchInterpolatorState* s, const ClausePlan* plan) {
 
     s->_controlF0	   = 0;
     s->_curPhonCtrlSinging = 0;
-    s->_flutterPhaseA	   = 0;
-    s->_flutterPhaseB	   = 0;
     s->_dbgFujiExcursion   = 0;
     s->_dbgPhraseResp	   = 0;
     s->_dbgAccentResp	   = 0;
@@ -961,15 +959,6 @@ static void PitchInterpolator_Interpolate_Pitch(PitchInterpolatorState* s) {
             s->_controlF0 += (int32_t)((vibrato * s->_vibratoDepth1) >> 16);
         } else {
             s->_controlF0 += (int32_t)((vibrato * s->_vibratoDepth2) >> 16);
-        }
-
-        // for flutter difference of 5 Hz and 3 Hz oscillators, ~0.5-1 Hz peak deviation
-        s->_flutterPhaseA = (s->_flutterPhaseA + 419430) & 0x00FFFFFF;
-        s->_flutterPhaseB = (s->_flutterPhaseB + 251659) & 0x00FFFFFF;
-        {
-            double phA = (double)s->_flutterPhaseA / 16777216.0 * 2.0 * M_PI;
-            double phB = (double)s->_flutterPhaseB / 16777216.0 * 2.0 * M_PI;
-            s->_controlF0 += (int32_t)((sin(phA) - sin(phB)) * 2.0);
         }
 
         // Final backstop smoother (alpha = 0.75, tau ~ 14ms).

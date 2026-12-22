@@ -201,6 +201,7 @@ typedef struct SynthesizerState {
 	//  Modulation oscillator state
 	// Phases in [0, 1<<17) representing [0, 2).
 	uint32_t _vibratoPhase_fp;
+	uint32_t _flutterPhase[3], _flutterInc[3];
 	uint32_t _tremoloPhase_fp;
 
 	// Interpolated modulation parameters.
