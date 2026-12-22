@@ -1,4 +1,5 @@
 #include "../include/Frame.h"
+#include "../include/Tables.h"
 
 #include <math.h>
 #include <string.h>
@@ -45,12 +46,10 @@ int16_t Frame_HzToPitch(int16_t hz) {
     if(ratio < 0) {
         ratio = 0;
     }
-    if(ratio > 511) {
-        ratio = 511;
+    if(ratio >= Tables_kLogarithmBase2TableLength) {
+        ratio = Tables_kLogarithmBase2TableLength - 1;
     }
-    // Runtime LogarithmBase2Table replacement: floor(256*log2(1 + ratio/512))
-    int32_t logv = (int32_t)(256.0 * log(1.0 + (ratio / 512.0)) / log(2.0));
-    return (int16_t)(logv + fk);
+    return (int16_t)(Tables_LogarithmBase2Table[ratio] + fk);
 }
 
 int16_t Frame_PitchToHz(int16_t pitch) {

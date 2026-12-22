@@ -10,11 +10,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int32_t TtsEngine_Clamp(int32_t v, int32_t lo, int32_t hi) {
-	return v < lo ? lo : v > hi ? hi
-				    : v;
-}
-
 // Resets renderer and synth to a fresh state for the current voice without
 // touching AudioProcessor clause-transition state.
 static void TtsEngine_ResetSynthVoice(TtsEngineState* s) {
@@ -27,12 +22,12 @@ static void TtsEngine_ResetSynthVoice(TtsEngineState* s) {
 	// tract -> higher frication). Not voice-tunable; user control was retired
 	// since it harms intelligibility. F6pBW=1000 is the wide anti-whistle shelf.
 	float	ts  = v->TractScale > 0 ? v->TractScale : 1.0f;
-	int16_t f4p = (int16_t)TtsEngine_Clamp((int32_t)(3650 * ts) + lo, 100, 8000);
-	int16_t f5p = (int16_t)TtsEngine_Clamp((int32_t)(4200 * ts) + lo, 100, 8000);
-	int16_t f6p = (int16_t)TtsEngine_Clamp((int32_t)(6800 * ts) + lo, 100, 8000);
+	int16_t f4p = (int16_t)ClampI((int32_t)(3650 * ts) + lo, 100, 8000);
+	int16_t f5p = (int16_t)ClampI((int32_t)(4200 * ts) + lo, 100, 8000);
+	int16_t f6p = (int16_t)ClampI((int32_t)(6800 * ts) + lo, 100, 8000);
 	Synthesizer_SetVoice(&s->Synth, v->NGain, true,
-			     (int16_t)TtsEngine_Clamp(v->F4Freq + lo, 100, 8000), v->F4BW,
-			     (int16_t)TtsEngine_Clamp(v->F5Freq + lo, 100, 8000), v->F5BW,
+			     (int16_t)ClampI(v->F4Freq + lo, 100, 8000), v->F4BW,
+			     (int16_t)ClampI(v->F5Freq + lo, 100, 8000), v->F5BW,
 			     f4p, 150,
 			     f5p, 400,
 			     f6p, 1000,
@@ -65,12 +60,12 @@ static void TtsEngine_RebuildPipeline(TtsEngineState* s) {
 }
 
 void TtsEngine_Init(TtsEngineState* s, const VoiceData* voice, const uint8_t* dictData, size_t dictSize,
-		    Phonemizer_SymbolFn symbols, int32_t sampleRate) {
+		    int32_t sampleRate) {
 	memset(s, 0, sizeof(*s));
 	s->SampleRate = sampleRate;
 	s->Voice      = *voice;
 	s->Lang	      = Language_English;
-	Phonemizer_Init(&s->Fe, dictData, dictSize, symbols);
+	Phonemizer_Init(&s->Fe, dictData, dictSize);
 	AudioProcessor_Init(&s->Be, voice);
 	Synthesizer_Init(&s->Synth, sampleRate);
 	SpeechRenderer_Init(&s->Renderer, voice);
@@ -91,22 +86,22 @@ void TtsEngine_SetVoice(TtsEngineState* s, const VoiceData* voice) {
 static void TtsEngine_ApplyCommand(TtsEngineState* s, const TextCommands_Command* cmd) {
 	switch(cmd->Type) {
 		case TextCommands_kRate:
-			s->Voice.Rate = (int16_t)TtsEngine_Clamp(cmd->Value, 40, 600);
+			s->Voice.Rate = (int16_t)ClampI(cmd->Value, 40, 600);
 			TtsEngine_ResetAudioProcessor(s);
 			KlattschParser_ResetVoice(&s->Klattsch, &s->Voice);
 			break;
 		case TextCommands_kPitch:
-			s->Voice.PitchHz = (int16_t)TtsEngine_Clamp(cmd->Value, 40, 500);
+			s->Voice.PitchHz = (int16_t)ClampI(cmd->Value, 40, 500);
 			TtsEngine_ResetAudioProcessor(s);
 			s->Synth.BasePitchHz = s->Voice.PitchHz;
 			KlattschParser_ResetVoice(&s->Klattsch, &s->Voice);
 			break;
 		case TextCommands_kVolume:
-			s->Voice.VGain = (int16_t)TtsEngine_Clamp(cmd->Value, 0, 100);
+			s->Voice.VGain = (int16_t)ClampI(cmd->Value, 0, 100);
 			Synthesizer_ComputeGlotWave(&s->Synth, (int16_t)s->Voice.VGain);
 			break;
 		case TextCommands_kEffort:
-			s->Fe.BaseEffort = (uint8_t)TtsEngine_Clamp(cmd->Value, 1, 100);
+			s->Fe.BaseEffort = (uint8_t)ClampI(cmd->Value, 1, 100);
 			break;
 		case TextCommands_kVoice:
 			if(VoicePresets_TryGet(cmd->VoiceName, &s->Voice)) {

@@ -53,23 +53,6 @@
 #define SpeechRenderer_ReciprocalTableSize ((int32_t)100)
 #define SpeechRenderer_kOneHalf ((int32_t)0x8000)
 
-// std::max and std::min order, so NaN handling matches
-static inline float SpeechRenderer_MaxF(float a, float b) {
-    return (a < b) ? b : a;
-}
-static inline float SpeechRenderer_MinF(float a, float b) {
-    return (b < a) ? b : a;
-}
-static inline int32_t SpeechRenderer_MaxI32(int32_t a, int32_t b) {
-    return (a < b) ? b : a;
-}
-static inline int32_t SpeechRenderer_MinI32(int32_t a, int32_t b) {
-    return (b < a) ? b : a;
-}
-static inline int32_t SpeechRenderer_Clamp(int32_t v, int32_t lo, int32_t hi) {
-    return v < lo ? lo : v > hi ? hi : v;
-}
-
 static inline bool SpeechRenderer_IsGlide(int16_t ph) {
     return ph == _Y_ || ph == _W_ || ph == _PT_YN_ || ph == _PT_WN_ || ph == _ES_YOD_ || ph == _ES_W_;
 }
@@ -134,9 +117,9 @@ void SpeechRenderer_Init(SpeechRendererState* s, const VoiceData* voice) {
     s->_voiceBWgain2		    = (voice->BwGain2 << 16) / 100;
     s->_voiceBWgain3		    = (voice->BwGain3 << 16) / 100;
     s->_tractScale		    = voice->TractScale > 0 ? voice->TractScale : 1.0f;
-    s->_voiceTremDepth		    = (uint8_t)SpeechRenderer_Clamp(voice->TremoloDepth, 0, 100);
-    s->_voiceTremRate		    = (uint8_t)SpeechRenderer_Clamp(voice->TremoloRate, 0, 200);
-    s->_voiceOnsetHardness	    = SpeechRenderer_Clamp(voice->OnsetHardness, 0, 100);
+    s->_voiceTremDepth		    = (uint8_t)ClampI(voice->TremoloDepth, 0, 100);
+    s->_voiceTremRate		    = (uint8_t)ClampI(voice->TremoloRate, 0, 200);
+    s->_voiceOnsetHardness	    = ClampI(voice->OnsetHardness, 0, 100);
     // Seed tremolo state so it is active from the very first frame
     s->_curKlattsch[SpeechRenderer_kTremDIdx] = s->_voiceTremDepth << 16;
     s->_curKlattsch[SpeechRenderer_kTremRIdx] = s->_voiceTremRate << 16;
@@ -398,7 +381,7 @@ static void SpeechRenderer_InsertBurst(SpeechRendererState* s) {
         // voicing lags the G release, without the gap glue reads as blue
         s->_cb[SpeechRenderer_kAV].onset_VAL = 0;
         s->_cb[SpeechRenderer_kAF].onset_VAL = (int16_t)SpeechRenderer_kGReleaseLevel;
-        s->_cb[SpeechRenderer_kAV].onset_END_TIME = s->_cb[SpeechRenderer_kAF].onset_END_TIME = SpeechRenderer_MinI32(SpeechRenderer_kGReleaseLagMs / SpeechRenderer_kFrameTime, s->_curPhonDur >> 1);
+        s->_cb[SpeechRenderer_kAV].onset_END_TIME = s->_cb[SpeechRenderer_kAF].onset_END_TIME = MinI(SpeechRenderer_kGReleaseLagMs / SpeechRenderer_kFrameTime, s->_curPhonDur >> 1);
     }
 
     if((s->_prevPhonFlags & kStopF) != 0 && (s->_prevPhonFlags & kVoicedF) == 0 && (s->_curPhonFlags & kSonorant1F) != 0) {
@@ -623,13 +606,13 @@ static Frame SpeechRenderer_SaveFrame(SpeechRendererState* s, int16_t f0) {
         // the lungs in proportion to its length, a full breath per breath pause, so short catch breaths add up.
         bool rest = s->_curPhon == _SIL_;
         if(rest) {
-            s->_breath = SpeechRenderer_MinF(1.0f, s->_breath + (float)SpeechRenderer_kFrameTime / SpeechRenderer_kBreathPauseMs);
+            s->_breath = fminf(1.0f, s->_breath + (float)SpeechRenderer_kFrameTime / SpeechRenderer_kBreathPauseMs);
             if(SpeechRenderer_IsBreathPause(s->_curPhonDur) && left > SpeechRenderer_kSingPrepMs) {
                 s->_singCmd = 0.0f;
             }
         }
         if(f0 > 0 && (!rest || s->_singCmd > 0.0f || left <= SpeechRenderer_kSingPrepMs)) {
-            float r   = (float)Frame_PitchToHz(f0) / (float)SpeechRenderer_MaxI32(1, s->_voice.PitchHz);
+            float r   = (float)Frame_PitchToHz(f0) / (float)MaxI(1, s->_voice.PitchHz);
             float cmd = SpeechRenderer_kSingPthMultiple * (0.14f + 0.06f * r * r) / 0.96f;
             if(cmd != s->_singCmd) {
                 s->_singRef = s->_singCmd > 0.0f ? cmd * s->_singRef / s->_singCmd : cmd * s->_breath;
@@ -646,17 +629,17 @@ static Frame SpeechRenderer_SaveFrame(SpeechRendererState* s, int16_t f0) {
         }
         float dt  = SpeechRenderer_kFrameTime * 0.001f, wn = 2.0f * 3.14159265f * SpeechRenderer_kSingPsHz;
         s->_singVel += (wn * wn * (s->_singCmd * s->_breath - s->_singPs) - 2.0f * SpeechRenderer_kSingPsDamp * wn * s->_singVel) * dt;
-        s->_singPs  = SpeechRenderer_MaxF(0.0f, s->_singPs + s->_singVel * dt);
-        f.Drive	    = (uint16_t)SpeechRenderer_MinF(65535.0f, 100.0f * s->_singPs + 0.5f);
+        s->_singPs  = fmaxf(0.0f, s->_singPs + s->_singVel * dt);
+        f.Drive	    = (uint16_t)fminf(65535.0f, 100.0f * s->_singPs + 0.5f);
         // hearing corrects slow pitch drift by retuning the folds to the pressure they get, within about 200 ms
         if(s->_singCmd > 0.0f) {
             s->_singRef += (s->_singPs - s->_singRef) * (SpeechRenderer_kFrameTime / 200.0f);
         }
-        f.DriveRef = (uint16_t)SpeechRenderer_MinF(65535.0f, 100.0f * s->_singRef + 0.5f);
+        f.DriveRef = (uint16_t)fminf(65535.0f, 100.0f * s->_singRef + 0.5f);
         return f;
     }
     if(s->_curPhon == _SIL_) {
-        s->_breath = SpeechRenderer_IsBreathPause(s->_curPhonDur) ? 1.0f : SpeechRenderer_MaxF(s->_breath, 0.97f);
+        s->_breath = SpeechRenderer_IsBreathPause(s->_curPhonDur) ? 1.0f : fmaxf(s->_breath, 0.97f);
     } else {
         s->_breath *= 0.99990f;
     }
@@ -665,7 +648,7 @@ static Frame SpeechRenderer_SaveFrame(SpeechRendererState* s, int16_t f0) {
     // stressed vowels get a 4% pressure pulse, rising and falling over about 30 ms
     bool stressedVowel = (s->_curPhonFlags & kVowelF) != 0 && (s->_curPhonCtrl & kStressField) != 0;
     s->_pulse += ((stressedVowel ? 0.04f : 0.0f) - s->_pulse) * 0.15f;
-    f.Drive		= (uint16_t)SpeechRenderer_MinF(65535.0f, 100.0f * s->_breath * release * (1.0f + s->_pulse) + 0.5f);
+    f.Drive		= (uint16_t)fminf(65535.0f, 100.0f * s->_breath * release * (1.0f + s->_pulse) + 0.5f);
 
     return f;
 }
@@ -1023,7 +1006,7 @@ static int16_t SpeechRenderer_GetTargetRaw(SpeechRendererState* s, int32_t index
             }
             if(cur == _D_ && (nf & kConsonantF) != 0 && (nf & kLiqGlideF) == 0 && tv > 0) {
                 // a coda D is barely released, a strong burst reads as a second stop
-                tv = (int16_t)SpeechRenderer_MaxI32(0, tv - 18);
+                tv = (int16_t)MaxI(0, tv - 18);
             }
             if((cf & kVelar) != 0 && (((nf & kLiqGlideF) != 0 && next != _Y_) || ((nf & kVowelF) != 0 && Tables_GetForwardRank(next) == SpeechRenderer_kBackR)) && s->_curBlockIndex >= SpeechRenderer_kAp3) {
                 // velar burst before a liquid or back vowel is compact near 1-1.5 kHz (lip rounding), before Y it stays fronted and high
@@ -1504,22 +1487,22 @@ static void SpeechRenderer_InitCtrlsForNewPhon(SpeechRendererState* s) {
                         // labial closure lowers every formant, aim at the consonant target itself
                         tailLevel = cb->curP_END_Targ + (cb->nextP_START_Targ - cb->curP_END_Targ) * SpeechRenderer_kVCLabialPct / 100;
                     }
-                    tailTime  = SpeechRenderer_MinI32(SpeechRenderer_MaxI32(tailTime, (int32_t)(SpeechRenderer_kVCTransMs / SpeechRenderer_kFrameTime)), room);
+                    tailTime  = MinI(MaxI(tailTime, (int32_t)(SpeechRenderer_kVCTransMs / SpeechRenderer_kFrameTime)), room);
                     if((s->_nextPhonFlags & (kLabialF | kNasalF)) == kLabialF && s->_curBlockIndex == SpeechRenderer_kF2 && cb->curP_END_Targ > 1500) {
                         // front vowels hold F2 until the lips close, an early fall reads as a dark L
                         tailLevel = cb->curP_END_Targ + (tailLevel - cb->curP_END_Targ) * 60 / 100;
-                        tailTime  = SpeechRenderer_MinI32(tailTime, (int32_t)(20 / SpeechRenderer_kFrameTime));
+                        tailTime  = MinI(tailTime, (int32_t)(20 / SpeechRenderer_kFrameTime));
                     }
                     if((s->_nextPhonFlags & kStopF) != 0 || s->_nextPhon == _M_) {
                         // formants hold until just before a stop or M closure, an early fall reads as a liquid
                         int32_t vcMs = (s->_curBlockIndex == SpeechRenderer_kF1) ? 10 : (s->_curBlockIndex == SpeechRenderer_kF2) ? 30 : 25;
-                        tailTime     = SpeechRenderer_MinI32(tailTime, vcMs / SpeechRenderer_kFrameTime);
+                        tailTime     = MinI(tailTime, vcMs / SpeechRenderer_kFrameTime);
                     }
                     if((s->_nextPhon == _N_ || s->_nextPhon == _NG_) && rawTarg >= SpeechRenderer_kNoValue &&
                        s->_curPhon >= _IY_ && s->_curPhon <= _UR_) {
                         // shorten the vowel tail and hold the target so the F1-nasal/F2-rise glide does not read as a schwa offglide
                         int32_t vcMs = (s->_curBlockIndex == SpeechRenderer_kF1) ? 10 : (s->_curBlockIndex == SpeechRenderer_kF2) ? 30 : 25;
-                        tailTime     = SpeechRenderer_MinI32(tailTime, vcMs / SpeechRenderer_kFrameTime);
+                        tailTime     = MinI(tailTime, vcMs / SpeechRenderer_kFrameTime);
                         tailLevel    = cb->curP_END_Targ + (tailLevel - cb->curP_END_Targ) / 2;
                     }
                     if((s->_nextPhon == _DX_ || Tables_Analog(s->_nextPhon) == _PT_DX_) && s->_curBlockIndex == SpeechRenderer_kF1) {
@@ -1529,7 +1512,7 @@ static void SpeechRenderer_InitCtrlsForNewPhon(SpeechRendererState* s) {
                     if(s->_curBlockIndex == SpeechRenderer_kF3 && cb->curP_END_Targ < 1800) {
                         // r-coloring holds into the coda, the tongue leaves the retroflex shape late
                         tailLevel = cb->curP_END_Targ + (tailLevel - cb->curP_END_Targ) / 2;
-                        tailTime  = SpeechRenderer_MinI32(tailTime, (int32_t)(25 / SpeechRenderer_kFrameTime));
+                        tailTime  = MinI(tailTime, (int32_t)(25 / SpeechRenderer_kFrameTime));
                     }
                 } else if(rawTarg >= SpeechRenderer_kNoValue) {
                     tailLevel = cb->curP_END_Targ + (cb->nextP_START_Targ - cb->curP_END_Targ) * SpeechRenderer_kVowelDriftPct / 100;
@@ -1557,7 +1540,7 @@ static void SpeechRenderer_InitCtrlsForNewPhon(SpeechRendererState* s) {
                         // nasal vowel glides into its offglide over most of its length
                         tailLevel = cb->nextP_START_Targ;
                         tailTime  = s->_curPhonDur * 80 / 100;
-                        headTime  = SpeechRenderer_MinI32(headTime, s->_curPhonDur - tailTime);
+                        headTime  = MinI(headTime, s->_curPhonDur - tailTime);
                     } else if(nasal && f1 && s->_nextPhon != _SIL_ && (s->_nextPhonFlags & kVowelF) == 0) {
                         // before consonant F1 falls as nasal closes
                         tailLevel = cb->curP_END_Targ * 60 / 100;
@@ -1589,12 +1572,12 @@ static void SpeechRenderer_InitCtrlsForNewPhon(SpeechRendererState* s) {
                 tailTime = 0;
                 if(s->_prevPhon >= _PT_AA_ && s->_prevPhon <= _PT_UWN_ && (s->_curPhonFlags & (kSonorConsonF | kNasalF)) != 0) {
                     // after Portuguese vowel consonant settles quickly since vowel already moved toward it
-                    headTime = SpeechRenderer_MinI32((int32_t)(10 / SpeechRenderer_kFrameTime), s->_curPhonDur / 2);
+                    headTime = MinI((int32_t)(10 / SpeechRenderer_kFrameTime), s->_curPhonDur / 2);
                 }
                 if(s->_nextPhon >= _PT_AA_ && s->_nextPhon <= _PT_UWN_ && (s->_curPhonFlags & kSonorConsonF) != 0 && (s->_curPhonFlags & kNasalF) == 0 && s->_curPhonDur > 2) {
                     // oral sonorants start moving early toward following Portuguese vowel, nasals hold or they read as v
                     tailLevel = cb->curP_END_Targ + (cb->nextP_START_Targ - cb->curP_END_Targ) / 2;
-                    tailTime  = SpeechRenderer_MinI32((int32_t)(25 / SpeechRenderer_kFrameTime), s->_curPhonDur / 2);
+                    tailTime  = MinI((int32_t)(25 / SpeechRenderer_kFrameTime), s->_curPhonDur / 2);
                 }
             }
         }

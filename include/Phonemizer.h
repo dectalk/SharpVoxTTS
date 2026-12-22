@@ -13,8 +13,6 @@
 extern "C" {
 #endif
 
-// Phonemes of a number or unit symbol ("7", "100", "1E1"), NULL when missing
-typedef const uint8_t* (*Phonemizer_SymbolFn)(const char* key, size_t* size);
 // Receives one clause, isLast marks the final one of the text. Return false to stop.
 typedef bool (*Phonemizer_Sink)(const PhonemeToken* tokens, size_t count, int16_t endPunct, bool isLast, void* user);
 
@@ -24,13 +22,12 @@ typedef struct PhonemizerState {
 	Language	      Lang;
 	DictionaryReaderState Dict;
 
-	Phonemizer_SymbolFn _symbols;
 	int16_t		    _sentEnd; // end punctuation and word count of the sentence being tokenized
 	int32_t		    _sentWords;
 	bool		    _aside;
 } PhonemizerState;
 
-void Phonemizer_Init(PhonemizerState* s, const uint8_t* dictData, size_t dictSize, Phonemizer_SymbolFn symbols);
+void Phonemizer_Init(PhonemizerState* s, const uint8_t* dictData, size_t dictSize);
 
 // Split text into sentence/clause chunks, invoking sink per chunk.
 // Streams with one-chunk lookahead so memory is bounded by the longest sentence,

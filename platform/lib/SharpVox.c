@@ -8,12 +8,11 @@
 #include "../../include/AssetArchive.h"
 #include "../../include/JapaneseTokenizer.h"
 #include "../../include/KlattschParser.h"
-#include "../../include/LibraryData.h"
 #include "../../include/stb_ds.h"
 
 static void SharpVoxSpeaker_MakeEngine(SharpVoxSpeakerState* s, const VoiceData* voice) {
 	Asset dict = Asset_Find("english.dict");
-	TtsEngine_Init(&s->_engine, voice, dict.data, dict.size, LibraryData_FindSymbol, s->SampleRate);
+	TtsEngine_Init(&s->_engine, voice, dict.data, dict.size, s->SampleRate);
 }
 
 static void SharpVoxSpeaker_MarkCustom(SharpVoxSpeakerState* s) {

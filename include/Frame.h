@@ -8,6 +8,17 @@
 
 #include <stdint.h>
 
+// integer only, floats use fminf and fmaxf
+static inline int32_t MinI(int32_t a, int32_t b) {
+	return (b < a) ? b : a;
+}
+static inline int32_t MaxI(int32_t a, int32_t b) {
+	return (a < b) ? b : a;
+}
+static inline int32_t ClampI(int32_t v, int32_t lo, int32_t hi) {
+	return v < lo ? lo : v > hi ? hi : v;
+}
+
 #ifdef __cplusplus
 extern "C" {
 #endif

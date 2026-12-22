@@ -7,6 +7,7 @@
 #include "../include/JapaneseParser.h"
 #include "../include/JapaneseTokenizer.h"
 #include "../include/LetterToSoundFlite.h"
+#include "../include/LibraryData.h"
 #include "../include/PortugueseNumbers.h"
 #include "../include/PortugueseParser.h"
 #include "../include/RomanceNormalizer.h"
@@ -239,7 +240,7 @@ static void Phonemizer_AppendSymbol(const PhonemizerState* s, uint8_t** buf, con
 		arrput(*buf, (uint8_t)kOpWord);
 	}
 	size_t	       outLen = 0;
-	const uint8_t* phons  = s->_symbols(sym, &outLen);
+	const uint8_t* phons  = LibraryData_FindSymbol(sym, &outLen);
 	if(phons == NULL) {
 		return;
 	}
@@ -596,12 +597,11 @@ static PhonemeToken* Phonemizer_TextToPhonemes(PhonemizerState* s, const char* t
 	return tokens;
 }
 
-void Phonemizer_Init(PhonemizerState* s, const uint8_t* dictData, size_t dictSize, Phonemizer_SymbolFn symbols) {
+void Phonemizer_Init(PhonemizerState* s, const uint8_t* dictData, size_t dictSize) {
 	memset(s, 0, sizeof(*s));
 	s->LastEndPunct = _Period_;
 	s->BaseEffort	= 50;
 	s->Lang		= Language_English;
-	s->_symbols	= symbols;
 	DictionaryReader_Init(&s->Dict, dictData, (int32_t)dictSize);
 	LetterToSoundFlite_Init();
 }
@@ -711,7 +711,7 @@ bool Phonemizer_TextToSentenceTokens(PhonemizerState* s, const char* text, size_
 	bool ok = Phonemizer_SplitClauses(s, &e, text, length);
 
 	if(ok && !e.havePending) {
-		// the punctuation is read before TextToPhonemes runs, as the GCC build of the C++ version did
+		// read before TextToPhonemes, which changes it
 		int16_t punct = s->LastEndPunct;
 		ok	      = Phonemizer_Emit(&e, Phonemizer_TextToPhonemes(s, text, length), punct);
 	}

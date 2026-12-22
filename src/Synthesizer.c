@@ -17,23 +17,6 @@ static const float Synthesizer_kFlutterHz[3] = {12.7f, 7.1f, 4.7f};
 #define Synthesizer_kBreathHighGain  0.0015f // bank level re the cascade breath
 #define Synthesizer_kBreathHighDecay 0.9f    // per resonator gain step (F1 copy strongest)
 
-// std::max and std::min order, so NaN handling matches
-static inline float Synthesizer_MaxF(float a, float b) {
-    return (a < b) ? b : a;
-}
-static inline float Synthesizer_MinF(float a, float b) {
-    return (b < a) ? b : a;
-}
-static inline int32_t Synthesizer_MaxI32(int32_t a, int32_t b) {
-    return (a < b) ? b : a;
-}
-static inline int32_t Synthesizer_MinI32(int32_t a, int32_t b) {
-    return (b < a) ? b : a;
-}
-static inline int16_t Synthesizer_MaxI16(int16_t a, int16_t b) {
-    return (a < b) ? b : a;
-}
-
 // zeroed stb_ds array of n floats
 static void Synthesizer_Assign(float** a, size_t n) {
     arrsetlen(*a, n);
@@ -62,9 +45,9 @@ static float Synthesizer_NoiseComp(const SynthesizerState* s, int16_t pitchCode,
 
 // tilt values map to the source lowpass corner, fc = -kTiltCornerScaleHz * ln(value)
 static float Synthesizer_TiltPole(const SynthesizerState* s, int32_t q) {
-    q = Synthesizer_MaxI32((int32_t)2662, Synthesizer_MinI32((int32_t)31263, q));
+    q = MaxI((int32_t)2662, MinI((int32_t)31263, q));
     float fc = -Synthesizer_kTiltCornerScaleHz * logf((float)q * (1.0f / 32768.0f));
-    return Synthesizer_MinF(0.995f, expf(-2.0f * (float)M_PI * fc / (float)s->_sampleRate));
+    return fminf(0.995f, expf(-2.0f * (float)M_PI * fc / (float)s->_sampleRate));
 }
 
 enum { kProfS = IdentityProfiles_kSolveBins, kProfN = IdentityProfiles_kNumBins, kStep = IdentityProfiles_kSolveStep };
@@ -91,7 +74,7 @@ static void Synthesizer_SolveIdentityLpc(const Synthesizer_LpcSection* sec, int 
         for(int q = 0; q < ns; ++q) L += Synthesizer_SectionLogMag(&sec[q], c1[j], s1[j], c2[j], s2[j]);
         for(int q = 0; q < nf; ++q) L += fixLog[q * n + j];
         lm[j] = L + corrDb[j] * 0.115129255f;
-        mx    = Synthesizer_MaxF(mx, lm[j]);
+        mx    = fmaxf(mx, lm[j]);
     }
     // power the correction adds over the uncorrected response, in nepers of amplitude
     float ec = 0.0f, eu = 0.0f;
@@ -99,12 +82,12 @@ static void Synthesizer_SolveIdentityLpc(const Synthesizer_LpcSection* sec, int 
         ec += expf(2.0f * (lm[j] - mx));
         eu += expf(2.0f * (lm[j] - corrDb[j] * 0.115129255f - mx));
     }
-    *gainLog = 0.5f * logf(ec / Synthesizer_MaxF(eu, 1e-30f));
+    *gainLog = 0.5f * logf(ec / fmaxf(eu, 1e-30f));
     // floor at -80 dB keeps the fit away from deep notches, levels taken relative to the peak
     float *r = work, *a = work + p + 1, *tmp = work + 2 * (p + 1);
     for(int i = 0; i < 3 * (p + 1); ++i) work[i] = 0.0f;
     for(int j = 0; j < n; ++j) {
-        float pw = expf(2.0f * (Synthesizer_MaxF(lm[j], mx - 9.2f) - mx)) * ((j == 0 || j == n - 1) ? 0.5f : 1.0f);
+        float pw = expf(2.0f * (fmaxf(lm[j], mx - 9.2f) - mx)) * ((j == 0 || j == n - 1) ? 0.5f : 1.0f);
         float c = c1[j], cPrev = 1.0f, cCur = c;
         r[0] += pw;
         r[1] += pw * c;
@@ -130,7 +113,7 @@ static void Synthesizer_SolveIdentityLpc(const Synthesizer_LpcSection* sec, int 
         kOut[i] = k;
         e *= 1.0f - k * k;
     }
-    *gOut = expf(mx) * sqrtf(Synthesizer_MaxF(e / (n - 1), 1e-30f));
+    *gOut = expf(mx) * sqrtf(fmaxf(e / (n - 1), 1e-30f));
 }
 
 // Sin LUT: 512 entries, Q1
@@ -258,8 +241,6 @@ static inline float Synthesizer_GlotPulseBL(int32_t phi, int32_t ne, int32_t pha
     }
     return s;
 }
-
-//  Constructor
 
 void Synthesizer_Init(SynthesizerState* s, int32_t sampleRate) {
     memset(s, 0, sizeof(*s));
@@ -476,7 +457,7 @@ static float Synthesizer_ResonatorNoiseGain(float hz, float bw, float fs) {
     float nyq = fs * 0.5f;
     if(hz >= nyq * 0.85f) {
         hz = nyq * 0.80f;
-        bw = Synthesizer_MaxF(bw, 2000.0f);
+        bw = fmaxf(bw, 2000.0f);
     }
     float r	 = expf(-(float)M_PI * bw / fs);
     float w0 = 2.0f * (float)M_PI * hz / fs;
@@ -518,7 +499,7 @@ static void Synthesizer_InitFixedFormants(SynthesizerState* s) {
 void Synthesizer_ComputeGlotWave(SynthesizerState* s, int16_t vGain) {
     float Oq = 0.30f + s->_openQuotient * 0.004f;
 
-    s->_Ne_fp	     = Synthesizer_MaxI32((int32_t)655360, Synthesizer_MinI32((int32_t)16056320, (int32_t)roundf(Oq * 16777216.0f)));
+    s->_Ne_fp	     = MaxI((int32_t)655360, MinI((int32_t)16056320, (int32_t)roundf(Oq * 16777216.0f)));
     s->_voiceGain_f = (vGain > 0) ? (vGain * 1140.0f) : 0.0f;
 }
 
@@ -530,8 +511,8 @@ static int16_t Synthesizer_AdjFormant(const SynthesizerState* s, int16_t pitch, 
           : formant == 2 ? -s->PharyngealAmt * 2 - (s->LipRounding * 3)
           : formant == 3 ? -s->LipRounding
                  : 0;
-    hz = Synthesizer_MaxI32(hz, (int32_t)50);
-    hz = Synthesizer_MinI32(hz, (int32_t)8000);
+    hz = MaxI(hz, (int32_t)50);
+    hz = MinI(hz, (int32_t)8000);
     return Frame_HzToPitch((int16_t)hz);
 }
 
@@ -574,7 +555,7 @@ void Synthesizer_Calc_Pole_Coefficients(const SynthesizerState* s, float* Acoeff
     float nyquist = s->_internalRate * 0.5f;
     if(hz >= nyquist * 0.85f) {
         hz	  = nyquist * 0.80f;
-        bandWidth = Synthesizer_MaxI16(bandWidth, (int16_t)2000);
+        bandWidth = (int16_t)MaxI(bandWidth, 2000);
     }
     float r = expf(-(float)M_PI * bandWidth / s->_internalRate);
     float w = 2.0f * (float)M_PI * hz / s->_internalRate;
@@ -599,7 +580,7 @@ void Synthesizer_Calc_Matched_Pole_Coefficients(const SynthesizerState* s, float
     double nyquist = s->_internalRate * 0.5;
     if(hz >= nyquist * 0.85) {
         hz	  = nyquist * 0.80;
-        bandWidth = Synthesizer_MaxI16(bandWidth, (int16_t)2000);
+        bandWidth = (int16_t)MaxI(bandWidth, 2000);
     }
     double bw = bandWidth, fs = s->_internalRate;
     // Poles: identical values to Calc_Pole_Coefficients (Klatt sign convention).
@@ -657,7 +638,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     s->_psDrive	  = frame.Drive / 100.0f;
     float pthR	  = frame.F0 > 0 && s->BasePitchHz > 0 ? (float)Frame_PitchToHz(frame.F0) / (float)s->BasePitchHz : 1.0f;
     float pth	  = 0.14f + 0.06f * pthR * pthR;
-    float excess	  = Synthesizer_MaxF(0.0f, (0.96f * s->_psDrive / pth - 1.0f) / 3.8f);
+    float excess	  = fmaxf(0.0f, (0.96f * s->_psDrive / pth - 1.0f) / 3.8f);
     float levelExcess = excess;
     // Effort scales pressure above threshold, 50 conversational and 0 unset. Loud adds 10 dB,
     // soft takes 4.5 dB off (Holmberg et al. 1988, Traunmuller and Eriksson 2000). Listeners judge
@@ -672,11 +653,11 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     // Faster closure at higher pressure lifts partials above 2 F0 against the fundamental. Shelf gain is 3x
     // the target since a third of it reaches the 1-5 kHz balance, 0.33 dB per dB of level, 0.44 for high
     // voices (Sundberg and Nordenberg 2006). Level is compensated so the shelf only redistributes energy.
-    float emphK	  = 1.0f + 0.33f * Synthesizer_MaxF(0.0f, Synthesizer_MinF(1.0f, (s->BasePitchHz - 110.0f) / 110.0f));
-    float emphDb	  = Synthesizer_MaxF(-12.0f, Synthesizer_MinF(12.0f, emphK * 29.0f * log10f(Synthesizer_MaxF(excess, 0.01f))));
+    float emphK	  = 1.0f + 0.33f * fmaxf(0.0f, fminf(1.0f, (s->BasePitchHz - 110.0f) / 110.0f));
+    float emphDb	  = fmaxf(-12.0f, fminf(12.0f, emphK * 29.0f * log10f(fmaxf(excess, 0.01f))));
     float dEmphG	  = (powf(10.0f, emphDb / 20.0f) - s->_emphG) / s->SampFrameLen;
     float dEmphComp	  = (powf(10.0f, -0.7f * emphDb / 20.0f) - s->_emphComp) / s->SampFrameLen;
-    float emphHz	  = frame.F0 > 0 ? Synthesizer_MaxF(150.0f, Synthesizer_MinF(600.0f, 2.0f * (float)Frame_PitchToHz(frame.F0))) : 300.0f;
+    float emphHz	  = frame.F0 > 0 ? fmaxf(150.0f, fminf(600.0f, 2.0f * (float)Frame_PitchToHz(frame.F0))) : 300.0f;
     float emphA	  = 1.0f - expf(-2.0f * (float)M_PI * emphHz / (float)s->_sampleRate);
     int32_t tVoiceAmp = (int32_t)(frame.Av * s->_speechVolume * 256.0f * powf(levelExcess, 1.45f));
     int32_t tFricAmp  = (int32_t)(frame.Af * s->_speechVolume * 4.0f * 256.0f);
@@ -779,8 +760,8 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             s->_idHpcRate = s->_sampleRate;
             // constant bin spacing and pole density in Hz, so the fit resolves the same detail at any rate
             double span = 0.5 * s->_sampleRate / IdentityProfiles_kMaxHz;
-            s->_idN	    = Synthesizer_MaxI32(2, (int)lround((kProfS - 1) * span) + 1);
-            s->_idP	    = Synthesizer_MaxI32(2, (int)lround(IdentityProfiles_kLpcOrder * span));
+            s->_idN	    = MaxI(2, (int)lround((kProfS - 1) * span) + 1);
+            s->_idP	    = MaxI(2, (int)lround(IdentityProfiles_kLpcOrder * span));
             Synthesizer_Assign(&s->_idTrig, (size_t)(4 * s->_idN));
             Synthesizer_Assign(&s->_idCorr, (size_t)(s->_idN));
             Synthesizer_Assign(&s->_idLm, (size_t)(s->_idN));
@@ -820,7 +801,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         for(int i = 0; i < kProfN; i += kStep) {
             float c = idProf[IdentityProfiles_kNumFeatures][i];
             for(int k = 0; k < IdentityProfiles_kNumFeatures; ++k) c += s->_idFeat[k] * idProf[k][i];
-            c      = Synthesizer_MinF(c, (float)idCap[i]) * IdentityProfiles_kDbStep;
+            c      = fminf(c, (float)idCap[i]) * IdentityProfiles_kDbStep;
             tab[i] = frame.Av > 0 ? c : 0.0f;
         }
         // profile grid spans 0 to kMaxHz, engine grid spans 0 to Nyquist
@@ -900,7 +881,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     int32_t dTilt	   = (tTilt - s->_tilt_q15) / s->SampFrameLen;
 
     // OQ/tilt bias  computed once in float before the hot loop.
-    float frameTiltBias	  = Synthesizer_MaxF(-0.8728125f, Synthesizer_MinF(0.8728125f, s->_voiceTiltBias));
+    float frameTiltBias	  = fmaxf(-0.8728125f, fminf(0.8728125f, s->_voiceTiltBias));
     int32_t frameTiltBias_q15 = (int32_t)(frameTiltBias * 32768.0f);
     // tilt values map to the source lowpass corner, fc = -Synthesizer_kTiltCornerScaleHz * ln(value),
     // converted per frame and interpolated per sample
@@ -927,8 +908,8 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         float f0Hz = (float)Frame_PitchToHz(frame.F0) + s->PitchOffsetHz;
         if(frame.F0 > 0 && f0Hz > Synthesizer_kPulseRefHz) {
             float oct = log2f(f0Hz / Synthesizer_kPulseRefHz);
-            closeK	  = Synthesizer_MaxF(0.25f, exp2f(-Synthesizer_kCloseShareRate * oct));
-            glotW	  = Synthesizer_MinF(0.5f, Synthesizer_kGlotTilt * exp2f(Synthesizer_kStepRate * oct));
+            closeK	  = fmaxf(0.25f, exp2f(-Synthesizer_kCloseShareRate * oct));
+            glotW	  = fminf(0.5f, Synthesizer_kGlotTilt * exp2f(Synthesizer_kStepRate * oct));
             oqGrow	  = (int32_t)(Synthesizer_kOqRate * oct * 16777216.0f);
         }
     }
@@ -948,7 +929,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         for(int k = 0; k < 5; ++k, gain *= Synthesizer_kBreathHighDecay) {
             float f = fz[k] + Synthesizer_kBreathHighShift;
             if(f >= 0.45f * fs) continue; // band would sit at/above Nyquist
-            float	    bw = Synthesizer_MaxF(Synthesizer_kBreathHighBwMin, bz[k] * Synthesizer_kBreathHighBwMul);
+            float	    bw = fmaxf(Synthesizer_kBreathHighBwMin, bz[k] * Synthesizer_kBreathHighBwMul);
             float	    w = 2.0f * (float)M_PI * f / fs, al = sinf(w) * bw / (2.0f * f), a0 = 1.0f + al;
             Synthesizer_BreathBand* h = &s->_breathBank[s->_breathBankN++];
             h->b0	      = al / a0;
@@ -1023,7 +1004,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
                      ? 25.0f * (float)(1 << ((frame.F0 & 0xF00) >> 8)) * powf(2.0f, (frame.F0 & 0xFF) / 256.0f)
                      : 0.0f;
             // pressure below the one the pitch was planned at lowers it, above raises it
-            float ref = Synthesizer_MaxF(0.05f, frame.DriveRef / 100.0f);
+            float ref = fmaxf(0.05f, frame.DriveRef / 100.0f);
             s->_f0FrameHz *= 1.0f - 0.35f * (1.0f - s->_psDrive / ref);
         }
         float f0Hz = s->_f0FrameHz;
@@ -1083,13 +1064,13 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
                     {
                         float f0Now = s->_glotPhaseInc * (float)s->_sampleRate / (float)(1 << 24);
                         s->_f0Ref	    = s->_f0Ref <= 0.0f ? f0Now : 0.995f * s->_f0Ref + 0.005f * f0Now;
-                        float r	    = f0Now / Synthesizer_MaxF(1.0f, s->_f0Ref);
-                        float ratio = (0.14f + 0.06f * r * r) / 0.96f / Synthesizer_MaxF(0.05f, s->_psDrive);
-                        float st    = Synthesizer_MaxF(0.0f, Synthesizer_MinF(1.0f, (ratio - 0.40f) / 0.35f));
+                        float r	    = f0Now / fmaxf(1.0f, s->_f0Ref);
+                        float ratio = (0.14f + 0.06f * r * r) / 0.96f / fmaxf(0.05f, s->_psDrive);
+                        float st    = fmaxf(0.0f, fminf(1.0f, (ratio - 0.40f) / 0.35f));
                         float c	    = 0.3f + 0.4f * st;
                         float e1 = (Synthesizer_NextNoise(s) - 128) / 74.0f, e2 = (Synthesizer_NextNoise(s) - 128) / 74.0f;
-                        s->_instT	 = Synthesizer_MaxF(-0.4f, Synthesizer_MinF(0.4f, -c * s->_instT + 0.15f * st * e1));
-                        s->_instA	 = Synthesizer_MaxF(-0.6f, Synthesizer_MinF(0.6f, -c * s->_instA + 0.15f * st * e2));
+                        s->_instT	 = fmaxf(-0.4f, fminf(0.4f, -c * s->_instT + 0.15f * st * e1));
+                        s->_instA	 = fmaxf(-0.6f, fminf(0.6f, -c * s->_instA + 0.15f * st * e2));
                         s->_instMul = 1.0f / (1.0f + s->_instT);
                         s->_shimmerScale *= 1.0f + s->_instA;
                     }
@@ -1099,16 +1080,15 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
                     }
                     if(s->FryAmount > 0 && (Synthesizer_NextNoise(s) & 0xFF) < s->FryAmount) {
                         int32_t period	 = s->_glotPhaseInc > 0
-                                       ? Synthesizer_MinI32((1 << 24) / s->_glotPhaseInc, (int32_t)1500)
+                                       ? MinI((1 << 24) / s->_glotPhaseInc, (int32_t)1500)
                                        : (int32_t)200;
                         s->_fryStallSamples = (Synthesizer_NextNoise(s) * period) >> 8;
                         if(s->_fryStallSamples > 0) s->_glotPhase = 0;
                     }
                 }
 
-                float	fryFactor = (s->FryAmount > 0) ? Synthesizer_MaxF(0.05f, 1.0f - s->FryAmount * 0.003f) : 1.0f;
-                int32_t effNe	  = Synthesizer_MinI32((int32_t)((s->_Ne_fp + oqGrow) * fryFactor), (int32_t)15000000);
-
+                float	fryFactor = (s->FryAmount > 0) ? fmaxf(0.05f, 1.0f - s->FryAmount * 0.003f) : 1.0f;
+                int32_t effNe	  = MinI((int32_t)((s->_Ne_fp + oqGrow) * fryFactor), (int32_t)15000000);
 
                 int32_t phi = (int32_t)s->_glotPhase;
                 glotSample  = Synthesizer_GlotPulseBL(phi, effNe, s->_glotPhaseInc, closeK, glotW) * s->_voiceGain_f;
@@ -1135,7 +1115,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
 
                 // Cycle-synchronous breathiness.
                 if(s->BreathAmt > 0) {
-                    float openness = Synthesizer_MaxF(0.0f, glotSample);
+                    float openness = fmaxf(0.0f, glotSample);
                     float n	       = (float)(Synthesizer_NextNoise(s) - 128);
                     float tilted   = n - Synthesizer_kBreathTilt * s->_breathPrev;
                     s->_breathPrev    = n;
@@ -1151,7 +1131,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
                         s->_idNoiseZ[q][1] = s->_idNoiseB[2] * y - s->_idNoiseB[4] * o;
                         y		= o;
                     }
-                    cascadeInF += y * Synthesizer_MaxF(0.0f, glotSample) * (voiceAmpTrem_q8 / 256.0f) * 0.0002f * s->_noiseScale / 8192.0f;
+                    cascadeInF += y * fmaxf(0.0f, glotSample) * (voiceAmpTrem_q8 / 256.0f) * 0.0002f * s->_noiseScale / 8192.0f;
                 }
             } else {
                 if(s->_breathGain > 0)

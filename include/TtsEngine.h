@@ -61,7 +61,7 @@ typedef struct TtsEngineState {
 } TtsEngineState;
 
 void TtsEngine_Init(TtsEngineState* s, const VoiceData* voice, const uint8_t* dictData, size_t dictSize,
-		    Phonemizer_SymbolFn symbols, int32_t sampleRate);
+		    int32_t sampleRate);
 void TtsEngine_Free(TtsEngineState* s);
 
 void TtsEngine_SetVoice(TtsEngineState* s, const VoiceData* voice);

@@ -1,4 +1,5 @@
 #include "../include/AudioProcessor.h"
+#include "../include/Frame.h"
 #include "../include/stb_ds.h"
 
 #include <math.h>
@@ -42,15 +43,7 @@
 
 typedef enum AudioProcessor_Manner { AudioProcessor_kVoicedStop, AudioProcessor_kVoicelessStop, AudioProcessor_kVoicedFric, AudioProcessor_kVoicelessFric, AudioProcessor_kFlap, AudioProcessor_kVoicedAffricate, AudioProcessor_kVoicelessAffricate, AudioProcessor_kNasal, AudioProcessor_kLiquid, AudioProcessor_kGlide, AudioProcessor_kNoManner } AudioProcessor_Manner;
 
-// std::min and std::max order
-static inline int32_t AudioProcessor_MinI32(int32_t a, int32_t b) {
-    return (b < a) ? b : a;
-}
-static inline int32_t AudioProcessor_MaxI32(int32_t a, int32_t b) {
-    return (a < b) ? b : a;
-}
-
-// std::vector assign, resize and copy on stb_ds arrays
+// fills a with n copies of v
 #define AudioProcessor_Assign(a, n, v)                         \
     do {                                                       \
         arrsetlen((a), (n));                                   \
@@ -58,7 +51,7 @@ static inline int32_t AudioProcessor_MaxI32(int32_t a, int32_t b) {
             (a)[assignI] = (v);                                \
         }                                                      \
     } while(0)
-// moves the array into dst resized to n, new slots zeroed like std::vector::resize
+// moves the array into dst resized to n, new slots zeroed
 #define AudioProcessor_Move(dst, a, n)                                                \
     do {                                                                              \
         size_t moveOld = arrlenu(a);                                                  \
@@ -74,7 +67,6 @@ static void AudioProcessor_InitFromVoice(AudioProcessorState* s, const VoiceData
 static void AudioProcessor_ClearBuffers(AudioProcessorState* s, int32_t tokenCount);
 static void AudioProcessor_InitRateParams(AudioProcessorState* s);
 static void AudioProcessor_InitPitchParams(AudioProcessorState* s);
-static int16_t AudioProcessor_HzToPitch(int16_t hz);
 static void AudioProcessor_BuildClausePlan(AudioProcessorState* s, ClausePlan* out);
 static int16_t AudioProcessor_GetPhon2(AudioProcessorState* s, int32_t i);
 static int64_t AudioProcessor_GetCtrl2(AudioProcessorState* s, int32_t i);
@@ -323,7 +315,7 @@ static void AudioProcessor_InitFromVoice(AudioProcessorState* s, const VoiceData
     int64_t vf	   = ((int64_t)vd->VibratoFreqRaw << 16) / 10;
     s->_vibratoFreq	   = (vf * 256) / 200;
     s->_vpIntonation	   = ((int64_t)vd->Intonation << 16) / 100;
-    s->_voiceNaturalPitch = AudioProcessor_HzToPitch(vd->PitchHz);
+    s->_voiceNaturalPitch = Frame_HzToPitch(vd->PitchHz);
     s->_vocalConfidence   = vd->VocalConfidence;
 
     s->_vpFujiPhraseAmp	     = vd->FujisakiPhraseAmpQ16;
@@ -450,47 +442,6 @@ static void AudioProcessor_InitPitchParams(AudioProcessorState* s) {
     s->_pitchClauseStartTime = (int16_t)(10 / AudioProcessor_kFrameTime);
 }
 
-static int16_t AudioProcessor_HzToPitch(int16_t hz) {
-    const int32_t ratioK = 2621;
-    if(hz <= 0) {
-        return 0;
-    }
-    int64_t freq, fk;
-    if(hz < 50) {
-        freq = hz << 4;
-        fk   = 0x000;
-    } else if(hz < 100) {
-        freq = hz << 3;
-        fk   = 0x100;
-    } else if(hz < 200) {
-        freq = hz << 2;
-        fk   = 0x200;
-    } else if(hz < 400) {
-        freq = hz << 1;
-        fk   = 0x300;
-    } else if(hz < 800) {
-        freq = hz;
-        fk   = 0x400;
-    } else if(hz < 1600) {
-        freq = hz >> 1;
-        fk   = 0x500;
-    } else if(hz < 3200) {
-        freq = hz >> 2;
-        fk   = 0x600;
-    } else {
-        freq = hz >> 3;
-        fk   = 0x700;
-    }
-    int64_t ratio = ((freq - 400) * ratioK) >> 11;
-    if(ratio < 0) {
-        ratio = 0;
-    }
-    if(ratio >= (int64_t)Tables_kLogarithmBase2TableLength) {
-        ratio = (int64_t)Tables_kLogarithmBase2TableLength - 1;
-    }
-    return (int16_t)(Tables_LogarithmBase2Table[ratio] + fk);
-}
-
 // Snapshots computed buffers and PitchState into a ClausePlan for minimal allocation replay.
 static void AudioProcessor_BuildClausePlan(AudioProcessorState* s, ClausePlan* out) {
     int32_t count = s->_phonBuf2InIndex + 1; // +1 for lookahead SIL slot
@@ -574,7 +525,7 @@ static void AudioProcessor_BuildClausePlan(AudioProcessorState* s, ClausePlan* o
 // Untimed slots add their frame time to writtenMs themselves.
 static int32_t AudioProcessor_TimedFrames(int32_t* writtenMs, int32_t frames, int32_t ms) {
     *writtenMs += ms;
-    return AudioProcessor_MaxI32(1, (*writtenMs + AudioProcessor_kFrameTime / 2) / AudioProcessor_kFrameTime - frames);
+    return MaxI(1, (*writtenMs + AudioProcessor_kFrameTime / 2) / AudioProcessor_kFrameTime - frames);
 }
 
 // ProcessSinging  zero-large-buffer path for singing segments.
@@ -722,7 +673,7 @@ void AudioProcessor_ProcessSinging(AudioProcessorState* s, const PhonemeToken* t
 
     // Pitch buffer: empty  PitchInterpolator's singing branch uses only
     // UserNote / portamento state and never reads pitch events.
-    // Pass a one-entry sentinel vector so the PitchBufTime[index] access
+    // Pass a one-entry sentinel array so the PitchBufTime[index] access
     // inside the collect-loop remains in bounds even if PitchBufInIndex were
     // erroneously non-zero.
 
@@ -1531,7 +1482,7 @@ static double AudioProcessor_EnglishDurationMs(AudioProcessorState* s, int32_t i
         const int32_t stress = AudioProcessor_StressOf(AudioProcessor_GetCtrl2(s, i));
         const int32_t sum    = Tables_VowelDuration[AudioProcessor_GetPhon2(s, i)][wordType][stress] +
                     Tables_VowelDurationStress[wordType][stress][vowels == 1 ? 1 : 0] + Tables_VowelDurationBefore[before] +
-                    Tables_VowelDurationSyllable[AudioProcessor_MinI32(after, (int32_t)2)][closed ? 1 : 0] + Tables_VowelDurationAfter[phrase][follow];
+                    Tables_VowelDurationSyllable[MinI(after, (int32_t)2)][closed ? 1 : 0] + Tables_VowelDurationAfter[phrase][follow];
         return exp(Tables_kVowelDurationBase + sum * 0.01);
     }
 
@@ -1640,7 +1591,7 @@ static void AudioProcessor_ModDuration(AudioProcessorState* s) {
                 targetMs = (int32_t)((targetMs * AudioProcessor_kMora_Speech_Rate) / s->_speechRate);
             }
             int32_t d  = targetMs / AudioProcessor_kFrameTime;
-            s->_durBuf[i] = AudioProcessor_MaxI32(d, (int32_t)1);
+            s->_durBuf[i] = MaxI(d, (int32_t)1);
             continue;
         }
 
@@ -1648,7 +1599,7 @@ static void AudioProcessor_ModDuration(AudioProcessorState* s) {
         if(curPhon == _SIL_ && (curCtrl & kSingingDuration) == 0) {
             int32_t tempS	= (int32_t)((curCtrl & kSilenceTypeField) >> kSilenceTypeShift);
             int32_t durHold = tempS != 0
-                          ? Tables_BoundaryDurationTable[AudioProcessor_MinI32(tempS, (int32_t)Tables_kBoundaryDurationTableLength - 1)]
+                          ? Tables_BoundaryDurationTable[MinI(tempS, (int32_t)Tables_kBoundaryDurationTableLength - 1)]
                           : 200;
 
             if(tempS == kBND_Pause && (s->_phonCtrlBuf2[i - 1] & kSpanishWord) != 0) {
@@ -1670,7 +1621,7 @@ static void AudioProcessor_ModDuration(AudioProcessorState* s) {
                 if(curPhon != _SIL_ && d < 8 / AudioProcessor_kFrameTime) {
                     d = 8 / AudioProcessor_kFrameTime;
                 }
-                s->_durBuf[i] = AudioProcessor_MaxI32(d, (int32_t)1);
+                s->_durBuf[i] = MaxI(d, (int32_t)1);
                 continue;
             }
         }
@@ -1743,7 +1694,7 @@ static void AudioProcessor_ModDuration(AudioProcessorState* s) {
             if((curFlags & kSonorConsonF) != 0 && d < AudioProcessor_kMinSonorantFrames) {
                 d = AudioProcessor_kMinSonorantFrames;
             }
-            s->_durBuf[i] = AudioProcessor_MaxI32(d, (int32_t)1);
+            s->_durBuf[i] = MaxI(d, (int32_t)1);
         }
     }
 
@@ -1778,7 +1729,7 @@ static void AudioProcessor_Rescale(AudioProcessorState* s, bool pauses, int32_t 
         }
         seen += s->_durBuf[i];
         int32_t want = (int32_t)(((int64_t)seen * target) / source);
-        s->_durBuf[i]   = AudioProcessor_MaxI32(want - done, (int32_t)1);
+        s->_durBuf[i]   = MaxI(want - done, (int32_t)1);
         done	     = want;
     }
 }
@@ -2219,7 +2170,7 @@ static void AudioProcessor_StorePitchEvent(AudioProcessorState* s, int16_t ampli
     s->_pitchBufTime[s->_pitchBufInIndex] = (int16_t)relTime;
     s->_lastEventTime += relTime;
     s->_pitchBufFreq[s->_pitchBufInIndex]	    = amplitude;
-    s->_pitchBufDuration[s->_pitchBufInIndex] = (int16_t)AudioProcessor_MinI32(duration, (int32_t)INT16_MAX);
+    s->_pitchBufDuration[s->_pitchBufInIndex] = (int16_t)MinI(duration, (int32_t)INT16_MAX);
     s->_pitchBufFlags[s->_pitchBufInIndex]    = flags;
     if(s->_pitchBufInIndex < s->_pitchBufLimit) {
         s->_pitchBufInIndex++;
@@ -2255,7 +2206,7 @@ static void AudioProcessor_StretchLastWordForTilde(AudioProcessorState* s) {
     }
 
     for(int32_t i = start; i <= end; i++) {
-        s->_durBuf[i] = AudioProcessor_MaxI32((int32_t)1, (s->_durBuf[i] * pct + 50) / 100);
+        s->_durBuf[i] = MaxI((int32_t)1, (s->_durBuf[i] * pct + 50) / 100);
     }
 }
 

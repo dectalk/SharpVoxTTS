@@ -15,7 +15,6 @@
 #include <vector>
 
 #include "../../include/AssetArchive.h"
-#include "../../include/LibraryData.h"
 #include "../../include/TtsEngine.h"
 #include "../../include/VoicePresets.h"
 #include "../../include/JapaneseTokenizer.h"
@@ -370,7 +369,7 @@ int main(int argc, char* argv[]) {
 
     Asset dict = Asset_Find("english.dict");
     TtsEngineState* engine = new TtsEngineState;
-    TtsEngine_Init(engine, &voice, dict.data, dict.size, LibraryData_FindSymbol, sampleRate);
+    TtsEngine_Init(engine, &voice, dict.data, dict.size, sampleRate);
 
     // Moonbase: the engine runs at 11025 Hz, every chunk is repeated 4x to 44100 Hz before the sink
     struct MoonCtx { void (*sink)(const int16_t*, int32_t, void*); void* ctx; std::vector<int16_t> buf; };

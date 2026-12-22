@@ -1,7 +1,6 @@
 #include "sharpvox_wrapper.h"
 #include "TtsEngine.h"
 #include "AssetArchive.h"
-#include "LibraryData.h"
 #include "VoicePresets.h"
 #include <cstring>
 #include <memory>
@@ -18,7 +17,7 @@ void sharpvox_init(void) {
     VoiceData_Init(&voice);
     Asset dict = Asset_Find("english.dict");
     s_engine.reset(new TtsEngineState);
-    TtsEngine_Init(s_engine.get(), &voice, dict.data, dict.size, LibraryData_FindSymbol, 22050);
+    TtsEngine_Init(s_engine.get(), &voice, dict.data, dict.size, 22050);
 }
 
 namespace {

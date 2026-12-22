@@ -1,4 +1,5 @@
 #include "../include/PitchInterpolator.h"
+#include "../include/Frame.h"
 #include "../include/Tables.h"
 #include "../include/stb_ds.h"
 
@@ -41,20 +42,6 @@ static const double PitchInterpolator_kPitchUnitsPerNeper = 369.3246;
 static const double PitchInterpolator_kUnitsPerSemitone = 256.0 / 12.0 / 1.2; // range 120 gives table size
 #define PitchInterpolator_kPullLead    ((int32_t)3)			      // frames the output smoother lags
 #define PitchInterpolator_kCommandLead ((int32_t)9)			      // smoother plus level filter
-
-// std::max and std::min order, so NaN handling matches
-static inline double PitchInterpolator_MaxD(double a, double b) {
-    return (a < b) ? b : a;
-}
-static inline double PitchInterpolator_MinD(double a, double b) {
-    return (b < a) ? b : a;
-}
-static inline int32_t PitchInterpolator_MaxI32(int32_t a, int32_t b) {
-    return (a < b) ? b : a;
-}
-static inline int32_t PitchInterpolator_MinI32(int32_t a, int32_t b) {
-    return (b < a) ? b : a;
-}
 
 // stb_ds array of n zeroed int32
 static void PitchInterpolator_AssignI32(int32_t** a, size_t n) {
@@ -136,7 +123,7 @@ void PitchInterpolator_Init(PitchInterpolatorState* s, const ClausePlan* plan) {
     s->_moraFallPitch  = 0;
 
     // clauses after a comma sit lower carrying declination across the sentence instead of recentering each clause on the same mean
-    s->_clauseLevel = PitchInterpolator_kContinuationClauseLevel * PitchInterpolator_MinI32((int32_t)ps->ClauseInSentence, 2);
+    s->_clauseLevel = PitchInterpolator_kContinuationClauseLevel * MinI((int32_t)ps->ClauseInSentence, 2);
 
     FujisakiPitchModel_Reset(&s->_fuji);
     s->_punctSmooth	= 0;
@@ -177,47 +164,6 @@ int16_t PitchInterpolator_Step(PitchInterpolatorState* s) {
     return (int16_t)s->_controlF0;
 }
 
-static int32_t PitchInterpolator_HzToPitch(int32_t hz) {
-    if(hz <= 0) {
-        return 0;
-    }
-    int32_t freq, fk;
-    if(hz < 50) {
-        freq = hz << 4;
-        fk   = 0x000;
-    } else if(hz < 100) {
-        freq = hz << 3;
-        fk   = 0x100;
-    } else if(hz < 200) {
-        freq = hz << 2;
-        fk   = 0x200;
-    } else if(hz < 400) {
-        freq = hz << 1;
-        fk   = 0x300;
-    } else if(hz < 800) {
-        freq = hz;
-        fk   = 0x400;
-    } else if(hz < 1600) {
-        freq = hz >> 1;
-        fk   = 0x500;
-    } else if(hz < 3200) {
-        freq = hz >> 2;
-        fk   = 0x600;
-    } else {
-        freq = hz >> 3;
-        fk   = 0x700;
-    }
-
-    int32_t ratio = ((freq - 400) * 2621) >> 11;
-    if(ratio < 0) {
-        ratio = 0;
-    }
-    if(ratio >= Tables_kLogarithmBase2TableLength) {
-        ratio = Tables_kLogarithmBase2TableLength - 1;
-    }
-    return Tables_LogarithmBase2Table[ratio] + fk;
-}
-
 static int16_t PitchInterpolator_GetPhon(const PitchInterpolatorState* s, int32_t index) {
     if(index >= 0 && index < s->_plan->PhonBufInIndex) {
         return s->_plan->PhonBuf[index];
@@ -248,7 +194,7 @@ static void PitchInterpolator_LockVibrato(PitchInterpolatorState* s, int32_t pho
         frames += s->_plan->DurBuf[k++];
     } while(k < s->_plan->PhonBufInIndex && PitchInterpolator_GetNote(s, k) == 0 && PitchInterpolator_GetPhon(s, k) != _SIL_);
     int16_t next = PitchInterpolator_GetNote(s, k);
-    int32_t dir	 = pitch >= s->_vpBaselinePitch ? 1 : -1, out = next > 0 ? PitchInterpolator_HzToPitch(next) - pitch : 0;
+    int32_t dir	 = pitch >= s->_vpBaselinePitch ? 1 : -1, out = next > 0 ? Frame_HzToPitch(next) - pitch : 0;
 
     // half a turn more when the melody turns back
     double base = (double)s->_vibratoFreq, fastest = 8.7 * 0.005 * 16777216.0, cycles = (out * dir < 0 ? 125.0 : 305.0) / 360.0;
@@ -282,7 +228,7 @@ void PitchInterpolator_DoNote(PitchInterpolatorState* s, int32_t phonIndex) {
     if(note != 0 && (ctrl & kSilenceDuration) == 0) {
         if((ctrl & kSingingPhon) != 0) {
             if(note < 0) {
-                int32_t targetPitch = PitchInterpolator_HzToPitch(-note);
+                int32_t targetPitch = Frame_HzToPitch(-note);
                 int32_t curPitch    = (int32_t)(s->_portamentoAccum >> 16);
                 int32_t frames	    = (phonIndex < (int32_t)arrlenu(plan->DurBuf)) ? plan->DurBuf[phonIndex] : 1;
                 if(frames < 1) {
@@ -294,7 +240,7 @@ void PitchInterpolator_DoNote(PitchInterpolatorState* s, int32_t phonIndex) {
                 s->_newPortaTarget = true;
                 s->_hzGlide	   = true;
             } else {
-                int32_t targetPitch   = PitchInterpolator_HzToPitch(note);
+                int32_t targetPitch   = Frame_HzToPitch(note);
                 PitchInterpolator_LockVibrato(s, phonIndex, targetPitch);
                 s->_vpBaselinePitch   = targetPitch;
                 s->_portamentoStep    = 0;
@@ -384,8 +330,8 @@ static int32_t PitchInterpolator_ComputeIntonationOffset(PitchInterpolatorState*
     int16_t punct   = s->_plan->EndPunctuation;
     if(s->_moraFallPitch != 0 && (punct == 0 || punct == _Period_) && s->_lastVowelDur > 0 && s->_clauseFrame >= s->_lastVowelStartFrame) {
         // fall completes at 80% of span then holds
-        int32_t span = PitchInterpolator_MaxI32(1, s->_lastVowelDur * 80 / 100);
-        int32_t frac = PitchInterpolator_MinI32(65536, ((s->_clauseFrame - s->_lastVowelStartFrame) << 16) / span);
+        int32_t span = MaxI(1, s->_lastVowelDur * 80 / 100);
+        int32_t frac = MinI(65536, ((s->_clauseFrame - s->_lastVowelStartFrame) << 16) / span);
         shaping	     = ((s->_moraFallPitch * frac) >> 16) / 2; // Japanese sentence ends fall about half as far
     }
 
@@ -568,7 +514,7 @@ static void PitchInterpolator_BuildCommands(PitchInterpolatorState* s, const dou
             }
             // effort widens accent range, loud speech swings further and soft speech flattens
             int32_t eff = v->phon < (int32_t)arrlenu(plan->EffortBuf) && plan->EffortBuf[v->phon] != 0 ? plan->EffortBuf[v->phon] : 50;
-            size *= PitchInterpolator_MaxD(0.5, 1.0 + PitchInterpolator_kEffortAccentRange * (eff - 50) / 50.0);
+            size *= fmax(0.5, 1.0 + PitchInterpolator_kEffortAccentRange * (eff - 50) / 50.0);
             rule.onset = PitchInterpolator_kFunction[1].onset + size * (rule.onset - PitchInterpolator_kFunction[1].onset);
             rule.end   = PitchInterpolator_kFunction[1].end + size * (rule.end - PitchInterpolator_kFunction[1].end);
             accented   = v->word;
@@ -576,7 +522,7 @@ static void PitchInterpolator_BuildCommands(PitchInterpolatorState* s, const dou
         } else {
             rule = accented == v->word ? PitchInterpolator_kAfterAccent[zone] : PitchInterpolator_kBeforeAccent[zone];
             if(accented == v->word && inWord + 1 == syllables[v->word]) {
-                PitchInterpolator_AddRule(&rule, &PitchInterpolator_kWordEnd[PitchInterpolator_MinI32(syllables[v->word], 4) - 2], 1.0);
+                PitchInterpolator_AddRule(&rule, &PitchInterpolator_kWordEnd[MinI(syllables[v->word], 4) - 2], 1.0);
             }
         }
         int32_t	 before	     = v->phon > 0 ? PitchInterpolator_GetPhon(s, v->phon - 1) : (int16_t)_SIL_;
@@ -611,7 +557,7 @@ static void PitchInterpolator_BuildCommands(PitchInterpolatorState* s, const dou
             PitchInterpolator_AddRule(&rule, &PitchInterpolator_kOpening[n], 1.0);
         }
         if(opening && (n == 1 || n == 2)) {
-            PitchInterpolator_AddRule(&rule, &PitchInterpolator_kLongOpening, PitchInterpolator_MaxD(-1.0, PitchInterpolator_MinD(1.0, ((double)numVowels - 10.0) / 8.0)));
+            PitchInterpolator_AddRule(&rule, &PitchInterpolator_kLongOpening, fmax(-1.0, fmin(1.0, ((double)numVowels - 10.0) / 8.0)));
         }
         bool   isFinal = n + 1 == numVowels;
         double fall    = isFinal && !question && punct != _Comma_ ? s->_finalFallScale : 0.0; // boundary rise takes over
@@ -653,9 +599,9 @@ static void PitchInterpolator_BuildCommands(PitchInterpolatorState* s, const dou
                 stop = s->_phonStartFrame[v->phon + 2];
             }
             double  ms	 = (double)(stop - from) * PitchInterpolator_kFrameTime;
-            double  arch = PitchInterpolator_MinD(PitchInterpolator_kArchMax, PitchInterpolator_kArchBase + PitchInterpolator_kArchPerMs * ms);
+            double  arch = fmin(PitchInterpolator_kArchMax, PitchInterpolator_kArchBase + PitchInterpolator_kArchPerMs * ms);
             int32_t peak = from + (int32_t)((stop - from) * PitchInterpolator_kArchPeak);
-            double  t	 = PitchInterpolator_MaxD(0.0, PitchInterpolator_MinD(1.0, (double)(peak - from - inset) / PitchInterpolator_MaxI32(1, to - from - 2 * inset)));
+            double  t	 = fmax(0.0, fmin(1.0, (double)(peak - from - inset) / MaxI(1, to - from - 2 * inset)));
             PitchInterpolator_PushPoint(&s->_pulls, peak, pull.onset + t * (pull.end - pull.onset) + arch);
         }
     }
@@ -763,7 +709,7 @@ static void PitchInterpolator_BuildFujiProsody(PitchInterpolatorState* s) {
         }
         s->_lastVowelDur = plan->DurBuf[lastVowelIdx];
         if((PitchInterpolator_GetPhonCtrl(s, lastVowelIdx) & kJapaneseMora) != 0) {
-            s->_moraFallPitch = (int32_t)(log(1.0 - PitchInterpolator_MinD(0.99, plan->Pitch.FujisakiFinalDropPct / 100.0)) * PitchInterpolator_kPitchUnitsPerNeper);
+            s->_moraFallPitch = (int32_t)(log(1.0 - fmin(0.99, plan->Pitch.FujisakiFinalDropPct / 100.0)) * PitchInterpolator_kPitchUnitsPerNeper);
         }
         // stretch the fall to the end of the last voiced phone
         for(int32_t i = n - 1; i > lastVowelIdx; --i) {
