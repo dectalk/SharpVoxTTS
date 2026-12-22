@@ -95,19 +95,12 @@ typedef struct AudioProcessorState {
     // Voice params, set from VoiceData
     int16_t _speechRate;
     int64_t _vpPitchRange; // 16.16 fixed
-    int64_t _vpStressGain; // 16.16 fixed
-    int16_t _vpRiseAmt;
-    int32_t _vpAssertiveness; // 16.16 fixed
     int16_t _vpBaselineFall;
-    int16_t _stressDurTime; // frames (already >>1 from raw)
     int64_t _vibratoDepth1;
     int64_t _vibratoDepth2;
     int64_t _vibratoFreq;
     int64_t _vpIntonation;
     int16_t _voiceNaturalPitch;
-    int16_t _vpUptalkAmt;
-    int16_t _vpBreakStrength;
-    int16_t _vpEmphasisBoost;
     int32_t _vocalConfidence;
 
     // Fujisaki intonation model knobs (from VoiceData)
@@ -135,7 +128,6 @@ typedef struct AudioProcessorState {
     // Rate params
     int64_t _rateRatio;
     int64_t _rateRatioLowGain;
-    int16_t _stressDuration;
 
     // Pitch params
     int16_t _vpBaselinePitch;
@@ -158,8 +150,6 @@ typedef struct AudioProcessorState {
 void AudioProcessor_Init(AudioProcessorState* s, const VoiceData* voice);
 // Releases the working buffers, the state needs Init before reuse
 void AudioProcessor_Free(AudioProcessorState* s);
-// Deep copy, dst must not hold buffers of its own
-void AudioProcessor_Copy(AudioProcessorState* dst, const AudioProcessorState* src);
 
 // Full pipeline: text phonemes  ClausePlan.
 // out must be empty (ClausePlan_Init), the caller frees it with ClausePlan_Free.

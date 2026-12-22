@@ -27,7 +27,6 @@ bool JapaneseTokenizer_AttachesLeft(const JapaneseWord* w);
 
 // Splits Japanese text into the cheapest word sequence (Kudo et al. 2004, Nagata 1994).
 bool JapaneseTokenizer_Init(void);
-void JapaneseTokenizer_Shutdown(void);
 bool JapaneseTokenizer_IsAvailable(void);
 // Returns an stb_ds array, release it with JapaneseTokenizer_FreeWords.
 JapaneseWord* JapaneseTokenizer_Tokenize(const char* text, size_t len);

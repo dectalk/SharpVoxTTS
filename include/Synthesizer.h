@@ -54,7 +54,6 @@ typedef struct Synthesizer_BreathBand {
 typedef struct SynthesizerState {
 	int32_t SampFrameLen;
 
-	int16_t VoiceChorus;
 	int16_t Jitter;
 	int16_t Shimmer;
 	int16_t Diplophonia;
@@ -69,8 +68,6 @@ typedef struct SynthesizerState {
 	int16_t PharyngealAmt;
 	int16_t LipRounding;
 
-	int16_t OQStressLink;
-	int16_t OQF0Link;
 	float	BasePitchHz;
 
 	int32_t _sampleRate;
@@ -177,15 +174,11 @@ typedef struct SynthesizerState {
 	int32_t _glotPhase;
 	int32_t _glotPhaseInc;
 	float	_f0PrevHz, _f0FrameHz;
-	int32_t _chorusPhase;
-	int32_t _chorusPhaseInc;
 	// Inline polynomial parameters (replace lookup tables, eliminates staircase quantization).
 	int32_t _Ne_fp; // open-phase end in 24-bit phase units
-	int32_t _chorusNe_fp;
 	float	_voiceGain_f; // vGain * 288.0f (matches float synth _lfGain)
 
 	// Precomputed (1<<24)/sampleRate in Q4 for integer glotPhaseInc calculation.
-	int32_t _phaseIncPerHz_q4;
 
 	//  Source perturbation (updated at glottal cycle boundary)
 	float	_shimmerScale;
@@ -257,12 +250,8 @@ typedef struct SynthesizerState {
 void Synthesizer_Init(SynthesizerState* s, int32_t sampleRate);
 // Releases the identity buffers, the state needs Init before reuse
 void Synthesizer_Free(SynthesizerState* s);
-// Deep copy, dst must not own buffers (fresh or freed)
-void Synthesizer_Copy(SynthesizerState* dst, const SynthesizerState* src);
 
-int32_t Synthesizer_SampleRate(const SynthesizerState* s);
-int16_t Synthesizer_OpenQuotient_get(const SynthesizerState* s);
-void	Synthesizer_OpenQuotient_set(SynthesizerState* s, int16_t value);
+void Synthesizer_OpenQuotient_set(SynthesizerState* s, int16_t value);
 
 void Synthesizer_SetVoice(SynthesizerState* s, int16_t nGain, bool bit16,
 			  int16_t f4_Freq, int16_t f4_BW,

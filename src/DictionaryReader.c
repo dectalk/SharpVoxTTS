@@ -300,23 +300,3 @@ int32_t DictionaryReader_Search(const DictionaryReaderState* s, const char* word
 	return 0;
 }
 
-void DictionaryReader_EnumerateAll(const DictionaryReaderState* s, DictionaryReader_EntryFn fn, void* user) {
-	DictionaryReader_Cursor	 cur;
-	DictionaryReader_Cursor* c = &cur;
-	uint8_t			 phons[DictionaryReader_kMaxPhons];
-	uint32_t		 left = (uint32_t)s->_wordCount;
-	for(uint32_t block = 0; block < s->_blockCount; block++) {
-		DictionaryReader_OpenBlock(s, c, block);
-		for(uint32_t i = 0; i < s->_blockSize && left > 0; i++, left--) {
-			if(!DictionaryReader_DecodeKey(s, c) || !DictionaryReader_DecodePron(s, c)) {
-				return;
-			}
-			int32_t n = DictionaryReader_ExpandPron(c, phons);
-			fn(user, (const char*)c->key, c->keyLen, phons, n);
-		}
-	}
-}
-
-int32_t DictionaryReader_WordCount(const DictionaryReaderState* s) {
-	return s->_wordCount;
-}

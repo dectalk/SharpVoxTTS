@@ -14,10 +14,6 @@ extern "C" {
 // result is empty.
 char* JapaneseNumbers_ReplaceNumbers(const char* text, size_t length);
 
-// Read one number as Japanese kana. Returns an stb_ds dynamic char array,
-// or NULL when the number is NULL, empty, or invalid, or the result is empty.
-char* JapaneseNumbers_ToKana(const char* number, size_t length);
-
 #ifdef __cplusplus
 }
 #endif

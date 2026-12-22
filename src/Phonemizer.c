@@ -202,16 +202,12 @@ static uint8_t* Phonemizer_WordToPhonStream(PhonemizerState* s, const char* uppe
 	uint8_t* phons	  = NULL;
 	Phonemizer_AppendBytes(&phons, found, foundLen > 0 ? (size_t)foundLen : 0);
 	arrfree(lookupWord);
-	if(arrlen(phons) > 0) {
-		s->StatDict++;
-	}
 
 	// flite LTS model when the dictionary has no entry
-	if(arrlen(phons) == 0 && LetterToSoundFlite_Enabled()) {
+	if(arrlen(phons) == 0) {
 		uint8_t* fliteStress = NULL;
 		uint8_t* flitePhons  = NULL;
 		if(LetterToSoundFlite_Convert(upperWord, n, &flitePhons, &fliteStress)) {
-			s->StatLts++;
 			// Splice OP_STRESS1 before each primary vowel, like dict output.
 			for(size_t i = 0; i < arrlenu(flitePhons); i++) {
 				if(i < arrlenu(fliteStress) && fliteStress[i] == 1) {
@@ -542,77 +538,61 @@ PhonemeToken* Phonemizer_TextSegmentToPhonemes(PhonemizerState* s, const char* t
 	return tokens;
 }
 
-PhonemeToken* Phonemizer_TextToPhonemes(PhonemizerState* s, const char* text, size_t length) {
+static PhonemeToken* Phonemizer_TextToPhonemes(PhonemizerState* s, const char* text, size_t length) {
 	PhonemeToken* tokens = NULL;
 	s->LastEndPunct	     = _Period_;
 
-	// Split into ordered segments
-	TextCommands_Segment* segments = TextCommands_ParseSegments(text, length, NULL);
+	const bool	     pt		= s->Lang == Language_Portuguese || s->Lang == Language_Spanish;
+	char*		     normalized = Phonemizer_NormalizeForLanguage(s, text, length);
+	TextTokenizer_Token* toks	= TextTokenizer_Tokenize(normalized, arrlenu(normalized), pt);
 
-	for(size_t si = 0; si < arrlenu(segments); si++) {
-		const TextCommands_Segment* seg = &segments[si];
-		if(seg->Kind == TextCommands_kCmd) {
-			continue; // handled by TtsEngine, not FrontEnd
-		}
+	// Pre-extract word list for heteronym context resolution.
+	Phonemizer_Context ctx;
+	Phonemizer_ContextInit(&ctx, normalized, toks);
+	int32_t wordIdx = 0;
 
-		if(seg->Kind == TextCommands_kSinging) {
-			Phonemizer_AppendTokens(&tokens, seg->Singing, arrlenu(seg->Singing));
-			continue;
-		}
-
-		const bool	     pt		= s->Lang == Language_Portuguese || s->Lang == Language_Spanish;
-		char*		     normalized = Phonemizer_NormalizeForLanguage(s, seg->Text, arrlenu(seg->Text));
-		TextTokenizer_Token* toks	= TextTokenizer_Tokenize(normalized, arrlenu(normalized), pt);
-
-		// Pre-extract word list for heteronym context resolution.
-		Phonemizer_Context ctx;
-		Phonemizer_ContextInit(&ctx, normalized, toks);
-		int32_t wordIdx = 0;
-
-		for(size_t k = 0; k < arrlenu(toks); k++) {
-			const TextTokenizer_Token* t	= &toks[k];
-			const char*		   word = normalized + t->Pos;
-			if(pt && t->Kind == TextTokenizer_kDigits) {
-				if(s->Lang == Language_Spanish) {
-					char* words = SpanishNumbers_ToWords(word, t->Len);
-					SpanishParser_AppendWord(&tokens, words, arrlenu(words));
-					arrfree(words);
-				}
-				continue; // portuguese numbers are not read yet
-			} else if(pt && t->Kind == TextTokenizer_kWord) {
-				if(s->Lang == Language_Spanish) {
-					SpanishParser_AppendWord(&tokens, word, t->Len);
-				} else {
-					PortugueseParser_AppendWord(&tokens, word, t->Len);
-				}
-				wordIdx++;
-			} else if(t->Kind == TextTokenizer_kDigits) {
-				Phonemizer_AppendDigits(s, &tokens, word, t->Len);
-			} else if(t->Kind == TextTokenizer_kWord) {
-				uint8_t* stream = HeteronymResolver_Resolve(ctx.words, arrlenu(ctx.words), wordIdx);
-				if(arrlen(stream) == 0) {
-					char* upper = Phonemizer_Upper(word, t->Len);
-					arrfree(stream);
-					stream = Phonemizer_WordToPhonStream(s, upper, arrlenu(upper));
-					arrfree(upper);
-				}
-				Phonemizer_AppendEnglishWord(&tokens, stream, &ctx, wordIdx);
-				arrfree(stream);
-				wordIdx++;
-			} else if(t->Kind == TextTokenizer_kJapanese) {
-				Phonemizer_AppendJapanese(&tokens, word, t->Len);
-			} else if(t->Kind == TextTokenizer_kClausePunct) {
-				Phonemizer_AppendPause(&tokens);
-				s->LastEndPunct = _Comma_;
-			} else if(t->Kind == TextTokenizer_kSentPunct) {
-				s->LastEndPunct = TextTokenizer_EndPunct(normalized, t);
+	for(size_t k = 0; k < arrlenu(toks); k++) {
+		const TextTokenizer_Token* t	= &toks[k];
+		const char*		   word = normalized + t->Pos;
+		if(pt && t->Kind == TextTokenizer_kDigits) {
+			if(s->Lang == Language_Spanish) {
+				char* words = SpanishNumbers_ToWords(word, t->Len);
+				SpanishParser_AppendWord(&tokens, words, arrlenu(words));
+				arrfree(words);
 			}
+			continue; // portuguese numbers are not read yet
+		} else if(pt && t->Kind == TextTokenizer_kWord) {
+			if(s->Lang == Language_Spanish) {
+				SpanishParser_AppendWord(&tokens, word, t->Len);
+			} else {
+				PortugueseParser_AppendWord(&tokens, word, t->Len);
+			}
+			wordIdx++;
+		} else if(t->Kind == TextTokenizer_kDigits) {
+			Phonemizer_AppendDigits(s, &tokens, word, t->Len);
+		} else if(t->Kind == TextTokenizer_kWord) {
+			uint8_t* stream = HeteronymResolver_Resolve(ctx.words, arrlenu(ctx.words), wordIdx);
+			if(arrlen(stream) == 0) {
+				char* upper = Phonemizer_Upper(word, t->Len);
+				arrfree(stream);
+				stream = Phonemizer_WordToPhonStream(s, upper, arrlenu(upper));
+				arrfree(upper);
+			}
+			Phonemizer_AppendEnglishWord(&tokens, stream, &ctx, wordIdx);
+			arrfree(stream);
+			wordIdx++;
+		} else if(t->Kind == TextTokenizer_kJapanese) {
+			Phonemizer_AppendJapanese(&tokens, word, t->Len);
+		} else if(t->Kind == TextTokenizer_kClausePunct) {
+			Phonemizer_AppendPause(&tokens);
+			s->LastEndPunct = _Comma_;
+		} else if(t->Kind == TextTokenizer_kSentPunct) {
+			s->LastEndPunct = TextTokenizer_EndPunct(normalized, t);
 		}
-		Phonemizer_ContextFree(&ctx);
-		arrfree(toks);
-		arrfree(normalized);
 	}
-	TextCommands_FreeSegments(segments);
+	Phonemizer_ContextFree(&ctx);
+	arrfree(toks);
+	arrfree(normalized);
 	return tokens;
 }
 
@@ -624,10 +604,6 @@ void Phonemizer_Init(PhonemizerState* s, const uint8_t* dictData, size_t dictSiz
 	s->_symbols	= symbols;
 	DictionaryReader_Init(&s->Dict, dictData, (int32_t)dictSize);
 	LetterToSoundFlite_Init();
-}
-
-void Phonemizer_ResetStats(PhonemizerState* s) {
-	s->StatDict = s->StatLts = 0;
 }
 
 // One-chunk lookahead: hold the previous chunk so the final one can be flagged isLast.
@@ -732,29 +708,7 @@ bool Phonemizer_TextToSentenceTokens(PhonemizerState* s, const char* text, size_
 	memset(&e, 0, sizeof(e));
 	e.sink	= sink;
 	e.user	= user;
-	bool ok = true;
-
-	TextCommands_Segment* segments = TextCommands_ParseSegments(text, length, NULL);
-
-	for(size_t si = 0; ok && si < arrlenu(segments); si++) {
-		const TextCommands_Segment* seg = &segments[si];
-		if(seg->Kind == TextCommands_kCmd) {
-			continue; // handled by TtsEngine, not FrontEnd
-		}
-
-		if(seg->Kind == TextCommands_kSinging) {
-			// Each singing block is its own clause  never mix with speech
-			if(arrlen(seg->Singing) > 0) {
-				PhonemeToken* copy = NULL;
-				Phonemizer_AppendTokens(&copy, seg->Singing, arrlenu(seg->Singing));
-				ok = Phonemizer_Emit(&e, copy, 0);
-			}
-			continue;
-		}
-
-		ok = Phonemizer_SplitClauses(s, &e, seg->Text, arrlenu(seg->Text));
-	}
-	TextCommands_FreeSegments(segments);
+	bool ok = Phonemizer_SplitClauses(s, &e, text, length);
 
 	if(ok && !e.havePending) {
 		// the punctuation is read before TextToPhonemes runs, as the GCC build of the C++ version did

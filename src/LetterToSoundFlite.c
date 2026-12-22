@@ -102,7 +102,6 @@ static cst_lts_addr  LetterToSoundFlite_letterIndex[LetterToSoundFlite_kLetterCo
 static const char*   LetterToSoundFlite_phoneTable[LetterToSoundFlite_kMaxPhones];
 static size_t	     LetterToSoundFlite_stateCount;
 static bool	     LetterToSoundFlite_initDone;
-static bool	     LetterToSoundFlite_enabled = true;
 
 static cst_lts_phone apply_model(cst_lts_letter *vals,
 				 cst_lts_addr start,
@@ -356,7 +355,7 @@ void LetterToSoundFlite_Init(void) {
 bool LetterToSoundFlite_Convert(const char* word, size_t wordLen, uint8_t** phons, uint8_t** stress) {
     arrfree(*phons);
     arrfree(*stress);
-    if(!LetterToSoundFlite_enabled || LetterToSoundFlite_stateCount == 0) {
+    if(LetterToSoundFlite_stateCount == 0) {
         return false;
     }
 
@@ -379,10 +378,3 @@ bool LetterToSoundFlite_Convert(const char* word, size_t wordLen, uint8_t** phon
     return *phons != NULL && arrlen(*phons) > 0;
 }
 
-void LetterToSoundFlite_SetEnabled(bool enabled) {
-    LetterToSoundFlite_enabled = enabled;
-}
-
-bool LetterToSoundFlite_Enabled(void) {
-    return LetterToSoundFlite_enabled;
-}

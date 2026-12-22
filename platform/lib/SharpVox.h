@@ -46,8 +46,6 @@ typedef void (*SharpVoxSpeaker_ChunkFn)(SharpVoxSpeakerState* speaker, const int
 	X(BreathAmt, _breathAmt, 0)                                   \
 	X(IdentityProfile, _identityProfile, 0)                       \
 	X(OpenQuotient, _openQuotient, 50)                            \
-	X(OQStressLink, _oqStressLink, 0)                             \
-	X(OQF0Link, _oqF0Link, 0)                                     \
 	X(OnsetHardness, _onsetHardness, 50)                          \
 	X(PitchOffsetHz, _pitchOffsetHz, 0) /* Tract articulation */  \
 	X(LarynxOffset, _larynxOffset, 0)                             \
@@ -65,17 +63,8 @@ typedef void (*SharpVoxSpeaker_ChunkFn)(SharpVoxSpeakerState* speaker, const int
 	X(NasalBW, _nasalBW, 60)                                      \
 	X(NGain, _nGain, 100)                                         \
 	X(PitchRange, _pitchRange, 100) /* Intonation */              \
-	X(StressGain, _stressGain, 60)                                \
 	X(Intonation, _intonation, 100)                               \
-	X(RiseAmt, _riseAmt, 29)                                      \
-	X(FallAmt, _fallAmt, -29)                                     \
-	X(RiseAmt1, _riseAmt1, 100)                                   \
-	X(Assertiveness, _assertiveness, 100) /* percent, 100 = 1.0 */ \
 	X(BaselineFall, _baselineFall, 25)                            \
-	X(UptalkAmt, _uptalkAmt, 0)                                   \
-	X(StressEarly, _stressEarly, 0)                               \
-	X(BreakStrength, _breakStrength, 50)                          \
-	X(EmphasisBoost, _emphasisBoost, 0)                           \
 	X(VocalConfidence, _vocalConfidence, 0)
 
 #define SharpVoxSpeaker_FIELD(name, field, init) int32_t field;

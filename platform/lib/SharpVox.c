@@ -48,8 +48,6 @@ static VoiceData SharpVoxSpeaker_BuildVoice(const SharpVoxSpeakerState* s) {
 			v.BreathAmt	   = (int16_t)s->_breathAmt;
 			v.IdentityProfile  = (int16_t)s->_identityProfile;
 			v.OpenQuotient	   = (int16_t)s->_openQuotient;
-			v.OQStressLink	   = (int16_t)s->_oqStressLink;
-			v.OQF0Link	   = (int16_t)s->_oqF0Link;
 			v.OnsetHardness	   = (int16_t)s->_onsetHardness;
 			v.PitchOffsetHz	   = (int16_t)s->_pitchOffsetHz;
 			v.LarynxOffset	   = (int16_t)s->_larynxOffset;
@@ -68,17 +66,8 @@ static VoiceData SharpVoxSpeaker_BuildVoice(const SharpVoxSpeakerState* s) {
 			v.NasalBW	   = (int16_t)s->_nasalBW;
 			v.NGain		   = (int16_t)s->_nGain;
 			v.PitchRange	   = (int16_t)s->_pitchRange;
-			v.StressGain	   = (int16_t)s->_stressGain;
 			v.Intonation	   = (int16_t)s->_intonation;
-			v.RiseAmt	   = (int16_t)s->_riseAmt;
-			v.FallAmt	   = (int16_t)s->_fallAmt;
-			v.RiseAmt1	   = (int16_t)s->_riseAmt1;
-			v.Assertiveness	   = (int32_t)(((int64_t)s->_assertiveness << 16) / 100);
 			v.BaselineFall	   = (int16_t)s->_baselineFall;
-			v.UptalkAmt	   = (int16_t)s->_uptalkAmt;
-			v.StressEarly	   = (int16_t)s->_stressEarly;
-			v.BreakStrength	   = (int16_t)s->_breakStrength;
-			v.EmphasisBoost	   = (int16_t)s->_emphasisBoost;
 			v.VocalConfidence  = (int16_t)s->_vocalConfidence;
 			break;
 		default:
@@ -327,8 +316,6 @@ void SharpVoxSpeaker_SetPreset(SharpVoxSpeakerState* s, SharpVoxSpeaker_VoicePre
 	s->_breathAmt	    = v.BreathAmt;
 	s->_identityProfile = v.IdentityProfile;
 	s->_openQuotient    = v.OpenQuotient;
-	s->_oqStressLink    = v.OQStressLink;
-	s->_oqF0Link	    = v.OQF0Link;
 	s->_onsetHardness   = v.OnsetHardness;
 	s->_pitchOffsetHz   = v.PitchOffsetHz;
 	s->_larynxOffset    = v.LarynxOffset;
@@ -344,17 +331,8 @@ void SharpVoxSpeaker_SetPreset(SharpVoxSpeakerState* s, SharpVoxSpeaker_VoicePre
 	s->_nasalBW	    = v.NasalBW;
 	s->_nGain	    = v.NGain;
 	s->_pitchRange	    = v.PitchRange;
-	s->_stressGain	    = v.StressGain;
 	s->_intonation	    = v.Intonation;
-	s->_riseAmt	    = v.RiseAmt;
-	s->_fallAmt	    = v.FallAmt;
-	s->_riseAmt1	    = v.RiseAmt1;
-	s->_assertiveness   = (int32_t)(((int64_t)v.Assertiveness * 100) >> 16);
 	s->_baselineFall    = v.BaselineFall;
-	s->_uptalkAmt	    = v.UptalkAmt;
-	s->_stressEarly	    = v.StressEarly;
-	s->_breakStrength   = v.BreakStrength;
-	s->_emphasisBoost   = v.EmphasisBoost;
 	s->_vocalConfidence = v.VocalConfidence;
 	s->Rate		    = v.Rate;
 	s->PitchHz	    = v.PitchHz;

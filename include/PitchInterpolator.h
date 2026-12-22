@@ -120,12 +120,7 @@ typedef struct PitchInterpolatorState {
     int32_t _voiceNaturalPitch;
     int64_t _curPhonCtrlSinging;
 
-    // Debug snapshot populated each Step() - zero during singing.
-    int32_t _dbgFujiExcursion;
-    int32_t _dbgPhraseResp;
-    int32_t _dbgAccentResp;
-    int32_t _dbgBaselineOffset;
-    int32_t _dbgTotalOffset;
+    int32_t _baselineOffset; // declination without the voice pitch
 
     PitchInterpolator_PitchPoint* _commands; // stb_ds, accent level commands, nepers
     PitchInterpolator_PitchPoint* _pulls;    // stb_ds, consonant and vowel pull, semitones
@@ -140,16 +135,6 @@ int16_t PitchInterpolator_Step(PitchInterpolatorState* s);
 
 void PitchInterpolator_DoNote(PitchInterpolatorState* s, int32_t phonIndex);
 
-// Debug accessors - valid immediately after Step().
-int32_t PitchInterpolator_DbgF0(const PitchInterpolatorState* s);
-int32_t PitchInterpolator_DbgFujiExcursion(const PitchInterpolatorState* s);
-int32_t PitchInterpolator_DbgPhraseResp(const PitchInterpolatorState* s);
-int32_t PitchInterpolator_DbgAccentResp(const PitchInterpolatorState* s);
-int32_t PitchInterpolator_DbgBaselineOffset(const PitchInterpolatorState* s);
-int32_t PitchInterpolator_DbgTotalOffset(const PitchInterpolatorState* s);
-int32_t PitchInterpolator_DbgPitchBufTime(const PitchInterpolatorState* s);
-int32_t PitchInterpolator_DbgNextPitchBufTime(const PitchInterpolatorState* s);
-int32_t PitchInterpolator_DbgPitchBufOutIndex(const PitchInterpolatorState* s);
 
 #ifdef __cplusplus
 }

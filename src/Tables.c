@@ -1,38 +1,10 @@
 #include "../include/Tables.h"
 
-int32_t Tables_PhonemeLanguage(int32_t id) {
-	if(id < Tables_kEnglishBlockSize) {
-		return Tables_kLangEnglish;
-	}
-	if(id < Tables_kJapaneseBase + Tables_kJapaneseBlockSize) {
-		return Tables_kLangJapanese;
-	}
-	if(id >= Tables_kPortugueseBase && id < Tables_kPortugueseBase + Tables_kPortugueseBlockSize) {
-		return Tables_kLangPortuguese;
-	}
-	if(id >= Tables_kSpanishBase && id < Tables_kSpanishBase + Tables_kSpanishBlockSize) {
-		return Tables_kLangSpanish;
-	}
-	return -1;
-}
 int32_t Tables_Analog(int32_t id) {
 	if(id >= Tables_kSpanishBase && id < Tables_kSpanishBase + Tables_kSpanishBlockSize) {
 		return Tables_SpanishAnalogTable[id - Tables_kSpanishBase];
 	}
 	return id;
-}
-
-int32_t Tables_PhonemeLocalIndex(int32_t id) {
-	if(id < Tables_kEnglishBlockSize) {
-		return id;
-	}
-	if(id >= Tables_kSpanishBase && id < Tables_kSpanishBase + Tables_kSpanishBlockSize) {
-		return id - Tables_kSpanishBase;
-	}
-	if(id >= Tables_kPortugueseBase) {
-		return id - Tables_kPortugueseBase;
-	}
-	return id - Tables_kJapaneseBase;
 }
 
 // Per-language table dispatch helpers (do not index arrays directly in engine code).

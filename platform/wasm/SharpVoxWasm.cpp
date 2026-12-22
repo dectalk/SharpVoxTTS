@@ -243,8 +243,6 @@ public:
             else if (name == "SubglottalAmt")  { SharpVoxSpeaker_SetSubglottalAmt(&_speaker, iv); }
             else if (name == "BreathAmt")      { SharpVoxSpeaker_SetBreathAmt(&_speaker, iv); }
             else if (name == "OpenQuotient")   { SharpVoxSpeaker_SetOpenQuotient(&_speaker, iv); }
-            else if (name == "OQStressLink")   { SharpVoxSpeaker_SetOQStressLink(&_speaker, iv); }
-            else if (name == "OQF0Link")       { SharpVoxSpeaker_SetOQF0Link(&_speaker, iv); }
             else if (name == "LarynxOffset")   { SharpVoxSpeaker_SetLarynxOffset(&_speaker, iv); }
             else if (name == "PharyngealAmt")  { SharpVoxSpeaker_SetPharyngealAmt(&_speaker, iv); }
             else if (name == "PitchOffsetHz")  { SharpVoxSpeaker_SetPitchOffsetHz(&_speaker, iv); }
@@ -262,15 +260,8 @@ public:
             else if (name == "NasalTarg")      { SharpVoxSpeaker_SetNasalTarg(&_speaker, iv); }
             else if (name == "NasalBW")        { SharpVoxSpeaker_SetNasalBW(&_speaker, iv); }
             else if (name == "PitchRange")     { SharpVoxSpeaker_SetPitchRange(&_speaker, iv); }
-            else if (name == "StressGain")     { SharpVoxSpeaker_SetStressGain(&_speaker, iv); }
             else if (name == "Intonation")     { SharpVoxSpeaker_SetIntonation(&_speaker, iv); }
-            else if (name == "RiseAmt1")       { SharpVoxSpeaker_SetRiseAmt1(&_speaker, iv); }
-            else if (name == "Assertiveness")  { SharpVoxSpeaker_SetAssertiveness(&_speaker, iv); }
             else if (name == "BaselineFall")   { SharpVoxSpeaker_SetBaselineFall(&_speaker, iv); }
-            else if (name == "UptalkAmt")      { SharpVoxSpeaker_SetUptalkAmt(&_speaker, iv); }
-            else if (name == "StressEarly")    { SharpVoxSpeaker_SetStressEarly(&_speaker, iv); }
-            else if (name == "BreakStrength")  { SharpVoxSpeaker_SetBreakStrength(&_speaker, iv); }
-            else if (name == "EmphasisBoost")  { SharpVoxSpeaker_SetEmphasisBoost(&_speaker, iv); }
             else if (name == "VocalConfidence"){ SharpVoxSpeaker_SetVocalConfidence(&_speaker, iv); }
             // clang-format on
         } catch (...) {}
@@ -546,8 +537,6 @@ public:
         KS("BreathAmt",      SharpVoxSpeaker_GetBreathAmt(&_speaker));
         KS("IdentityProfile", SharpVoxSpeaker_GetIdentityProfile(&_speaker));
         KS("OpenQuotient",   SharpVoxSpeaker_GetOpenQuotient(&_speaker));
-        KS("OQStressLink",   SharpVoxSpeaker_GetOQStressLink(&_speaker));
-        KS("OQF0Link",       SharpVoxSpeaker_GetOQF0Link(&_speaker));
         KS("LarynxOffset",   SharpVoxSpeaker_GetLarynxOffset(&_speaker));
         KS("PharyngealAmt",  SharpVoxSpeaker_GetPharyngealAmt(&_speaker));
         KS("PitchOffsetHz",  SharpVoxSpeaker_GetPitchOffsetHz(&_speaker));
@@ -559,10 +548,7 @@ public:
         KS("BwGain1", SharpVoxSpeaker_GetBwGain1(&_speaker)); KS("BwGain2", SharpVoxSpeaker_GetBwGain2(&_speaker)); KS("BwGain3", SharpVoxSpeaker_GetBwGain3(&_speaker));
         KS("NasalBase", SharpVoxSpeaker_GetNasalBase(&_speaker)); KS("NasalTarg", SharpVoxSpeaker_GetNasalTarg(&_speaker)); KS("NasalBW", SharpVoxSpeaker_GetNasalBW(&_speaker));
         KS("PitchRange",   SharpVoxSpeaker_GetPitchRange(&_speaker));
-        KS("StressGain",   SharpVoxSpeaker_GetStressGain(&_speaker));
         KS("Intonation",   SharpVoxSpeaker_GetIntonation(&_speaker));
-        KS("RiseAmt1",      SharpVoxSpeaker_GetRiseAmt1(&_speaker));
-        KS("Assertiveness", SharpVoxSpeaker_GetAssertiveness(&_speaker));
         KS("BaselineFall",  SharpVoxSpeaker_GetBaselineFall(&_speaker));
         sb += "\n}";
         js_download_file("voice.json", sb.c_str());
@@ -607,8 +593,6 @@ public:
         addI("subglottal",      SharpVoxSpeaker_GetSubglottalAmt(&_speaker),        (int32_t)def.SubglottalAmt);
         addI("breath",          SharpVoxSpeaker_GetBreathAmt(&_speaker),            (int32_t)def.BreathAmt);
         addI("oq",              SharpVoxSpeaker_GetOpenQuotient(&_speaker),         (int32_t)def.OpenQuotient);
-        addI("oqstresslink",    SharpVoxSpeaker_GetOQStressLink(&_speaker),         (int32_t)def.OQStressLink);
-        addI("oqf0link",        SharpVoxSpeaker_GetOQF0Link(&_speaker),             (int32_t)def.OQF0Link);
         addI("larynx",          SharpVoxSpeaker_GetLarynxOffset(&_speaker),         (int32_t)def.LarynxOffset);
         addI("pharyngeal",      SharpVoxSpeaker_GetPharyngealAmt(&_speaker),        (int32_t)def.PharyngealAmt);
         addI("pitchoffset",     SharpVoxSpeaker_GetPitchOffsetHz(&_speaker),        (int32_t)def.PitchOffsetHz);
@@ -626,15 +610,8 @@ public:
         addI("bwgain2",         SharpVoxSpeaker_GetBwGain2(&_speaker),              (int32_t)def.BwGain2);
         addI("bwgain3",         SharpVoxSpeaker_GetBwGain3(&_speaker),              (int32_t)def.BwGain3);
         addI("pitchrange",      SharpVoxSpeaker_GetPitchRange(&_speaker),           (int32_t)def.PitchRange);
-        addI("stressgain",      SharpVoxSpeaker_GetStressGain(&_speaker),           (int32_t)def.StressGain);
         addI("intonation",      SharpVoxSpeaker_GetIntonation(&_speaker),           (int32_t)def.Intonation);
-        addI("riseamt1",        SharpVoxSpeaker_GetRiseAmt1(&_speaker),             (int32_t)def.RiseAmt1);
-        addI("assertiveness",   SharpVoxSpeaker_GetAssertiveness(&_speaker),        (int32_t)(((int64_t)def.Assertiveness * 100) >> 16));
         addI("baselinefall",    SharpVoxSpeaker_GetBaselineFall(&_speaker),         (int32_t)def.BaselineFall);
-        addI("uptalk",          SharpVoxSpeaker_GetUptalkAmt(&_speaker),            (int32_t)def.UptalkAmt);
-        addI("stressearly",     SharpVoxSpeaker_GetStressEarly(&_speaker),          (int32_t)def.StressEarly);
-        addI("breakstrength",   SharpVoxSpeaker_GetBreakStrength(&_speaker),        (int32_t)def.BreakStrength);
-        addI("emphasisboost",   SharpVoxSpeaker_GetEmphasisBoost(&_speaker),        (int32_t)def.EmphasisBoost);
         addI("vocalconfidence", SharpVoxSpeaker_GetVocalConfidence(&_speaker),      (int32_t)def.VocalConfidence);
 
         s += "]";
@@ -681,8 +658,6 @@ public:
             SharpVoxSpeaker_SetBreathAmt(&_speaker, getInt("BreathAmt", 0));
             SharpVoxSpeaker_SetIdentityProfile(&_speaker, getInt("IdentityProfile", 0));
             SharpVoxSpeaker_SetOpenQuotient(&_speaker, getInt("OpenQuotient", 50));
-            SharpVoxSpeaker_SetOQStressLink(&_speaker, getInt("OQStressLink", 0));
-            SharpVoxSpeaker_SetOQF0Link(&_speaker, getInt("OQF0Link", 0));
             SharpVoxSpeaker_SetLarynxOffset(&_speaker, getInt("LarynxOffset", 0));
             SharpVoxSpeaker_SetPharyngealAmt(&_speaker, getInt("PharyngealAmt", 0));
             SharpVoxSpeaker_SetPitchOffsetHz(&_speaker, getInt("PitchOffsetHz", 0));
@@ -698,10 +673,7 @@ public:
             SharpVoxSpeaker_SetNasalTarg(&_speaker, getInt("NasalTarg", SharpVoxSpeaker_GetNasalTarg(&_speaker)));
             SharpVoxSpeaker_SetNasalBW(&_speaker, getInt("NasalBW", SharpVoxSpeaker_GetNasalBW(&_speaker)));
             SharpVoxSpeaker_SetPitchRange(&_speaker, getInt("PitchRange",   SharpVoxSpeaker_GetPitchRange(&_speaker)));
-            SharpVoxSpeaker_SetStressGain(&_speaker, getInt("StressGain",   SharpVoxSpeaker_GetStressGain(&_speaker)));
             SharpVoxSpeaker_SetIntonation(&_speaker, getInt("Intonation",   SharpVoxSpeaker_GetIntonation(&_speaker)));
-            SharpVoxSpeaker_SetRiseAmt1(&_speaker, getInt("RiseAmt1",       SharpVoxSpeaker_GetRiseAmt1(&_speaker)));
-            SharpVoxSpeaker_SetAssertiveness(&_speaker, getInt("Assertiveness", SharpVoxSpeaker_GetAssertiveness(&_speaker)));
             SharpVoxSpeaker_SetBaselineFall(&_speaker, getInt("BaselineFall", SharpVoxSpeaker_GetBaselineFall(&_speaker)));
 
             syncAllParamsToUi();
@@ -810,8 +782,6 @@ private:
         SharpVoxSpeaker_SetBreathAmt(&_speaker, v.BreathAmt);
         SharpVoxSpeaker_SetIdentityProfile(&_speaker, v.IdentityProfile);
         SharpVoxSpeaker_SetOpenQuotient(&_speaker, v.OpenQuotient);
-        SharpVoxSpeaker_SetOQStressLink(&_speaker, v.OQStressLink);
-        SharpVoxSpeaker_SetOQF0Link(&_speaker, v.OQF0Link);
         SharpVoxSpeaker_SetLarynxOffset(&_speaker, v.LarynxOffset);
         SharpVoxSpeaker_SetPharyngealAmt(&_speaker, v.PharyngealAmt);
         SharpVoxSpeaker_SetPitchOffsetHz(&_speaker, v.PitchOffsetHz);
@@ -829,17 +799,8 @@ private:
         SharpVoxSpeaker_SetNasalTarg(&_speaker, v.NasalTarg);
         SharpVoxSpeaker_SetNasalBW(&_speaker, v.NasalBW);
         SharpVoxSpeaker_SetPitchRange(&_speaker, v.PitchRange);
-        SharpVoxSpeaker_SetStressGain(&_speaker, v.StressGain);
         SharpVoxSpeaker_SetIntonation(&_speaker, v.Intonation);
-        SharpVoxSpeaker_SetRiseAmt(&_speaker, v.RiseAmt);
-        SharpVoxSpeaker_SetFallAmt(&_speaker, v.FallAmt);
-        SharpVoxSpeaker_SetRiseAmt1(&_speaker, v.RiseAmt1);
-        SharpVoxSpeaker_SetAssertiveness(&_speaker, (int32_t)(((int64_t)v.Assertiveness * 100) >> 16));
         SharpVoxSpeaker_SetBaselineFall(&_speaker, v.BaselineFall);
-        SharpVoxSpeaker_SetUptalkAmt(&_speaker, v.UptalkAmt);
-        SharpVoxSpeaker_SetStressEarly(&_speaker, v.StressEarly);
-        SharpVoxSpeaker_SetBreakStrength(&_speaker, v.BreakStrength);
-        SharpVoxSpeaker_SetEmphasisBoost(&_speaker, v.EmphasisBoost);
         SharpVoxSpeaker_SetVocalConfidence(&_speaker, v.VocalConfidence);
     }
 
@@ -878,8 +839,6 @@ private:
         KS("BreathAmt",    SharpVoxSpeaker_GetBreathAmt(&_speaker));
         KS("IdentityProfile", SharpVoxSpeaker_GetIdentityProfile(&_speaker));
         KS("OpenQuotient", SharpVoxSpeaker_GetOpenQuotient(&_speaker));
-        KS("OQStressLink", SharpVoxSpeaker_GetOQStressLink(&_speaker));
-        KS("OQF0Link",     SharpVoxSpeaker_GetOQF0Link(&_speaker));
         KS("LarynxOffset", SharpVoxSpeaker_GetLarynxOffset(&_speaker));
         KS("PharyngealAmt",SharpVoxSpeaker_GetPharyngealAmt(&_speaker));
         KS("PitchOffsetHz",SharpVoxSpeaker_GetPitchOffsetHz(&_speaker));
@@ -891,15 +850,8 @@ private:
         KS("BwGain1", SharpVoxSpeaker_GetBwGain1(&_speaker)); KS("BwGain2", SharpVoxSpeaker_GetBwGain2(&_speaker)); KS("BwGain3", SharpVoxSpeaker_GetBwGain3(&_speaker));
         KS("NasalBase", SharpVoxSpeaker_GetNasalBase(&_speaker)); KS("NasalTarg", SharpVoxSpeaker_GetNasalTarg(&_speaker)); KS("NasalBW", SharpVoxSpeaker_GetNasalBW(&_speaker));
         KS("PitchRange",   SharpVoxSpeaker_GetPitchRange(&_speaker));
-        KS("StressGain",   SharpVoxSpeaker_GetStressGain(&_speaker));
         KS("Intonation",   SharpVoxSpeaker_GetIntonation(&_speaker));
-        KS("RiseAmt1",      SharpVoxSpeaker_GetRiseAmt1(&_speaker));
-        KS("Assertiveness", SharpVoxSpeaker_GetAssertiveness(&_speaker));
         KS("BaselineFall",  SharpVoxSpeaker_GetBaselineFall(&_speaker));
-        KS("UptalkAmt",     SharpVoxSpeaker_GetUptalkAmt(&_speaker));
-        KS("StressEarly",   SharpVoxSpeaker_GetStressEarly(&_speaker));
-        KS("BreakStrength", SharpVoxSpeaker_GetBreakStrength(&_speaker));
-        KS("EmphasisBoost", SharpVoxSpeaker_GetEmphasisBoost(&_speaker));
         KS("VocalConfidence", SharpVoxSpeaker_GetVocalConfidence(&_speaker));
         KF("klBaseF0",  _speaker.KlBaseF0);
         KF("klRate",    _speaker.KlRate);

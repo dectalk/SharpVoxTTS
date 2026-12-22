@@ -15,16 +15,15 @@ window.ui = {
             'TremoloDepth':'TremoloDepth','TremoloRate':'TremoloRate',
             'VibratoDepth':'VibratoDepth','VibratoRate':'VibratoRate',
             'Jitter':'Jitter','Shimmer':'Shimmer','Diplophonia':'Diplophonia',
-            'FryAmount':'FryAmount','SubglottalAmt':'SubglottalAmt','BreathAmt':'BreathAmt','OpenQuotient':'OpenQuotient','OQStressLink':'OQStressLink','OQF0Link':'OQF0Link','OnsetHardness':'OnsetHardness',
+            'FryAmount':'FryAmount','SubglottalAmt':'SubglottalAmt','BreathAmt':'BreathAmt','OpenQuotient':'OpenQuotient','OnsetHardness':'OnsetHardness',
             'LarynxOffset':'LarynxOffset','PharyngealAmt':'PharyngealAmt','LipRounding':'LipRounding',
             'NGain':'NGain',
             'F4Freq':'F4Freq','F4BW':'F4BW','F5Freq':'F5Freq','F5BW':'F5BW',
             'BwGain1':'BwGain1','BwGain2':'BwGain2','BwGain3':'BwGain3',
             'NasalBase':'NasalBase','NasalTarg':'NasalTarg','NasalBW':'NasalBW',
-            'PitchRange':'PitchRange','StressGain':'StressGain','Intonation':'Intonation',
-            'RiseAmt1':'RiseAmt1','Assertiveness':'Assertiveness','BaselineFall':'BaselineFall',
-            'UptalkAmt':'UptalkAmt','StressEarly':'StressEarly','BreakStrength':'BreakStrength',
-            'EmphasisBoost':'EmphasisBoost','VocalConfidence':'VocalConfidence',
+            'PitchRange':'PitchRange','Intonation':'Intonation',
+            'BaselineFall':'BaselineFall',
+            'VocalConfidence':'VocalConfidence',
         };
         const obj = {};
         for (const [domId, key] of Object.entries(intMap)) {

@@ -275,10 +275,8 @@ extern const uint32_t Tables_ReciprocalTable[];
 extern const int16_t Tables_MaleEnvelopeTable[];
 extern const int16_t Tables_FemaleEnvelopeTable[];
 
-int32_t Tables_PhonemeLanguage(int32_t id);
 // Spanish IDs resolve to their English or Portuguese counterpart for everything but F1-F3 and B1-B3
 int32_t Tables_Analog(int32_t id);
-int32_t Tables_PhonemeLocalIndex(int32_t id);
 
 // Per-language table dispatch helpers (do not index arrays directly in engine code).
 uint32_t Tables_GetFeatureFlags(int32_t id);

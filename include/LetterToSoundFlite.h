@@ -20,8 +20,7 @@ extern "C" {
 // not a statistical/neural model, and it runs entirely in-process.
 //
 // Pipeline position: dictionary lookup -> this model -> spelling the word out.
-// Spelling runs when this path is disabled, emits nothing, or the build
-// leaves the flite.lts asset out. LetterToSoundFlite_SetEnabled() is a runtime rollback lever.
+// Spelling runs when this path emits nothing or the build leaves the flite.lts asset out.
 
 // Loads the model from the flite.lts asset, owners call it before Convert. Repeat calls do nothing.
 void LetterToSoundFlite_Init(void);
@@ -36,13 +35,9 @@ void LetterToSoundFlite_Init(void);
 //          compact CMU model carries no secondary-stress symbol, so this
 //          path never produces secondary stress.
 //
-// Returns false when the model asset is missing or disabled, or when the
+// Returns false when the model asset is missing, or when the
 // word yields no phone; the caller then spells the word out.
 bool LetterToSoundFlite_Convert(const char* word, size_t wordLen, uint8_t** phons, uint8_t** stress);
-
-// Runtime rollback lever: enable/disable this fallback without rebuilding.
-void LetterToSoundFlite_SetEnabled(bool enabled);
-bool LetterToSoundFlite_Enabled(void);
 
 #ifdef __cplusplus
 }

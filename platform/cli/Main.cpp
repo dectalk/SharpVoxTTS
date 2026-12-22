@@ -239,10 +239,7 @@ static bool TryLoadVoiceJson(const std::string& name, VoiceData& out) {
     v.NasalTarg = static_cast<int16_t>(getInt("NasalTarg", v.NasalTarg));
     v.NasalBW = static_cast<int16_t>(getInt("NasalBW", v.NasalBW));
     v.PitchRange = static_cast<int16_t>(getInt("PitchRange", v.PitchRange));
-    v.StressGain = static_cast<int16_t>(getInt("StressGain", v.StressGain));
     v.Intonation = static_cast<int16_t>(getInt("Intonation", v.Intonation));
-    v.RiseAmt = static_cast<int16_t>(getInt("RiseAmt", v.RiseAmt));
-    v.FallAmt = static_cast<int16_t>(getInt("FallAmt", v.FallAmt));
     v.BaselineFall = static_cast<int16_t>(getInt("BaselineFall", v.BaselineFall));
     v.Jitter = static_cast<int16_t>(getInt("Jitter", v.Jitter));
     v.Shimmer = static_cast<int16_t>(getInt("Shimmer", v.Shimmer));
@@ -252,8 +249,6 @@ static bool TryLoadVoiceJson(const std::string& name, VoiceData& out) {
     v.BreathAmt = static_cast<int16_t>(getInt("BreathAmt", v.BreathAmt));
     v.IdentityProfile = static_cast<int16_t>(getInt("IdentityProfile", v.IdentityProfile));
     v.OpenQuotient = static_cast<int16_t>(getInt("OpenQuotient", v.OpenQuotient));
-    v.OQStressLink = static_cast<int16_t>(getInt("OQStressLink", v.OQStressLink));
-    v.OQF0Link = static_cast<int16_t>(getInt("OQF0Link", v.OQF0Link));
     v.LarynxOffset = static_cast<int16_t>(getInt("LarynxOffset", v.LarynxOffset));
     v.PharyngealAmt = static_cast<int16_t>(getInt("PharyngealAmt", v.PharyngealAmt));
     v.PitchOffsetHz = static_cast<int16_t>(getInt("PitchOffsetHz", v.PitchOffsetHz));

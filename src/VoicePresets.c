@@ -198,8 +198,6 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->SubglottalAmt = 0;
         outVoice->BreathAmt = 0;
         outVoice->OpenQuotient = 50;
-        outVoice->OQStressLink = 0;
-        outVoice->OQF0Link = 0;
         outVoice->LarynxOffset = 0;
         outVoice->PharyngealAmt = 0;
         outVoice->PitchOffsetHz = 0;
@@ -270,10 +268,7 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->LipRounding = -22;
         outVoice->OnsetHardness = 74;
         outVoice->ACycle = 192;
-        outVoice->OQStressLink = 0;
-        outVoice->OQF0Link = 0;
         outVoice->PitchOffsetHz = 0;
-        outVoice->NasalAmt = 0;
         outVoice->VGain = 60;
         return true;
     }
@@ -345,8 +340,6 @@ bool VoicePresets_SetParam(VoiceData* v, const char* name, float value) {
         v->TractScale = VoicePresets_ClampF(value, 0.3f, 2.5f);
     } else if(strcmp(name, "pitchrange") == 0) {
         v->PitchRange = VoicePresets_Clamp(value, 0, 500);
-    } else if(strcmp(name, "stressgain") == 0) {
-        v->StressGain = VoicePresets_Clamp(value, 0, 200);
     } else if(strcmp(name, "voicetype") == 0) {
         v->VoiceType = VoicePresets_Clamp(value, 0, 1);
     } else if(strcmp(name, "tremolodepth") == 0) {
@@ -367,10 +360,6 @@ bool VoicePresets_SetParam(VoiceData* v, const char* name, float value) {
         v->BreathAmt = VoicePresets_Clamp(value, 0, 100);
     } else if(strcmp(name, "oq") == 0 || strcmp(name, "openquotient") == 0) {
         v->OpenQuotient = VoicePresets_Clamp(value, 0, 100);
-    } else if(strcmp(name, "oqstresslink") == 0) {
-        v->OQStressLink = VoicePresets_Clamp(value, 0, 100);
-    } else if(strcmp(name, "oqf0link") == 0) {
-        v->OQF0Link = VoicePresets_Clamp(value, 0, 100);
     } else if(strcmp(name, "larynx") == 0 || strcmp(name, "larynxoffset") == 0) {
         v->LarynxOffset = VoicePresets_Clamp(value, -800, 800);
     } else if(strcmp(name, "pharyngeal") == 0) {
@@ -395,8 +384,6 @@ bool VoicePresets_SetParam(VoiceData* v, const char* name, float value) {
         v->NasalTarg = VoicePresets_Clamp(value, 100, 800);
     } else if(strcmp(name, "nasalbw") == 0) {
         v->NasalBW = VoicePresets_Clamp(value, 10, 500);
-    } else if(strcmp(name, "nasalamt") == 0) {
-        v->NasalAmt = VoicePresets_Clamp(value, 0, 100);
     } else if(strcmp(name, "ngain") == 0) {
         v->NGain = VoicePresets_Clamp(value, 0, 400);
     } else if(strcmp(name, "bwgain1") == 0) {
@@ -405,36 +392,12 @@ bool VoicePresets_SetParam(VoiceData* v, const char* name, float value) {
         v->BwGain2 = VoicePresets_Clamp(value, 0, 400);
     } else if(strcmp(name, "bwgain3") == 0) {
         v->BwGain3 = VoicePresets_Clamp(value, 0, 400);
-    } else if(strcmp(name, "f2offset") == 0) {
-        v->F2_Offset = VoicePresets_Clamp(value, -300, 300);
     } else if(strcmp(name, "locus") == 0) {
         v->Locus = VoicePresets_Clamp(value, 0, 100);
-    } else if(strcmp(name, "chorus") == 0) {
-        v->Chorus = VoicePresets_Clamp(value, 0, 100);
     } else if(strcmp(name, "intonation") == 0) {
         v->Intonation = VoicePresets_Clamp(value, 0, 200);
-    } else if(strcmp(name, "riseamt") == 0) {
-        v->RiseAmt = VoicePresets_Clamp(value, -200, 200);
-    } else if(strcmp(name, "fallamt") == 0) {
-        v->FallAmt = VoicePresets_Clamp(value, -200, 200);
-    } else if(strcmp(name, "riseamt1") == 0) {
-        v->RiseAmt1 = VoicePresets_Clamp(value, -200, 200);
-    } else if(strcmp(name, "fallamt1") == 0) {
-        v->FallAmt1 = VoicePresets_Clamp(value, -200, 200);
-    }
-    // percent scale, 100 = 1.0, stored as 16.16 fixed point
-    else if(strcmp(name, "assertiveness") == 0) {
-        v->Assertiveness = VoicePresets_Clamp(value, 0, 400) * 0x10000 / 100;
     } else if(strcmp(name, "baselinefall") == 0) {
         v->BaselineFall = VoicePresets_Clamp(value, 0, 200);
-    } else if(strcmp(name, "uptalk") == 0) {
-        v->UptalkAmt = VoicePresets_Clamp(value, 0, 100);
-    } else if(strcmp(name, "stressearly") == 0) {
-        v->StressEarly = VoicePresets_Clamp(value, -50, 50);
-    } else if(strcmp(name, "breakstrength") == 0) {
-        v->BreakStrength = VoicePresets_Clamp(value, 0, 100);
-    } else if(strcmp(name, "emphasisboost") == 0) {
-        v->EmphasisBoost = VoicePresets_Clamp(value, 0, 100);
     } else if(strcmp(name, "vocalconfidence") == 0) {
         v->VocalConfidence = VoicePresets_Clamp(value, 0, 100);
     } else if(strcmp(name, "vibratodepth1") == 0) {

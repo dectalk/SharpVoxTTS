@@ -30,10 +30,6 @@ bool JapaneseTokenizer_Init(void) {
 	return dict.data != NULL && JapaneseDict_Load(&JapaneseTokenizer_dict, dict.data, dict.size);
 }
 
-void JapaneseTokenizer_Shutdown(void) {
-	JapaneseDict_Init(&JapaneseTokenizer_dict);
-}
-
 bool JapaneseTokenizer_IsAvailable(void) {
 	return JapaneseDict_IsLoaded(&JapaneseTokenizer_dict);
 }

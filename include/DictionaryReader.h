@@ -25,19 +25,11 @@ typedef struct DictionaryReaderState {
 	int32_t	       _wordCount;
 } DictionaryReaderState;
 
-typedef void (*DictionaryReader_EntryFn)(void* user, const char* word, int32_t wordLen, const uint8_t* phons,
-					 int32_t phonsLen);
-
 void DictionaryReader_Init(DictionaryReaderState* s, const uint8_t* data, int32_t dataLen);
 
 // Writes phoneme bytes for the given word to out (DictionaryReader_kMaxPhons long) and returns
 // their count, 0 if not found.
 int32_t DictionaryReader_Search(const DictionaryReaderState* s, const char* word, size_t wordLen, uint8_t* out);
-
-// Calls fn for every entry in the dictionary.
-void DictionaryReader_EnumerateAll(const DictionaryReaderState* s, DictionaryReader_EntryFn fn, void* user);
-
-int32_t DictionaryReader_WordCount(const DictionaryReaderState* s);
 
 #ifdef __cplusplus
 }

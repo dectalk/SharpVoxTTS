@@ -551,16 +551,6 @@
                     <input type="range" min="0" max="100" value="50" id="v-OpenQuotient" oninput="ui.onParamInput('OpenQuotient', this.value)">
                     <span id="v-OpenQuotient-val">50</span>
                 </div>
-                <div class="slider-group" onmouseover="ui.updateDesc('OQStressLink', 'Dynamic OQ: stress→pressed — each stressed syllable pushes the open quotient down (brighter, more harmonic energy). 0=static OQ only, 100=full coupling.')">
-                    <label>OQStressLink</label>
-                    <input type="range" min="0" max="100" value="0" id="v-OQStressLink" oninput="ui.onParamInput('OQStressLink', this.value)">
-                    <span id="v-OQStressLink-val">0</span>
-                </div>
-                <div class="slider-group" onmouseover="ui.updateDesc('OQF0Link', 'Dynamic OQ: pitch→breathy — F0 above baseline pushes open quotient up (darker, more breathy). Models falsetto register onset. 0=static only, 100=full coupling.')">
-                    <label>OQF0Link</label>
-                    <input type="range" min="0" max="100" value="0" id="v-OQF0Link" oninput="ui.onParamInput('OQF0Link', this.value)">
-                    <span id="v-OQF0Link-val">0</span>
-                </div>
                 <div class="slider-group" onmouseover="ui.updateDesc('OnsetHardness', 'Voiced onset ramp — 0=soft breathy onset (slow AV ramp, choir-like), 50=natural, 100=hard glottal attack (AV snaps to target instantly, aggressive vowel onset)')">
                     <label>OnsetHardness</label>
                     <input type="range" min="0" max="100" value="50" id="v-OnsetHardness" oninput="ui.onParamInput('OnsetHardness', this.value)">
@@ -677,50 +667,15 @@
                     <input type="range" min="0" max="300" value="120" id="v-PitchRange" oninput="ui.onParamInput('PitchRange', this.value)">
                     <span id="v-PitchRange-val">120</span>
                 </div>
-                <div class="slider-group" onmouseover="ui.updateDesc('StressGain', 'Pitch gain on stressed syllables')">
-                    <label>StressGain</label>
-                    <input type="range" min="0" max="200" value="60" id="v-StressGain" oninput="ui.onParamInput('StressGain', this.value)">
-                    <span id="v-StressGain-val">60</span>
-                </div>
                 <div class="slider-group" onmouseover="ui.updateDesc('Intonation', 'Overall intonation depth (%)')">
                     <label>Intonation</label>
                     <input type="range" min="0" max="200" value="100" id="v-Intonation" oninput="ui.onParamInput('Intonation', this.value)">
                     <span id="v-Intonation-val">100</span>
                 </div>
-                <div class="slider-group" onmouseover="ui.updateDesc('RiseAmt1', 'Accent peak height above the phrase floor — pitch hats target this peak')">
-                    <label>RiseAmt1</label>
-                    <input type="range" min="0" max="200" value="100" id="v-RiseAmt1" oninput="ui.onParamInput('RiseAmt1', this.value)">
-                    <span id="v-RiseAmt1-val">100</span>
-                </div>
-                <div class="slider-group" onmouseover="ui.updateDesc('Assertiveness', 'Sentence-final fall depth — 100=natural, higher=harder plunge, 0=no terminal fall')">
-                    <label>Assertiveness</label>
-                    <input type="range" min="0" max="200" value="100" id="v-Assertiveness" oninput="ui.onParamInput('Assertiveness', this.value)">
-                    <span id="v-Assertiveness-val">100</span>
-                </div>
                 <div class="slider-group" onmouseover="ui.updateDesc('BaselineFall', 'Declination — pitch fall over utterance')">
                     <label>BaselineFall</label>
                     <input type="range" min="0" max="150" value="25" id="v-BaselineFall" oninput="ui.onParamInput('BaselineFall', this.value)">
                     <span id="v-BaselineFall-val">25</span>
-                </div>
-                <div class="slider-group" onmouseover="ui.updateDesc('UptalkAmt', 'Sentence-final rising tendency — 0=natural fall, 100=uptalk/rising statements')">
-                    <label>UptalkAmt</label>
-                    <input type="range" min="0" max="100" value="0" id="v-UptalkAmt" oninput="ui.onParamInput('UptalkAmt', this.value)">
-                    <span id="v-UptalkAmt-val">0</span>
-                </div>
-                <div class="slider-group" onmouseover="ui.updateDesc('StressEarly', 'Stress peak alignment — negative=early/assertive, 0=natural, positive=late/hesitant')">
-                    <label>StressEarly</label>
-                    <input type="range" min="-50" max="50" value="0" id="v-StressEarly" oninput="ui.onParamInput('StressEarly', this.value)">
-                    <span id="v-StressEarly-val">0</span>
-                </div>
-                <div class="slider-group" onmouseover="ui.updateDesc('BreakStrength', 'Phrase boundary reset — 0=smooth carry-over, 50=natural, 100=hard fresh start')">
-                    <label>BreakStrength</label>
-                    <input type="range" min="0" max="100" value="50" id="v-BreakStrength" oninput="ui.onParamInput('BreakStrength', this.value)">
-                    <span id="v-BreakStrength-val">50</span>
-                </div>
-                <div class="slider-group" onmouseover="ui.updateDesc('EmphasisBoost', 'Extra pitch height for emphatic stress — amplifies contrast between emphatic and primary stress')">
-                    <label>EmphasisBoost</label>
-                    <input type="range" min="0" max="100" value="0" id="v-EmphasisBoost" oninput="ui.onParamInput('EmphasisBoost', this.value)">
-                    <span id="v-EmphasisBoost-val">0</span>
                 </div>
                 <div class="slider-group" onmouseover="ui.updateDesc('VocalConfidence', 'Pronoun emphasis — subject pronouns (I/you/he/she/it/we/they) get a rise-fall pitch accent and vowel lengthening; 0=none, 100=full')">
                     <label>VocalConfidence</label>

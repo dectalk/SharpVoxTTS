@@ -34,17 +34,6 @@ typedef struct TtsEngine_FormantEvent {
 	float F3;
 } TtsEngine_FormantEvent;
 
-typedef struct TtsEngine_PitchFrameRecord {
-	const char* Phoneme;
-	int32_t	    FrameInPhon;
-	int32_t	    F0;
-	int32_t	    FujiExcursion; // smoothed phrase+accent+clause excursion
-	int32_t	    PhraseResp;	   // Fujisaki phrase filter response
-	int32_t	    AccentResp;	   // Fujisaki accent filter response
-	int32_t	    BaselineOffset;
-	int32_t	    TotalOffset;
-} TtsEngine_PitchFrameRecord;
-
 // Audio sinks return false to stop speaking
 typedef bool (*TtsEngine_BufferFn)(const int16_t* buf, int32_t len, void* user);
 typedef bool (*TtsEngine_ChunkFn)(const int16_t* buf, int32_t len,
@@ -74,17 +63,11 @@ typedef struct TtsEngineState {
 void TtsEngine_Init(TtsEngineState* s, const VoiceData* voice, const uint8_t* dictData, size_t dictSize,
 		    Phonemizer_SymbolFn symbols, int32_t sampleRate);
 void TtsEngine_Free(TtsEngineState* s);
-void TtsEngine_Copy(TtsEngineState* dst, const TtsEngineState* src);
 
 void TtsEngine_SetVoice(TtsEngineState* s, const VoiceData* voice);
-// Rebuilds the pipeline from Voice and SampleRate
-void TtsEngine_ApplyVoice(TtsEngineState* s);
 
 // Lowercase phoneme names of a word, each NUL terminated, an stb_ds array
 char* TtsEngine_PhonemizeWord(TtsEngineState* s, const char* word, size_t length);
-
-// Returns one record per synthesis frame (5 ms each) with pitch and Fujisaki diagnostics, an stb_ds array.
-TtsEngine_PitchFrameRecord* TtsEngine_DumpPitchFrames(TtsEngineState* s, const char* text, size_t length);
 
 // Both return false when a sink stopped them
 bool TtsEngine_Speak(TtsEngineState* s, const char* text, size_t length, TtsEngine_BufferFn onBuffer, void* user);

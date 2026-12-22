@@ -272,35 +272,6 @@ static bool JapaneseNumbers_ReadTime(const char* s, size_t length, size_t pos, s
     return true;
 }
 
-char* JapaneseNumbers_ToKana(const char* number, size_t length) {
-    if(number == NULL || length == 0) {
-        return NULL;
-    }
-    size_t pos	= 0;
-    bool   negative = false;
-    if(number[pos] == '-') {
-        negative = true;
-        pos++;
-    }
-    char* intDigits	 = NULL;
-    char* fracDigits	 = NULL;
-    bool  hasPoint	 = false;
-    size_t end		 = pos;
-    if(!JapaneseNumbers_ParseUnsigned(number, length, pos, &end, &intDigits, &fracDigits, &hasPoint) || end != length) {
-        arrfree(intDigits);
-        arrfree(fracDigits);
-        return NULL;
-    }
-    char* out = NULL;
-    if(negative) {
-        Helpers_Append(&out, "まいなす");
-    }
-    JapaneseNumbers_ReadUnsigned(&out, intDigits, fracDigits, hasPoint);
-    arrfree(intDigits);
-    arrfree(fracDigits);
-    return out;
-}
-
 char* JapaneseNumbers_ReplaceNumbers(const char* text, size_t length) {
     if(text == NULL || length == 0) {
         return NULL;

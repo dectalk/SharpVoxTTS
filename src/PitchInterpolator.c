@@ -147,11 +147,7 @@ void PitchInterpolator_Init(PitchInterpolatorState* s, const ClausePlan* plan) {
 
     s->_controlF0	   = 0;
     s->_curPhonCtrlSinging = 0;
-    s->_dbgFujiExcursion   = 0;
-    s->_dbgPhraseResp	   = 0;
-    s->_dbgAccentResp	   = 0;
-    s->_dbgBaselineOffset  = 0;
-    s->_dbgTotalOffset	   = 0;
+    s->_baselineOffset  = 0;
     s->_punctOffset	   = 0;
     s->_fujiMeanOffset	   = 0;
 
@@ -373,7 +369,7 @@ static int32_t PitchInterpolator_ComputeIntonationOffset(PitchInterpolatorState*
     // Declination ramp (linear in log-pitch = exponential F0 decay)
     int32_t baseLineOffset = s->_baselineStartOffset - (int32_t)(s->_downRampOffset >> 16) + userPitch;
     if(s->_japanese) baseLineOffset = userPitch; // no declination ramp
-    s->_dbgBaselineOffset = baseLineOffset - userPitch;
+    s->_baselineOffset = baseLineOffset - userPitch;
     if(baseLineOffset > s->_baselineEndOffset) {
         s->_downRampOffset += s->_downRampStep;
     }
@@ -382,8 +378,6 @@ static int32_t PitchInterpolator_ComputeIntonationOffset(PitchInterpolatorState*
     FujisakiPitchModel_Level(&s->_fuji, PitchInterpolator_CommandAt(s, s->_clauseFrame + PitchInterpolator_kCommandLead));
     double  ySum	  = FujisakiPitchModel_Step(&s->_fuji);
     int32_t fujiExcursion = (int32_t)(ySum * PitchInterpolator_kPitchUnitsPerNeper);
-    s->_dbgPhraseResp	  = (int32_t)(FujisakiPitchModel_PhraseResp(&s->_fuji) * PitchInterpolator_kPitchUnitsPerNeper);
-    s->_dbgAccentResp	  = (int32_t)(FujisakiPitchModel_AccentResp(&s->_fuji) * PitchInterpolator_kPitchUnitsPerNeper);
 
     // Japanese statements fall from last stressed mora, English falls by command
     int32_t shaping = 0;
@@ -397,7 +391,6 @@ static int32_t PitchInterpolator_ComputeIntonationOffset(PitchInterpolatorState*
 
     s->_punctSmooth   = (s->_punctSmooth * 7 + (s->_punctOffset + shaping)) >> 3;
     int32_t excursion = fujiExcursion + s->_punctSmooth + (int32_t)(PitchInterpolator_PullAt(s, s->_clauseFrame + PitchInterpolator_kPullLead) * PitchInterpolator_kUnitsPerSemitone);
-    s->_dbgFujiExcursion = excursion;
 
     return baseLineOffset + excursion;
 }
@@ -798,7 +791,7 @@ static void PitchInterpolator_BuildFujiProsody(PitchInterpolatorState* s) {
     for(int32_t f = 0; f < totalFrames; ++f) {
         PitchInterpolator_FirePitchEvents(s);
         PitchInterpolator_ComputeIntonationOffset(s, 0);
-        standing[f] = FujisakiPitchModel_PhraseResp(&s->_fuji) * PitchInterpolator_kPitchUnitsPerNeper + (s->_dbgBaselineOffset - (s->_baselineStartOffset + s->_baselineEndOffset) * 0.5) * rampScale;
+        standing[f] = FujisakiPitchModel_PhraseResp(&s->_fuji) * PitchInterpolator_kPitchUnitsPerNeper + (s->_baselineOffset - (s->_baselineStartOffset + s->_baselineEndOffset) * 0.5) * rampScale;
         s->_curPitchBufTime++;
         s->_clauseFrame++;
     }
@@ -973,7 +966,6 @@ static void PitchInterpolator_Interpolate_Pitch(PitchInterpolatorState* s) {
         // Scale around the clause mean so PitchHz stays the average pitch
         int32_t totalOffset = (int32_t)(((int64_t)(intonBase - s->_fujiMeanOffset + s->_clauseLevel) * s->_vpIntonation) >> 16);
         totalOffset	    = (int16_t)totalOffset; // preserve C short-truncation behaviour
-        s->_dbgTotalOffset  = totalOffset;
         s->_controlF0	    = (int32_t)((((int64_t)totalOffset * s->_vpPitchRange) >> 16) + s->_vpBaselinePitch);
 
         // Phoneme onset spikes (range-independent, applied post-scaling)
@@ -1057,30 +1049,3 @@ static void PitchInterpolator_Interpolate_Pitch(PitchInterpolatorState* s) {
     s->_clauseFrame++;
 }
 
-int32_t PitchInterpolator_DbgF0(const PitchInterpolatorState* s) {
-    return s->_controlF0;
-}
-int32_t PitchInterpolator_DbgFujiExcursion(const PitchInterpolatorState* s) {
-    return s->_dbgFujiExcursion;
-}
-int32_t PitchInterpolator_DbgPhraseResp(const PitchInterpolatorState* s) {
-    return s->_dbgPhraseResp;
-}
-int32_t PitchInterpolator_DbgAccentResp(const PitchInterpolatorState* s) {
-    return s->_dbgAccentResp;
-}
-int32_t PitchInterpolator_DbgBaselineOffset(const PitchInterpolatorState* s) {
-    return s->_dbgBaselineOffset;
-}
-int32_t PitchInterpolator_DbgTotalOffset(const PitchInterpolatorState* s) {
-    return s->_dbgTotalOffset;
-}
-int32_t PitchInterpolator_DbgPitchBufTime(const PitchInterpolatorState* s) {
-    return s->_curPitchBufTime;
-}
-int32_t PitchInterpolator_DbgNextPitchBufTime(const PitchInterpolatorState* s) {
-    return s->_nextPitchBufTime;
-}
-int32_t PitchInterpolator_DbgPitchBufOutIndex(const PitchInterpolatorState* s) {
-    return s->_pitchBufOutIndex;
-}

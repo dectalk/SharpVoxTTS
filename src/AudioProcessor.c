@@ -27,15 +27,8 @@
 
 // Hz-based pitch offsets from kNormalPitch
 #define AudioProcessor_kHZ_4 ((int32_t)(591 - AudioProcessor_kNormalPitch)) // 12
-#define AudioProcessor_kHZ_6 ((int32_t)(597 - AudioProcessor_kNormalPitch)) // 18
 #define AudioProcessor_kHZ_7 ((int32_t)(600 - AudioProcessor_kNormalPitch)) // 21
-#define AudioProcessor_kHZ_9 ((int32_t)(606 - AudioProcessor_kNormalPitch)) // 27
-#define AudioProcessor_kHZ_10 ((int32_t)(608 - AudioProcessor_kNormalPitch)) // 29
-#define AudioProcessor_kHZ_12 ((int32_t)(614 - AudioProcessor_kNormalPitch)) // 35
-#define AudioProcessor_kHZ_14 ((int32_t)(620 - AudioProcessor_kNormalPitch)) // 41
 #define AudioProcessor_kHZ_18 ((int32_t)(630 - AudioProcessor_kNormalPitch)) // 51
-#define AudioProcessor_kHZ_20 ((int32_t)(636 - AudioProcessor_kNormalPitch)) // 57
-#define AudioProcessor_kHZ_28 ((int32_t)(656 - AudioProcessor_kNormalPitch)) // 77
 
 // accent and boundary tone placement,  Onsets are frames relative to the vowel start
 // accent commands lead the stressed vowel by 15-20 ms
@@ -75,14 +68,6 @@ static inline int32_t AudioProcessor_MaxI32(int32_t a, int32_t b) {
         }                                                                             \
         (dst) = (a);                                                                  \
         (a)   = NULL;                                                                 \
-    } while(0)
-#define AudioProcessor_Dup(dst, a)                                                    \
-    do {                                                                              \
-        (dst) = NULL;                                                                 \
-        if(arrlenu(a) > 0) {                                                          \
-            arrsetlen((dst), arrlenu(a));                                             \
-            memcpy((dst), (a), arrlenu(a) * sizeof(*(a)));                            \
-        }                                                                             \
     } while(0)
 
 static void AudioProcessor_InitFromVoice(AudioProcessorState* s, const VoiceData* vd);
@@ -329,58 +314,16 @@ void AudioProcessor_Free(AudioProcessorState* s) {
     arrfree(s->_pitchBufDuration);
 }
 
-void AudioProcessor_Copy(AudioProcessorState* dst, const AudioProcessorState* src) {
-    *dst = *src;
-    AudioProcessor_Dup(dst->_phonBuf1, src->_phonBuf1);
-    AudioProcessor_Dup(dst->_phonCtrlBuf1, src->_phonCtrlBuf1);
-    AudioProcessor_Dup(dst->_userPitchBuf1, src->_userPitchBuf1);
-    AudioProcessor_Dup(dst->_userDurBuf1, src->_userDurBuf1);
-    AudioProcessor_Dup(dst->_userNoteBuf1, src->_userNoteBuf1);
-    AudioProcessor_Dup(dst->_userRateBuf1, src->_userRateBuf1);
-    AudioProcessor_Dup(dst->_aspirationBuf1, src->_aspirationBuf1);
-    AudioProcessor_Dup(dst->_tiltBuf1, src->_tiltBuf1);
-    AudioProcessor_Dup(dst->_effortBuf1, src->_effortBuf1);
-    AudioProcessor_Dup(dst->_vibDepthBuf1, src->_vibDepthBuf1);
-    AudioProcessor_Dup(dst->_vibRateBuf1, src->_vibRateBuf1);
-    AudioProcessor_Dup(dst->_tremDepthBuf1, src->_tremDepthBuf1);
-    AudioProcessor_Dup(dst->_tremRateBuf1, src->_tremRateBuf1);
-    AudioProcessor_Dup(dst->_phonBuf2, src->_phonBuf2);
-    AudioProcessor_Dup(dst->_phonCtrlBuf2, src->_phonCtrlBuf2);
-    AudioProcessor_Dup(dst->_userPitchBuf2, src->_userPitchBuf2);
-    AudioProcessor_Dup(dst->_userDurBuf2, src->_userDurBuf2);
-    AudioProcessor_Dup(dst->_userNoteBuf2, src->_userNoteBuf2);
-    AudioProcessor_Dup(dst->_userRateBuf2, src->_userRateBuf2);
-    AudioProcessor_Dup(dst->_aspirationBuf2, src->_aspirationBuf2);
-    AudioProcessor_Dup(dst->_tiltBuf2, src->_tiltBuf2);
-    AudioProcessor_Dup(dst->_effortBuf2, src->_effortBuf2);
-    AudioProcessor_Dup(dst->_vibDepthBuf2, src->_vibDepthBuf2);
-    AudioProcessor_Dup(dst->_vibRateBuf2, src->_vibRateBuf2);
-    AudioProcessor_Dup(dst->_tremDepthBuf2, src->_tremDepthBuf2);
-    AudioProcessor_Dup(dst->_tremRateBuf2, src->_tremRateBuf2);
-    AudioProcessor_Dup(dst->_durBuf, src->_durBuf);
-    AudioProcessor_Dup(dst->_pitchBufFreq, src->_pitchBufFreq);
-    AudioProcessor_Dup(dst->_pitchBufTime, src->_pitchBufTime);
-    AudioProcessor_Dup(dst->_pitchBufFlags, src->_pitchBufFlags);
-    AudioProcessor_Dup(dst->_pitchBufDuration, src->_pitchBufDuration);
-}
-
 static void AudioProcessor_InitFromVoice(AudioProcessorState* s, const VoiceData* vd) {
     s->_speechRate	   = vd->Rate;
-    s->_vpRiseAmt	   = vd->RiseAmt;
-    s->_vpAssertiveness   = vd->Assertiveness;
     s->_vpBaselineFall	   = vd->BaselineFall;
-    s->_stressDurTime	   = vd->StressDurTime;
     s->_vpPitchRange	   = ((int64_t)vd->PitchRange << 16) / 100;
-    s->_vpStressGain	   = ((int64_t)vd->StressGain << 16) * 3 / 2 / 100;
     s->_vibratoDepth1	   = ((int64_t)vd->VibratoDepth1Raw << 16) / 1000;
     s->_vibratoDepth2	   = ((int64_t)vd->VibratoDepth2Raw << 16) / 1000;
     int64_t vf	   = ((int64_t)vd->VibratoFreqRaw << 16) / 10;
     s->_vibratoFreq	   = (vf * 256) / 200;
     s->_vpIntonation	   = ((int64_t)vd->Intonation << 16) / 100;
     s->_voiceNaturalPitch = AudioProcessor_HzToPitch(vd->PitchHz);
-    s->_vpUptalkAmt	   = vd->UptalkAmt;
-    s->_vpBreakStrength   = vd->BreakStrength;
-    s->_vpEmphasisBoost   = vd->EmphasisBoost;
     s->_vocalConfidence   = vd->VocalConfidence;
 
     s->_vpFujiPhraseAmp	     = vd->FujisakiPhraseAmpQ16;
@@ -498,7 +441,6 @@ static void AudioProcessor_InitRateParams(AudioProcessorState* s) {
             s->_rateRatioLowGain += ((s->_rateRatio - s->_rateRatioLowGain) * linFrac) >> 16;
         }
     }
-    s->_stressDuration = (int16_t)((s->_rateRatio * s->_stressDurTime) >> 16);
 }
 
 static void AudioProcessor_InitPitchParams(AudioProcessorState* s) {
@@ -2143,8 +2085,8 @@ static void AudioProcessor_CalcRampSteps(AudioProcessorState* s) {
 
 // Fill_Pitch_Buf - prosody event generation.
 //
-// Events carry (amplitude, duration); PitchInterpolator maps them
-// to Fujisaki phrase/accent/boundary commands.
+// Events carry timing, PitchInterpolator derives the accent levels.
+// Only boundary tones use the amplitude.
 //
 // Nuclear accent (kPitchRise / kPitchFall):
 //   kPitchRise marks the start of the nuclear region; no F0 event fires on this vowel.
@@ -2165,8 +2107,6 @@ static void AudioProcessor_CalcRampSteps(AudioProcessorState* s) {
 static void AudioProcessor_FillPitchBuf(AudioProcessorState* s) {
     bool pitchIsFallen    = true;
     s->_pitchBufInIndex      = 0;
-    int32_t stressCounter = 0;
-    int32_t curBaseline   = 0;
     s->_pitchTimeOffset      = 0;
     s->_lastEventTime	      = 0;
 
@@ -2180,11 +2120,9 @@ static void AudioProcessor_FillPitchBuf(AudioProcessorState* s) {
 
         int64_t prevCtrl = AudioProcessor_GetCtrl2(s, i - 1);
 
-        // Phrase reset after silence - resets the baseline accumulator in PitchInterpolator.
+        // Phrase reset after silence
         if(((prevCtrl & kSilenceTypeField) >> kSilenceTypeShift) != 0) {
-            int16_t resetAmt = (int16_t)((0 - curBaseline) * s->_vpBreakStrength / 50);
-            AudioProcessor_StorePitchEvent(s, resetAmt, 0, 0, kPhraseReset);
-            curBaseline += resetAmt;
+            AudioProcessor_StorePitchEvent(s, 0, 0, 0, kPhraseReset);
             pitchIsFallen = true;
         }
 
@@ -2209,8 +2147,7 @@ static void AudioProcessor_FillPitchBuf(AudioProcessorState* s) {
                             break;
                         }
                     }
-                    AudioProcessor_StorePitchEvent(s, s->_vpRiseAmt, (int16_t)held, AudioProcessor_kJapaneseAccentOnset, flags);
-                    curBaseline += s->_vpRiseAmt;
+                    AudioProcessor_StorePitchEvent(s, 0, (int16_t)held, AudioProcessor_kJapaneseAccentOnset, flags);
                 }
                 pitchIsFallen = false;
             }
@@ -2221,94 +2158,24 @@ static void AudioProcessor_FillPitchBuf(AudioProcessorState* s) {
             // Only emphatic stress (user-commanded, e.g. ALL CAPS) fires an accent event.
             if(curStress == kEmphaticStress &&
                (curCtrl & (kPitchRise | kPitchFall | kPitchRise1 | kPitchFall1)) == 0) {
-                int16_t pitchT = (int16_t)(AudioProcessor_kHZ_28 + (s->_vpEmphasisBoost * AudioProcessor_kHZ_14 / 100));
-
-                switch(stressCounter) {
-                    case 0:
-                        pitchT += AudioProcessor_kHZ_10;
-                        break;
-                    case 1:
-                        pitchT += AudioProcessor_kHZ_9;
-                        break;
-                    case 2:
-                        pitchT += AudioProcessor_kHZ_6;
-                        break;
-                    case 3:
-                        pitchT += AudioProcessor_kHZ_4;
-                        break;
-                    default:
-                        break;
-                }
-
-                if(s->_endPunctuation == _Quest_ || s->_endPunctuation == _Tilde_) {
-                    pitchT >>= 1;
-                }
-
                 int16_t timeT = (curSylType & kTerm_End) != 0
                             ? (int16_t)((-60) / AudioProcessor_kFrameTime)
                             : (int16_t)0;
 
-                // exclamations widen accents, intonation not pressure
-                int32_t stressGain = (s->_endPunctuation == _Exclam_) ? s->_vpStressGain * 3 / 2 : s->_vpStressGain;
-                pitchT		   = (int16_t)((stressGain * pitchT) >> 16);
-
-                // Stress accent: brief rise-fall, amplitude pitchT
-                AudioProcessor_StorePitchEvent(s, pitchT, curDur, timeT, kPitchStress_Flg);
-                stressCounter++;
+                AudioProcessor_StorePitchEvent(s, 0, curDur, timeT, kPitchStress_Flg);
             }
 
             // NUCLEAR FALL
             if((curCtrl & kPitchFall) != 0) {
-                // Nuclear depth comes from clause type, not nucleus position (Taylor 2000):
-                // a mid-clause nucleus falls as far as a clause-final one.
-                int16_t fallAmt;
-                if((curSylType & kTerm_End) == 0 && (curSylType & kVerb_End) != 0) {
-                    fallAmt = 0;
-                } else {
-                    if(s->_endPunctuation == _Comma_) {
-                        // Continuation: moderate fall, boundary rise supplies the L-H%.
-                        fallAmt = (int16_t)(0 - AudioProcessor_kHZ_12);
-                    } else if(s->_endPunctuation == _Period_) {
-                        fallAmt = (int16_t)(0 - AudioProcessor_kHZ_20);
-                    } else if(s->_endPunctuation == _Quest_) {
-                        fallAmt = (int16_t)(0 - AudioProcessor_kHZ_7);
-                    } else if(s->_endPunctuation == _Exclam_) {
-                        fallAmt = (int16_t)(0 - AudioProcessor_kHZ_20);
-                    } else if(s->_endPunctuation == _Tilde_) {
-                        fallAmt = (int16_t)(0 - AudioProcessor_kHZ_4);
-                    } else if(s->_endPunctuation == _Ellipsis_) {
-                        fallAmt = (int16_t)(0 - AudioProcessor_kHZ_14);
-                    } else {
-                        fallAmt = (int16_t)(0 - AudioProcessor_kHZ_12);
-                    }
-                    if(s->_endPunctuation == _Period_ || s->_endPunctuation == _Exclam_) {
-                        fallAmt += (int16_t)(s->_vpUptalkAmt * (AudioProcessor_kHZ_20 + AudioProcessor_kHZ_4) / 100);
-                    }
-                }
-
-                // English: peak-targeting nuclear hat. The event rises to the same
-                // absolute peak line as the head accents (RiseAmt1) and plunges to
-                // an absolute floor of fallAmt below the baseline (MITalk Tune A
-                // constant terminal value). amp encodes 2*peak+floor.
-                if((curCtrl & kJapaneseMora) != 0) {
-                    fallAmt = (int16_t)(0 - s->_vpRiseAmt);
-                } else {
-                    int16_t floorDepth = (int16_t)((int64_t)s->_vpAssertiveness * (0 - fallAmt) >> 16);
-                    fallAmt = (int16_t)(0 - floorDepth);
-                }
-                curBaseline += fallAmt;
                 pitchIsFallen = true;
             }
 
-            // PRONOUN ACCENT: mild rise-fall on pronoun vowels, scaled by VocalConfidence.
+            // PRONOUN ACCENT on pronoun vowels, below 4 it is too small to matter.
             // Fires regardless of stress - confident speakers mark I/you/he/she/it/we/they
             // with a subtle peak even when unstressed.
-            if(s->_vocalConfidence > 0 && (curCtrl & kPronounWord) != 0 &&
+            if(s->_vocalConfidence >= 4 && (curCtrl & kPronounWord) != 0 &&
                (curCtrl & (kPitchRise | kPitchFall | kPitchRise1 | kPitchFall1)) == 0) {
-                int16_t pronounAmt = (int16_t)(AudioProcessor_kHZ_10 * s->_vocalConfidence / 100);
-                if(pronounAmt > 0) {
-                    AudioProcessor_StorePitchEvent(s, pronounAmt, curDur, (int16_t)(curDur / 2), kPitchStress_Flg);
-                }
+                AudioProcessor_StorePitchEvent(s, 0, curDur, (int16_t)(curDur / 2), kPitchStress_Flg);
             }
 
             // BOUNDARY TONES (question, tilde, comma).

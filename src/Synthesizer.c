@@ -290,9 +290,6 @@ void Synthesizer_Init(SynthesizerState* s, int32_t sampleRate) {
     // in Hz, normalising to unity gain at a fixed frequency makes the output level rate-invariant.
     s->_preemphScale_q12 = (int32_t)(4096.0 * sampleRate / (2.0 * M_PI * Synthesizer_kPreemphUnityHz) + 0.5);
 
-    // (1<<28)/sampleRate in Q4: glotPhaseInc = effF0Hz * _phaseIncPerHz_q4 >> 4
-    s->_phaseIncPerHz_q4 = (int32_t)((1LL << 28) / sampleRate);
-
     for(int k = 0; k < 3; ++k) {
         s->_flutterInc[k]   = (uint32_t)(Synthesizer_kFlutterHz[k] * 4294967296.0 / sampleRate);
         s->_flutterPhase[k] = (uint32_t)k * 0x55555555u;
@@ -368,8 +365,7 @@ void Synthesizer_Init(SynthesizerState* s, int32_t sampleRate) {
     s->_nasalNorm_q15						  = 32768;
 
     s->_glotPhase = s->_glotPhaseInc = 0;
-    s->_chorusPhase = s->_chorusPhaseInc = 0;
-    s->_Ne_fp = s->_chorusNe_fp = 655360;
+    s->_Ne_fp = 655360;
     s->_voiceGain_f	      = 0.0f;
 
     s->_shimmerScale	 = 1.0f;
@@ -520,11 +516,9 @@ static void Synthesizer_InitFixedFormants(SynthesizerState* s) {
 }
 
 void Synthesizer_ComputeGlotWave(SynthesizerState* s, int16_t vGain) {
-    float Oq       = 0.30f + s->_openQuotient * 0.004f;
-    float chorusOq = Oq + s->VoiceChorus * 0.0004f;
+    float Oq = 0.30f + s->_openQuotient * 0.004f;
 
     s->_Ne_fp	     = Synthesizer_MaxI32((int32_t)655360, Synthesizer_MinI32((int32_t)16056320, (int32_t)roundf(Oq * 16777216.0f)));
-    s->_chorusNe_fp = Synthesizer_MaxI32((int32_t)655360, Synthesizer_MinI32((int32_t)16056320, (int32_t)roundf(chorusOq * 16777216.0f)));
     s->_voiceGain_f = (vGain > 0) ? (vGain * 1140.0f) : 0.0f;
 }
 
@@ -696,7 +690,6 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     //  Onset reset (voiced/fricated start from silence)
     if(s->_voiceAmp_q8 == 0 && s->_fricAmp_q8 == 0 && (tVoiceAmp > 0 || tFricAmp > 0)) {
         s->_glotPhase	 = 0;
-        s->_chorusPhase	 = 0;
         s->_shimmerScale	 = 1.0f;
         s->_diploScale	 = 1.0f;
         s->_cycleCount	 = 0;
@@ -907,16 +900,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     int32_t dTilt	   = (tTilt - s->_tilt_q15) / s->SampFrameLen;
 
     // OQ/tilt bias  computed once in float before the hot loop.
-    float frameTiltBias = s->_voiceTiltBias;
-    if(s->OQStressLink != 0 && frame.Effort > 0)
-        frameTiltBias -= (frame.Effort / 100.0f) * (s->OQStressLink / 100.0f) * 0.275625f;
-    if(s->OQF0Link != 0 && frame.F0 > 0) {
-        float f0Hz  = (float)Frame_PitchToHz(frame.F0) + s->PitchOffsetHz;
-        float f0Ref = s->BasePitchHz > 0 ? s->BasePitchHz : 100.0f;
-        float ratio = Synthesizer_MaxF(0.0f, Synthesizer_MinF(2.0f, (f0Hz - f0Ref) / f0Ref)) * 0.5f;
-        frameTiltBias += ratio * (s->OQF0Link / 100.0f) * 0.275625f;
-    }
-    frameTiltBias		  = Synthesizer_MaxF(-0.8728125f, Synthesizer_MinF(0.8728125f, frameTiltBias));
+    float frameTiltBias	  = Synthesizer_MaxF(-0.8728125f, Synthesizer_MinF(0.8728125f, s->_voiceTiltBias));
     int32_t frameTiltBias_q15 = (int32_t)(frameTiltBias * 32768.0f);
     // tilt values map to the source lowpass corner, fc = -Synthesizer_kTiltCornerScaleHz * ln(value),
     // converted per frame and interpolated per sample
@@ -1025,17 +1009,11 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         s->_emphG += dEmphG;
         s->_emphComp += dEmphComp;
 
-        // Vibrato: accumulate phase; look up sin; compute integer effF0Hz.
+        // Vibrato: accumulate phase, look up sin.
         // Phase increment = vibRate_q8 * 512 / sampleRate
         //   (vibRate_q8 = Hz*256; 512 = (1<<17)/256; gives increment in [0, 1<<17))
         s->_vibratoPhase_fp += (uint32_t)(s->_vibRate_q8 * 512u / (uint32_t)s->_sampleRate);
         int32_t sinVib = Synthesizer_fp_sin(s->_vibratoPhase_fp); // Q15
-
-        // vibratoHz = (vibDepth_q8/256) * (sinVib/32768) = vibDepth_q8*sinVib >> 23
-        int32_t vibratoHz = (int32_t)((int64_t)s->_vibDepth_q8 * sinVib >> 23);
-
-        int32_t effF0Hz = (int32_t)Frame_PitchToHz(frame.F0) + s->PitchOffsetHz + vibratoHz;
-        if(effF0Hz < 20) effF0Hz = 20;
 
         // glottal rate uses fractional Hz from the pitch code
         // ramped linearly from the previous frame so integer Hz held per frame does not staircase the F0
@@ -1065,12 +1043,6 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         f0Hz += (float)s->PitchOffsetHz + (float)((int64_t)s->_vibDepth_q8 * sinVib) / 8388608.0f;
         if(f0Hz < 20.0f) f0Hz = 20.0f;
         s->_glotPhaseInc = (int32_t)(f0Hz * (float)(1 << 24) / (float)s->_sampleRate);
-
-        if(s->VoiceChorus != 0) {
-            int32_t cF0Hz = (int32_t)Frame_PitchToHz((int16_t)(frame.F0 + s->VoiceChorus)) + s->PitchOffsetHz + vibratoHz;
-            if(cF0Hz < 20) cF0Hz = 20;
-            s->_chorusPhaseInc = (int32_t)((int64_t)cF0Hz * s->_phaseIncPerHz_q4 >> 4);
-        }
 
         // Tremolo: accumulate phase; compute tremMod Q15 = 1 - depth*(0.5+0.5*sin).
         s->_tremoloPhase_fp += (uint32_t)(s->_tremRate_q8 * 512u / (uint32_t)s->_sampleRate);
@@ -1140,12 +1112,6 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
 
                 int32_t phi = (int32_t)s->_glotPhase;
                 glotSample  = Synthesizer_GlotPulseBL(phi, effNe, s->_glotPhaseInc, closeK, glotW) * s->_voiceGain_f;
-                if(s->VoiceChorus != 0) {
-                    s->_chorusPhase   = (s->_chorusPhaseInc + s->_chorusPhase) & 0xFFFFFF;
-                    int32_t phi2   = (int32_t)s->_chorusPhase;
-                    float	chorus = Synthesizer_GlotPulseBL(phi2, s->_chorusNe_fp, s->_chorusPhaseInc, closeK, glotW) * s->_voiceGain_f;
-                    glotSample     = (glotSample + chorus) * 0.5f;
-                }
 
                 if(s->Diplophonia > 0) {
                     s->_diploPhase  = (s->_diploPhase + (s->_glotPhaseInc >> 1)) & 0xFFFFFF;
@@ -1190,10 +1156,8 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             } else {
                 if(s->_breathGain > 0)
                     s->_glotPhase = (s->_glotPhaseInc + s->_glotPhase) & 0xFFFFFF;
-                else {
-                    s->_glotPhase   = 0;
-                    s->_chorusPhase = 0;
-                }
+                else
+                    s->_glotPhase = 0;
                 cascadeInF = 0.0f;
             }
 
@@ -1347,7 +1311,6 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
 
         } else {
             s->_glotPhase	       = 0;
-            s->_chorusPhase	       = 0;
             s->_preemphPrev	       = 0;
             outputBuffer[offset++] = 0;
         }
@@ -1406,38 +1369,6 @@ void Synthesizer_Free(SynthesizerState* s) {
     arrfree(s->_idHpc);
     arrfree(s->_idFixLog);
     arrfree(s->_idWork);
-}
-
-static float* Synthesizer_CopyArray(const float* a) {
-    float* out = NULL;
-    if(a != NULL && arrlenu(a) > 0) {
-        arrsetlen(out, arrlenu(a));
-        if(out != NULL) {
-            memcpy(out, a, arrlenu(a) * sizeof(float));
-        }
-    }
-    return out;
-}
-
-void Synthesizer_Copy(SynthesizerState* dst, const SynthesizerState* src) {
-    *dst	   = *src;
-    dst->_lpcK	   = Synthesizer_CopyArray(src->_lpcK);
-    dst->_lpcSt	   = Synthesizer_CopyArray(src->_lpcSt);
-    dst->_lpcDk	   = Synthesizer_CopyArray(src->_lpcDk);
-    dst->_idTrig   = Synthesizer_CopyArray(src->_idTrig);
-    dst->_idCorr   = Synthesizer_CopyArray(src->_idCorr);
-    dst->_idLm	   = Synthesizer_CopyArray(src->_idLm);
-    dst->_idHpc	   = Synthesizer_CopyArray(src->_idHpc);
-    dst->_idFixLog = Synthesizer_CopyArray(src->_idFixLog);
-    dst->_idWork   = Synthesizer_CopyArray(src->_idWork);
-}
-
-int32_t Synthesizer_SampleRate(const SynthesizerState* s) {
-    return s->_sampleRate;
-}
-
-int16_t Synthesizer_OpenQuotient_get(const SynthesizerState* s) {
-    return s->_openQuotient;
 }
 
 void Synthesizer_OpenQuotient_set(SynthesizerState* s, int16_t value) {

@@ -172,9 +172,6 @@ static inline double FujisakiPitchModel_Step(FujisakiPitchModel* m) {
 static inline double FujisakiPitchModel_PhraseResp(const FujisakiPitchModel* m) {
     return m->_px1;
 }
-static inline double FujisakiPitchModel_AccentResp(const FujisakiPitchModel* m) {
-    return m->_ax1;
-}
 
 #ifdef __cplusplus
 }

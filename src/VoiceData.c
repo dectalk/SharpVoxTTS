@@ -7,7 +7,6 @@ void VoiceData_Init(VoiceData* v) {
     v->PitchHz = 122;
     v->TractScale = 1.0f;
     v->PitchRange = 120;
-    v->StressGain = 60;
     v->Rate = 160;
     v->VoiceType = 0;
     v->VGain = 65;
@@ -23,8 +22,6 @@ void VoiceData_Init(VoiceData* v) {
     v->IdentityProfile = 0;
     v->BreathAmt = 0;
     v->OpenQuotient = 50;
-    v->OQStressLink = 0;
-    v->OQF0Link = 0;
     v->LarynxOffset = 0;
     v->PharyngealAmt = 0;
     v->PitchOffsetHz = 0;
@@ -41,18 +38,8 @@ void VoiceData_Init(VoiceData* v) {
     v->BwGain1 = 135;
     v->BwGain2 = 110;
     v->BwGain3 = 100;
-    v->F2_Offset = 15;
-    v->Chorus = 0;
     v->NGain = 100;
-    v->SGain = 0;
-    v->NasalAmt = 0;
-    v->RiseAmt = 29;
-    v->FallAmt = -29;
-    v->RiseAmt1 = 100;
-    v->FallAmt1 = -29;
-    v->Assertiveness = 0x10000;
     v->BaselineFall = 18;
-    v->StressDurTime = 50;
     v->VibratoDepth1Raw = 14;
     v->VibratoDepth2Raw = 16;
     v->VibratoFreqRaw = 58;
@@ -64,17 +51,12 @@ void VoiceData_Init(VoiceData* v) {
     v->FujisakiEmphaticAccentAmpQ16 = (int32_t)(0.30 * 65536);
     v->FujisakiMonoAccentDurScalePct = 100;
     v->FujisakiFinalDropPct = 15;
-    v->UptalkAmt = 0;
-    v->StressEarly = 0;
-    v->BreakStrength = 50;
-    v->EmphasisBoost = 0;
     v->VocalConfidence = 0;
 }
 
 void VoiceData_InitWhisper(VoiceData* v) {
     VoiceData_Init(v);
     v->PitchHz = 220;
-    v->StressGain = 70;
     v->Rate = 140;
     v->VGain = 0;
     v->AGain = 400;

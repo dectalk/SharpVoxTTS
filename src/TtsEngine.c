@@ -46,8 +46,6 @@ static void TtsEngine_ResetSynthVoice(TtsEngineState* s) {
 	s->Synth.BreathAmt	 = v->BreathAmt;
 	s->Synth.IdentityProfile = v->IdentityProfile;
 	Synthesizer_OpenQuotient_set(&s->Synth, v->OpenQuotient);
-	s->Synth.OQStressLink  = v->OQStressLink;
-	s->Synth.OQF0Link      = v->OQF0Link;
 	s->Synth.BasePitchHz   = v->PitchHz;
 	s->Synth.LarynxOffset  = lo;
 	s->Synth.PharyngealAmt = v->PharyngealAmt;
@@ -85,18 +83,8 @@ void TtsEngine_Free(TtsEngineState* s) {
 	Synthesizer_Free(&s->Synth);
 }
 
-void TtsEngine_Copy(TtsEngineState* dst, const TtsEngineState* src) {
-	*dst = *src;
-	AudioProcessor_Copy(&dst->Be, &src->Be);
-	Synthesizer_Copy(&dst->Synth, &src->Synth);
-}
-
 void TtsEngine_SetVoice(TtsEngineState* s, const VoiceData* voice) {
 	s->Voice = *voice;
-	TtsEngine_RebuildPipeline(s);
-}
-
-void TtsEngine_ApplyVoice(TtsEngineState* s) {
 	TtsEngine_RebuildPipeline(s);
 }
 
@@ -323,98 +311,6 @@ char* TtsEngine_PhonemizeWord(TtsEngineState* s, const char* word, size_t length
 	s->Lang	   = savedLang;
 	s->Fe.Lang = savedLang;
 	return c.out;
-}
-
-// Walks a plan frame by frame through PitchInterpolator and appends one diagnostic record per frame.
-static void TtsEngine_AppendPitchFrameRecords(const ClausePlan* plan, TtsEngine_PitchFrameRecord** records) {
-	PitchInterpolatorState pi;
-	PitchInterpolator_Init(&pi, plan);
-	int32_t phonIdx = 0, frameInPhon = 0;
-	int32_t totalFrames = 0;
-	for(int32_t i = 0; i < plan->PhonBufInIndex; i++) {
-		totalFrames += plan->DurBuf[i];
-	}
-	for(int32_t f = 0; f < totalFrames; f++) {
-		if(frameInPhon == 0) {
-			PitchInterpolator_DoNote(&pi, phonIdx);
-		}
-		PitchInterpolator_Step(&pi);
-		const char*		   namePtr = AudioProcessor_PhonemeNamesTable[plan->PhonBuf[phonIdx]];
-		TtsEngine_PitchFrameRecord rec	   = {namePtr ? namePtr : "?", frameInPhon, PitchInterpolator_DbgF0(&pi),
-						      PitchInterpolator_DbgFujiExcursion(&pi), PitchInterpolator_DbgPhraseResp(&pi),
-						      PitchInterpolator_DbgAccentResp(&pi), PitchInterpolator_DbgBaselineOffset(&pi),
-						      PitchInterpolator_DbgTotalOffset(&pi)};
-		arrput(*records, rec);
-		frameInPhon++;
-		if(frameInPhon >= plan->DurBuf[phonIdx]) {
-			phonIdx++;
-			frameInPhon = 0;
-		}
-	}
-	PitchInterpolator_Free(&pi);
-}
-
-typedef struct TtsEngine_FirstCtx {
-	PhonemeToken* tokens;
-	int16_t	      endPunct;
-	bool	      got;
-} TtsEngine_FirstCtx;
-
-// Just take the first sentence for now if multi-sentence
-static bool TtsEngine_TakeFirst(const PhonemeToken* tokens, size_t count, int16_t endPunct, bool isLast, void* user) {
-	(void)isLast;
-	TtsEngine_FirstCtx* c = (TtsEngine_FirstCtx*)user;
-	if(c->got) {
-		return true;
-	}
-	for(size_t i = 0; i < count; i++) {
-		arrput(c->tokens, tokens[i]);
-	}
-	c->endPunct = endPunct;
-	c->got	    = true;
-	return true;
-}
-
-TtsEngine_PitchFrameRecord* TtsEngine_DumpPitchFrames(TtsEngineState* s, const char* text, size_t length) {
-	TtsEngine_PitchFrameRecord* records  = NULL;
-	TextCommands_Segment*	    segments = TextCommands_ParseSegments(text, length, &s->Klattsch);
-	for(size_t si = 0; si < arrlenu(segments); si++) {
-		const TextCommands_Segment* seg = &segments[si];
-		if(seg->Kind == TextCommands_kCmd) {
-			continue;
-		}
-
-		PhonemeToken* tokens   = NULL;
-		int16_t	      endPunct = 0;
-		ClausePlan    plan;
-		ClausePlan_Init(&plan);
-
-		if(seg->Kind == TextCommands_kKlattschText) {
-			tokens = TtsEngine_CompileKlattsch(s, seg);
-		} else if(seg->Kind == TextCommands_kSinging) {
-			AudioProcessor_ProcessSinging(&s->Be, seg->Singing, (int32_t)arrlen(seg->Singing), &plan);
-			TtsEngine_AppendPitchFrameRecords(&plan, &records);
-			ClausePlan_Free(&plan);
-			continue;
-		} else {
-			TtsEngine_FirstCtx first = {NULL, 0, false};
-			Phonemizer_TextToSentenceTokens(&s->Fe, seg->Text, arrlenu(seg->Text), TtsEngine_TakeFirst, &first);
-			tokens	 = first.tokens;
-			endPunct = first.endPunct;
-			if(arrlen(tokens) == 0) {
-				arrfree(tokens);
-				ClausePlan_Free(&plan);
-				continue;
-			}
-		}
-
-		AudioProcessor_Process(&s->Be, tokens, (int32_t)arrlen(tokens), endPunct, &plan);
-		TtsEngine_AppendPitchFrameRecords(&plan, &records);
-		ClausePlan_Free(&plan);
-		arrfree(tokens);
-	}
-	TextCommands_FreeSegments(segments);
-	return records;
 }
 
 typedef struct TtsEngine_SpeakCtx {
