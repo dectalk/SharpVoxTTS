@@ -36,7 +36,7 @@ static void PrintHelp() {
     printf("  -r, --rate <value>     Speech rate (default: 160)\n");
     printf("  -s, --samplerate <hz>  Output sample rate, 8000-48000 (default: 24000)\n");
     printf("  -m, --moonbase         Render at 11025 Hz, upsample 4x to 44100 Hz by sample repetition\n");
-    printf("  -v, --voice <name>     Voice preset name \xe2\x80\x94 loads voices/<name>.json, fallback to baseline/whisper builtins\n");
+    printf("  -v, --voice <name>     Voice preset name \xe2\x80\x94 voices/<name>.json if present, else built in\n");
     printf("  -h, --help             Show this help message\n");
     printf("\n");
     printf("With no text argument and stdin piped, lines are read and spoken as they\n");
@@ -346,15 +346,8 @@ int main(int argc, char* argv[]) {
     VoiceData voice;
     VoiceData_Init(&voice);
     bool voiceLoaded = TryLoadVoiceJson(voicePreset, voice);
-    if (!voiceLoaded && voicePreset == "dan" && VoicePresets_TryGet(voicePreset.c_str(), &voice)) {
-        voiceLoaded = true;
-    }
-    if (!voiceLoaded) {
-        if (voicePreset == "whisper") {
-            VoiceData_InitWhisper(&voice);
-        } else {
-            VoiceData_Init(&voice);
-        }
+    if (!voiceLoaded && voicePreset != "baseline" && !VoicePresets_TryGet(voicePreset.c_str(), &voice)) {
+        return 1;
     }
     voice.Rate = static_cast<int16_t>(rate);
 

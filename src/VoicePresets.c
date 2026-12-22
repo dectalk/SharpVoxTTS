@@ -286,11 +286,7 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->BwGain3 = 111;
         return true;
     }
-    printf("unknown voice: ");
-    for(const char* c = name; *c; c++) {
-        putchar(VoicePresets_Lower(*c));
-    }
-    putchar('\n');
+    fprintf(stderr, "unknown voice: %s\n", name);
     return false;
 }
 
