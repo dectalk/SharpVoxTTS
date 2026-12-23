@@ -554,6 +554,12 @@ static Frame SpeechRenderer_SaveFrame(SpeechRendererState* s, int16_t f0) {
     int16_t curF1 = (int16_t)(s->_controlData[SpeechRenderer_kF1] * s->_tractScale);
     int16_t curF2 = (int16_t)(s->_controlData[SpeechRenderer_kF2] * s->_tractScale);
     int16_t curF3 = (int16_t)(s->_controlData[SpeechRenderer_kF3] * s->_tractScale);
+    bool    singing = s->_plan && s->_plan->Pitch.Singing != 0;
+
+    // Singers raise F1 with the note once pitch passes it (Joliveau et al. 2004), just below keeps loudness even
+    if(singing && f0 > 0) {
+        curF1 = (int16_t)MaxI(curF1, (int32_t)(0.9f * Frame_PitchToHz(f0)));
+    }
 
     while(curF2 - curF1 < 200) {
         curF1 -= 10;
@@ -588,7 +594,7 @@ static Frame SpeechRenderer_SaveFrame(SpeechRendererState* s, int16_t f0) {
     f.VibRate    = (uint8_t)(s->_curKlattsch[SpeechRenderer_kVibRIdx] >> 16);
     f.TremDepth  = (uint8_t)(s->_curKlattsch[SpeechRenderer_kTremDIdx] >> 16);
     f.TremRate   = (uint8_t)(s->_curKlattsch[SpeechRenderer_kTremRIdx] >> 16);
-    f.Singing    = (s->_plan && s->_plan->Pitch.Singing != 0) ? 1 : 0;
+    f.Singing    = singing ? 1 : 0;
 
     // Pressure decays 0.3 dB/s of level while speaking. A pause long enough to inhale refills it, a shorter one
     // lets the speaker rebuild it to 97%. It is released over the last 150 ms before a breath pause, down to 36%
