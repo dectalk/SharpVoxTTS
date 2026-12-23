@@ -193,6 +193,7 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
             "jess",
             "john",
             "matt",
+            "mika",
             "pirate",
             "robot",
             "tommy",

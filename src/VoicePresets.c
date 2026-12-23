@@ -214,6 +214,19 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->BwGain3 = 109;
         return true;
     }
+    if(strcmp(key, "mika") == 0) {
+        VoiceData_Init(outVoice);
+        outVoice->IdentityProfile = 2;
+        outVoice->Rate = 165;
+        outVoice->PitchHz = 320;
+        outVoice->VoiceType = 1;
+        outVoice->TractScale = 1.12f;
+        outVoice->F4Freq = 4350;
+        outVoice->F4BW = 250;
+        outVoice->F5Freq = 6150;
+        outVoice->F5BW = 300;
+        return true;
+    }
     if(strcmp(key, "pirate") == 0) {
         VoiceData_Init(outVoice);
         outVoice->PitchHz = 141;

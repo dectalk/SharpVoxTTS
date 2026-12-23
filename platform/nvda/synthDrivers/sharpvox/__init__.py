@@ -27,7 +27,7 @@ _MAX_PITCH = 800
 # preset ids passed to sharpvox_set_voice, paul is the default
 _VOICES = (
 	"paul", "dan", "beth", "chris", "deborah", "jack", "jess",
-	"john", "matt", "pirate", "robot", "tommy", "whisper",
+	"john", "matt", "mika", "pirate", "robot", "tommy", "whisper",
 )
 
 # code passed to [:lang], display name

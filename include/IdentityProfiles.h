@@ -40,6 +40,8 @@ extern const int      IdentityProfiles_kNumPhonFeatures;
 
 extern const int8_t IdentityProfiles_kDan[IdentityProfiles_kNumTerms][IdentityProfiles_kNumBins];
 extern const int8_t IdentityProfiles_kDanCap[IdentityProfiles_kNumBins];
+extern const int8_t IdentityProfiles_kMika[IdentityProfiles_kNumTerms][IdentityProfiles_kNumBins];
+extern const int8_t IdentityProfiles_kMikaCap[IdentityProfiles_kNumBins];
 
 // Correction table for a profile ID, NULL for none
 const int8_t (*IdentityProfiles_Get(int16_t id))[IdentityProfiles_kNumBins];

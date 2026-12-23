@@ -749,8 +749,10 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         for(int k = 0; k < IdentityProfiles_kNumFeatures; ++k) s->_idFeat[k] = a * s->_idFeat[k] + (1.0f - a) * (float)((bits >> k) & 1);
 
         // Fant higher-pole correction for neutral tract modes (2n-1)*500 Hz above F8, plus open-phase noise high-pass at 3 kHz
-        if(s->_idHpcRate != s->_sampleRate) {
+        if(s->_idHpcRate != s->_sampleRate || s->_idTract != s->TractScale) {
             s->_idHpcRate = s->_sampleRate;
+            s->_idTract   = s->TractScale;
+            s->_pfRate    = 0;
             // constant bin spacing and pole density in Hz, so the fit resolves the same detail at any rate
             double span = 0.5 * s->_sampleRate / IdentityProfiles_kMaxHz;
             s->_idN	    = MaxI(2, (int)lround((kProfS - 1) * span) + 1);
@@ -775,7 +777,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             for(int j = 0; j < s->_idN; ++j) {
                 double f = 0.5 * s->_sampleRate * j / (s->_idN - 1), acc = 0.0;
                 for(int n = 9; n < 49; ++n) {
-                    double fn = (2 * n - 1) * 500.0, re = 1.0 - (f / fn) * (f / fn), im = 0.15 * f / fn;
+                    double fn = (2 * n - 1) * 500.0 * s->TractScale, re = 1.0 - (f / fn) * (f / fn), im = 0.15 * f / fn;
                     acc -= 10.0 * log10(re * re + im * im);
                 }
                 s->_idHpc[j] = (float)acc;
@@ -1204,7 +1206,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
                             const float zbw = 450.0f;
                             const float depth[2] = {1.8f, 2.0f};
                             for(int k = 0; k < 2; ++k) {
-                                float fz = 35000.0f / (4.0f * depth[k]), w = 2.0f * (float)M_PI * fz / s->_sampleRate;
+                                float fz = 35000.0f * s->TractScale / (4.0f * depth[k]), w = 2.0f * (float)M_PI * fz / s->_sampleRate;
                                 float rz = expf(-(float)M_PI * zbw / s->_sampleRate), rp = expf(-(float)M_PI * 1200.0f / s->_sampleRate);
                                 s->_pfC[k][0] = -2.0f * rz * cosf(w); s->_pfC[k][1] = rz * rz;
                                 s->_pfC[k][2] = -2.0f * rp * cosf(w); s->_pfC[k][3] = rp * rp;

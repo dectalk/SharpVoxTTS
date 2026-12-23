@@ -62,6 +62,7 @@ typedef struct SynthesizerState {
 	int16_t BreathAmt;
 
 	int16_t IdentityProfile;
+	float	TractScale;
 
 	int16_t LarynxOffset;
 	int16_t PharyngealAmt;
@@ -120,6 +121,7 @@ typedef struct SynthesizerState {
 	float	_lpcG;
 	float	_pfC[2][4], _pfG[2], _pfS[2][2]; // piriform zero and pole coefficients, gains, states
 	int32_t _pfRate;
+	float	_idTract; // tract scale the cached identity filters were built for
 	float	_lpcDg;
 	int32_t _idSolveCount;
 	float	_idFeat[IdentityProfiles_kNumFeatures];
