@@ -3,6 +3,7 @@
 #include "../include/Tables.h"
 #include "../include/stb_ds.h"
 
+#include <stdlib.h>
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
@@ -27,6 +28,9 @@ static const double PitchInterpolator_kQuestionNuclearScale = 0.4;
 // Spanish marks stress mostly by pitch, prenuclear peaks are larger and the nuclear accent is low
 static const double PitchInterpolator_kSpanishHeadScale	   = 1.8;
 static const double PitchInterpolator_kSpanishNuclearScale = 0.3;
+
+// highest third of clause above PitchHz, pitch units
+#define PitchInterpolator_kHighPointLevel ((int32_t)17)
 
 // level drop per continuation clause (after a comma), pitch units ~1.1 semitones at the default range, capped at two clauses.
 #define PitchInterpolator_kContinuationClauseLevel ((int32_t)-24)
@@ -133,7 +137,7 @@ void PitchInterpolator_Init(PitchInterpolatorState* s, const ClausePlan* plan) {
     s->_controlF0	   = 0;
     s->_baselineOffset  = 0;
     s->_punctOffset	   = 0;
-    s->_fujiMeanOffset	   = 0;
+    s->_fujiCentre	   = 0;
 
     PitchInterpolator_BuildFujiProsody(s);
 
@@ -663,8 +667,13 @@ static double PitchInterpolator_PullAt(const PitchInterpolatorState* s, int32_t 
     return s->_pulls[count - 1].level;
 }
 
+static int PitchInterpolator_Descending(const void* a, const void* b) {
+    const int32_t x = *(const int32_t*)a, y = *(const int32_t*)b;
+    return (x < y) - (x > y);
+}
+
 // Precomputes per-word vowel data, the last-vowel window, and the clause
-// mean offset by replaying the intonation profile.
+// centre by replaying the intonation profile.
 static void PitchInterpolator_BuildFujiProsody(PitchInterpolatorState* s) {
     const ClausePlan* plan = s->_plan;
     const int32_t     n	   = plan->PhonBufInIndex;
@@ -754,10 +763,9 @@ static void PitchInterpolator_BuildFujiProsody(PitchInterpolatorState* s) {
     PitchInterpolator_BuildCommands(s, standing);
     arrfree(standing);
 
-    // Remove mean intonation so PitchHz stays the average pitch.
-    int64_t sum	        = 0;
-    int32_t voicedCount = 0;
-    int32_t phonIdx	= 0;
+    // Speaking pitch is heard from high points, so PitchHz sets level of highest third.
+    int32_t* voiced  = NULL;
+    int32_t  phonIdx = 0;
     PitchInterpolator_RestorePitchState(s);
     FujisakiPitchModel_PrimeLevel(&s->_fuji, PitchInterpolator_CommandAt(s, 0));
     PitchInterpolator_FirePhraseCommand(s);
@@ -770,13 +778,20 @@ static void PitchInterpolator_BuildFujiProsody(PitchInterpolatorState* s) {
         while(phonIdx + 1 < (int32_t)arrlenu(s->_phonStartFrame) && s->_phonStartFrame[(size_t)phonIdx + 1] <= f) {
             phonIdx++;
         }
-        // final fall excluded so mean does not cancel it
-        if(phonIdx < plan->PhonBufInIndex && !(s->_lastVowelDur > 0 && f >= s->_lastVowelStartFrame) && (Tables_GetFeatureFlags(PitchInterpolator_GetPhon(s, phonIdx)) & kVoicedF) != 0) {
-            sum += off;
-            voicedCount++;
+        if(phonIdx < plan->PhonBufInIndex && (Tables_GetFeatureFlags(PitchInterpolator_GetPhon(s, phonIdx)) & kVoicedF) != 0) {
+            arrput(voiced, off);
         }
     }
-    s->_fujiMeanOffset = voicedCount > 0 ? (int32_t)llround((double)sum / voicedCount) : 0;
+    const int32_t count = (int32_t)arrlen(voiced);
+    const int32_t top	= (count + 2) / 3;
+    s->_fujiCentre	= 0;
+    if(count > 0) {
+        qsort(voiced, (size_t)count, sizeof(*voiced), PitchInterpolator_Descending);
+        int64_t sum = 0;
+        for(int32_t i = 0; i < top; ++i) sum += voiced[i];
+        s->_fujiCentre = (int32_t)(sum / top) - PitchInterpolator_kHighPointLevel;
+    }
+    arrfree(voiced);
     PitchInterpolator_RestorePitchState(s);
     FujisakiPitchModel_PrimeLevel(&s->_fuji, PitchInterpolator_CommandAt(s, 0));
 }
@@ -875,7 +890,7 @@ static void PitchInterpolator_FireAccentEvent(PitchInterpolatorState* s, int16_t
     FujisakiPitchModel_Accent(&s->_fuji, amp, dur, attack);
 }
 
-// Scales contour around clause mean, in pitch units. Past default range lows stay put and height above
+// Scales contour around clause centre, in pitch units. Past default range lows stay put and height above
 // them stretches more the higher it is, and both ends level off within easy reach.
 static double PitchInterpolator_Comfort(int32_t offset, double range) {
     const double perSemitone = 256.0 / 12.0;
@@ -937,7 +952,7 @@ static void PitchInterpolator_Interpolate_Pitch(PitchInterpolatorState* s) {
 
         // pitch set by user is not held to comfort range
         double range	 = (double)s->_vpIntonation * (double)s->_vpPitchRange / (65536.0 * 65536.0);
-        double contour	 = PitchInterpolator_Comfort(intonBase - userPitch - s->_fujiMeanOffset + s->_clauseLevel, range);
+        double contour	 = PitchInterpolator_Comfort(intonBase - userPitch - s->_fujiCentre + s->_clauseLevel, range);
         s->_controlF0	 = s->_vpBaselinePitch + (int32_t)lround(contour + userPitch * range);
 
         // Phoneme onset spikes (range-independent, applied post-scaling)

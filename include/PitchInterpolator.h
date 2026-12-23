@@ -107,9 +107,8 @@ typedef struct PitchInterpolatorState {
     // Continuation-clause level offset (pitch units, pre-scaling)
     int32_t _clauseLevel;
 
-    // Voiced-frame mean offset, precomputed in BuildFujiProsody; subtracted
-    // before scaling so PitchHz is the clause average at default range.
-    int32_t _fujiMeanOffset;
+    // raw contour level that lands on PitchHz
+    int32_t _fujiCentre;
 
     // Boundary tone pitch offset (comma, question, tilde), smoothed by the IIR
     int32_t _punctOffset;
