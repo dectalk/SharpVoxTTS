@@ -3,6 +3,11 @@ name: "Build"
 on:
   workflow_dispatch:
   push:
+    # Not part of any artifact built here
+    paths-ignore:
+    - 'README.md'
+    - 'DOCUMENTATION.md'
+    - 'platform/wasm/**'
 
 concurrency:
   group: "nvda-addon-build"
@@ -98,6 +103,7 @@ jobs:
       with:
         distribution: temurin
         java-version: '17'
+        cache: gradle
     - name: Install Android SDK components
       run: |
         export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$PATH"
@@ -158,6 +164,8 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@v4
+    - name: Disable man-db update
+      run: sudo rm -f /var/lib/man-db/auto-update
     - name: install the toolchain
       run: sudo apt-get update && sudo apt-get install gcc-arm-none-eabi
     - name: Fetch pico-sdk and pico-extras
@@ -230,8 +238,25 @@ jobs:
       run: sudo rm -f /var/lib/man-db/auto-update
     - name: Install packages
       run: sudo apt-get update && sudo apt-get install mingw-w64 zip
-    - name: Build dependencies
+    - name: Get compiler version
+      id: mingw
+      run: echo "version=$(x86_64-w64-mingw32-g++ -dumpfullversion)" >> "$GITHUB_OUTPUT"
+    - name: Restore wxWidgets
+      id: wx
+      uses: actions/cache/restore@v4
+      with:
+        path: platform/gui/build/win-deps
+        key: wx-win64-gcc${{ steps.mingw.outputs.version }}-${{ hashFiles('platform/gui/build-windows-deps.sh') }}
+    - name: Build wxWidgets
+      if: steps.wx.outputs.cache-hit != 'true'
       run: ./platform/gui/build-windows-deps.sh
+    # Saved before the GUI build so a failed or cancelled run still keeps it
+    - name: Save wxWidgets
+      if: steps.wx.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: platform/gui/build/win-deps
+        key: ${{ steps.wx.outputs.cache-primary-key }}
     - name: Build
       run: |
         cmake -S platform/gui -B platform/gui/build/windows -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/mingw-w64-x86_64.cmake"
