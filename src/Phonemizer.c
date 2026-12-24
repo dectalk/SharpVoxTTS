@@ -10,7 +10,6 @@
 #include "../include/JapaneseTokenizer.h"
 #include "../include/LibraryData.h"
 #include "../include/PortugueseNumbers.h"
-#include "../include/PortugueseParser.h"
 #include "../include/RomanceNormalizer.h"
 #include "../include/SpanishNumbers.h"
 #include "../include/Tables.h"
@@ -505,14 +504,42 @@ static void Phonemizer_AppendDigits(PhonemizerState* s, PhonemeToken** tokens, c
 	}
 }
 
-static bool Phonemizer_IsSpanishVowel(int16_t id) {
-	return id >= _ES_AA_ && id <= _ES_UW_;
+static PhonemeToken* Phonemizer_SpellRomanceWord(const PhonemizerState* s, const char* word, size_t n, int16_t prev) {
+	if(s->Lang == Language_Spanish) {
+		return Phonemizer_SpellWord(&s->SpanishSpelling, "ES_", word, n, prev);
+	}
+	const size_t  stem = n > 7 && strncasecmp(word + n - 5, "mente", 5) == 0 ? n - 5 : 0;
+	PhonemeToken* out  = NULL;
+	if(stem > 0) {
+		// adverbs keep the vowels of their adjective, + tells the rules more follows
+		char* adjective = NULL;
+		memcpy(arraddnptr(adjective, stem), word, stem);
+		arrput(adjective, '+');
+		out = Phonemizer_SpellWord(&s->PortugueseSpelling, "", adjective, stem + 1, prev);
+		arrfree(adjective);
+	}
+	PhonemeToken* rest = Phonemizer_SpellWord(&s->PortugueseSpelling, "", word + stem, n - stem, prev);
+	for(size_t k = 0; k < arrlenu(rest); k++) {
+		arrput(out, rest[k]);
+	}
+	arrfree(rest);
+	return out;
 }
 
-static void Phonemizer_AppendSpanishWord(const PhonemizerState* s, PhonemeToken** tokens, const char* word, size_t n) {
-	const bool    joined = arrlen(*tokens) > 0 && (arrlast(*tokens).Ctrl & kSpanishWord) != 0;
-	PhonemeToken* w	     = Phonemizer_SpellWord(&s->SpanishSpelling, "ES_", word, n, joined ? arrlast(*tokens).Phon : -1);
-	const int32_t count  = (int32_t)arrlen(w);
+static bool Phonemizer_IsGlide(int16_t id) {
+	return id == _W_ || id == _Y_ || id == _ES_W_ || id == _ES_YOD_;
+}
+
+// Consonants that share a syllable start with a following l or r
+static bool Phonemizer_JoinsLiquid(int16_t id) {
+	return (id >= _P_ && id <= _G_) || id == _F_ || id == _V_ || (id >= _ES_P_ && id <= _ES_DH_) || id == _ES_BETA_ || id == _ES_GAMMA_;
+}
+
+static void Phonemizer_AppendRomanceWord(const PhonemizerState* s, PhonemeToken** tokens, const char* word, size_t n) {
+	const int64_t language = s->Lang == Language_Spanish ? kSpanishWord : kPortugueseWord;
+	const bool    joined   = arrlen(*tokens) > 0 && (arrlast(*tokens).Ctrl & language) != 0;
+	PhonemeToken* w	       = Phonemizer_SpellRomanceWord(s, word, n, joined ? arrlast(*tokens).Phon : -1);
+	const int32_t count    = (int32_t)arrlen(w);
 	if(count == 0) {
 		arrfree(w);
 		return;
@@ -523,23 +550,21 @@ static void Phonemizer_AppendSpanishWord(const PhonemizerState* s, PhonemeToken*
 	int32_t prevNuc = -1;
 	for(int32_t k = 0; k < count; k++) {
 		content = content || (w[k].Ctrl & kPrimaryStress) != 0;
-		w[k].Ctrl |= kSpanishWord;
-		if(!Phonemizer_IsSpanishVowel(w[k].Phon)) {
+		w[k].Ctrl |= language;
+		if((Tables_GetFeatureFlags(w[k].Phon) & kVowelF) == 0) {
 			continue;
 		}
 		int32_t start = k;
-		while(start - 1 > prevNuc && (w[start - 1].Phon == _ES_YOD_ || w[start - 1].Phon == _ES_W_)) {
+		while(start - 1 > prevNuc && Phonemizer_IsGlide(w[start - 1].Phon)) {
 			start--;
 		}
 		if(prevNuc < 0) {
 			start = 0;
 		} else if(start - 1 > prevNuc) {
 			start--;
-			const int16_t onset = w[start].Phon;
-			if(start - 1 > prevNuc && (onset == _ES_L_ || onset == _ES_R_)) {
-				const int16_t c = w[start - 1].Phon;
-				start -= (c >= _ES_P_ && c <= _ES_DH_) || c == _ES_BETA_ || c == _ES_GAMMA_;
-			}
+			const int16_t onset  = w[start].Phon;
+			const bool    liquid = onset == _L_ || onset == _PT_DX_ || onset == _ES_L_ || onset == _ES_R_;
+			start -= liquid && start - 1 > prevNuc && Phonemizer_JoinsLiquid(w[start - 1].Phon);
 		}
 		w[start].Ctrl |= kSyllable_Start;
 		prevNuc = k;
@@ -587,22 +612,12 @@ PhonemeToken* Phonemizer_TextSegmentToPhonemes(PhonemizerState* s, const char* t
 			open = true;
 		}
 		if(pt && t->Kind == TextTokenizer_kDigits) {
-			if(s->Lang == Language_Spanish) {
-				char* words = SpanishNumbers_ToWords(word, t->Len);
-				Phonemizer_AppendSpanishWord(s, &tokens, words, arrlenu(words));
-				arrfree(words);
-			} else {
-				char* words = PortugueseNumbers_ToWords(word, t->Len);
-				PortugueseParser_AppendWord(&tokens, words, arrlenu(words));
-				arrfree(words);
-			}
+			char* words = s->Lang == Language_Spanish ? SpanishNumbers_ToWords(word, t->Len) : PortugueseNumbers_ToWords(word, t->Len);
+			Phonemizer_AppendRomanceWord(s, &tokens, words, arrlenu(words));
+			arrfree(words);
 			continue;
 		} else if(pt && t->Kind == TextTokenizer_kWord) {
-			if(s->Lang == Language_Spanish) {
-				Phonemizer_AppendSpanishWord(s, &tokens, word, t->Len);
-			} else {
-				PortugueseParser_AppendWord(&tokens, word, t->Len);
-			}
+			Phonemizer_AppendRomanceWord(s, &tokens, word, t->Len);
 			wordIdx++;
 		} else if(t->Kind == TextTokenizer_kDigits) {
 			Phonemizer_AppendDigits(s, &tokens, word, t->Len);
@@ -664,16 +679,12 @@ static PhonemeToken* Phonemizer_TextToPhonemes(PhonemizerState* s, const char* t
 		if(pt && t->Kind == TextTokenizer_kDigits) {
 			if(s->Lang == Language_Spanish) {
 				char* words = SpanishNumbers_ToWords(word, t->Len);
-				Phonemizer_AppendSpanishWord(s, &tokens, words, arrlenu(words));
+				Phonemizer_AppendRomanceWord(s, &tokens, words, arrlenu(words));
 				arrfree(words);
 			}
 			continue; // portuguese numbers are not read yet
 		} else if(pt && t->Kind == TextTokenizer_kWord) {
-			if(s->Lang == Language_Spanish) {
-				Phonemizer_AppendSpanishWord(s, &tokens, word, t->Len);
-			} else {
-				PortugueseParser_AppendWord(&tokens, word, t->Len);
-			}
+			Phonemizer_AppendRomanceWord(s, &tokens, word, t->Len);
 			wordIdx++;
 		} else if(t->Kind == TextTokenizer_kDigits) {
 			Phonemizer_AppendDigits(s, &tokens, word, t->Len);
@@ -713,6 +724,8 @@ void Phonemizer_Init(PhonemizerState* s, const uint8_t* dictData, size_t dictSiz
 	DeltaProgram_Open(&s->Spelling, spelling.data, spelling.size);
 	spelling = Asset_Find("spanish/g2p.delta");
 	DeltaProgram_Open(&s->SpanishSpelling, spelling.data, spelling.size);
+	spelling = Asset_Find("portuguese/g2p.delta");
+	DeltaProgram_Open(&s->PortugueseSpelling, spelling.data, spelling.size);
 }
 
 // One-chunk lookahead: hold the previous chunk so the final one can be flagged isLast.

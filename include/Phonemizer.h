@@ -24,6 +24,7 @@ typedef struct PhonemizerState {
 	DictionaryReaderState Dict;
 	DeltaProgram	      Spelling; // sounds of words the dictionary lacks
 	DeltaProgram	      SpanishSpelling;
+	DeltaProgram	      PortugueseSpelling;
 
 	int16_t		    _sentEnd; // end punctuation and word count of the sentence being tokenized
 	int32_t		    _sentWords;

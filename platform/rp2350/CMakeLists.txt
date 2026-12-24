@@ -39,7 +39,7 @@ pico_sdk_init()
 
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 # English only, flash is limited
-set(SHARPVOX_ASSETS english/words.dict english/g2p.delta english/intonation.delta spanish/g2p.delta spanish/intonation.delta portuguese/intonation.delta)
+set(SHARPVOX_ASSETS english/words.dict english/g2p.delta english/intonation.delta spanish/g2p.delta spanish/intonation.delta portuguese/g2p.delta portuguese/intonation.delta)
 include(${ROOT}/cmake/SharpVoxAssets.cmake)
 
 add_executable(sharptalk_demo
@@ -60,7 +60,6 @@ add_executable(sharptalk_demo
     ${ROOT}/src/AssetArchive.c
     ${ROOT}/src/JapaneseTokenizer.c
     ${ROOT}/src/JapaneseAccent.c
-    ${ROOT}/src/PortugueseParser.c
     ${ROOT}/src/JapaneseDict.c
     ${ROOT}/src/JapaneseNumbers.c
     ${ROOT}/src/PortugueseNumbers.c
