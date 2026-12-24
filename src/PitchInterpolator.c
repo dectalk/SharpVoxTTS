@@ -37,7 +37,7 @@ static const double PitchInterpolator_kUnitsPerSemitone = 256.0 / 12.0 / 1.2; //
 #define PitchInterpolator_kBoundaryLag ((int32_t)9)
 
 // pitch units
-static const double PitchInterpolator_kJapaneseAccent = 106.0, PitchInterpolator_kJapaneseFinalFall = -30.0;
+static const double PitchInterpolator_kJapaneseAccent = 130.0, PitchInterpolator_kJapaneseFinalFall = -30.0;
 static const double PitchInterpolator_kPronounAccent = 15.0;
 static const double PitchInterpolator_kQuestionLow = 39.0, PitchInterpolator_kQuestionHigh = 85.0;
 static const double PitchInterpolator_kTildeStart = 21.0, PitchInterpolator_kTildePeak = 51.0, PitchInterpolator_kTildeEnd = 12.0;
@@ -202,6 +202,7 @@ static const double PitchInterpolator_kDefaultRange = 1.2;
 static const double PitchInterpolator_kLivelyGain = 0.76, PitchInterpolator_kLivelyFloor = -2.5;
 static const double PitchInterpolator_kEasyTop = 6.0, PitchInterpolator_kTopRoom = 4.0;
 static const double PitchInterpolator_kEasyBottom = -3.0, PitchInterpolator_kBottomRoom = 0.9;
+static const double PitchInterpolator_kJapaneseEasyBottom = -5.5; // low moras carry accent, need more depth
 
 // semitones at vowel start and end
 typedef struct PitchInterpolator_VowelRule {
@@ -548,8 +549,12 @@ static void PitchInterpolator_BuildContour(PitchInterpolatorState* s) {
     double	  level = count > 0 ? levels[0].level : 0.0;
     glide[0] = glide[1] = glide[2] = level;
     arrsetlen(s->_contour, (size_t)total);
+    s->_easyBottom = PitchInterpolator_kEasyBottom;
     for(int32_t i = 0; i < n; i++) {
         const bool isVoiced = (Tables_GetFeatureFlags(plan->PhonBuf[i]) & kVoicedF) != 0;
+        if((PitchInterpolator_GetPhonCtrl(s, i) & kJapaneseMora) != 0) {
+            s->_easyBottom = PitchInterpolator_kJapaneseEasyBottom;
+        }
         for(int32_t f = start[i]; f < start[i + 1]; f++) {
             while(next < count && levels[next].frame <= f + PitchInterpolator_kGlideLead) {
                 level = levels[next++].level;
@@ -586,7 +591,7 @@ static void PitchInterpolator_BuildContour(PitchInterpolatorState* s) {
 
 // Scales contour around clause centre, in pitch units. Past default range lows stay put and height above
 // them stretches more the higher it is, and both ends level off within easy reach.
-static double PitchInterpolator_Comfort(int32_t offset, double range) {
+static double PitchInterpolator_Comfort(int32_t offset, double range, double easyBottom) {
     const double perSemitone = 256.0 / 12.0;
     double	 st	     = offset * fmin(range, PitchInterpolator_kDefaultRange) / perSemitone;
     if(range > PitchInterpolator_kDefaultRange) {
@@ -595,8 +600,8 @@ static double PitchInterpolator_Comfort(int32_t offset, double range) {
     }
     if(st > PitchInterpolator_kEasyTop) {
         st = PitchInterpolator_kEasyTop + PitchInterpolator_kTopRoom * (1.0 - exp((PitchInterpolator_kEasyTop - st) / PitchInterpolator_kTopRoom));
-    } else if(st < PitchInterpolator_kEasyBottom) {
-        st = PitchInterpolator_kEasyBottom - PitchInterpolator_kBottomRoom * (1.0 - exp((st - PitchInterpolator_kEasyBottom) / PitchInterpolator_kBottomRoom));
+    } else if(st < easyBottom) {
+        st = easyBottom - PitchInterpolator_kBottomRoom * (1.0 - exp((st - easyBottom) / PitchInterpolator_kBottomRoom));
     }
     return st * perSemitone;
 }
@@ -644,7 +649,7 @@ static void PitchInterpolator_Interpolate_Pitch(PitchInterpolatorState* s) {
 
         // pitch set by user is not held to comfort range
         double range	 = (double)s->_vpIntonation * (double)s->_vpPitchRange / (65536.0 * 65536.0);
-        double contour	 = PitchInterpolator_Comfort(s->_contour[s->_frame] - s->_centre + s->_clauseLevel, range);
+        double contour	 = PitchInterpolator_Comfort(s->_contour[s->_frame] - s->_centre + s->_clauseLevel, range, s->_easyBottom);
         s->_controlF0	 = s->_vpBaselinePitch + (int32_t)lround(contour + userPitch * range);
 
         // Phoneme onset spikes (range-independent, applied post-scaling)

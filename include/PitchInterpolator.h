@@ -68,6 +68,7 @@ typedef struct PitchInterpolatorState {
 
     // raw contour level that lands on PitchHz
     int32_t _centre;
+    double  _easyBottom; // semitones, lows bend below it
 
     int32_t _controlF0;
     int32_t _voiceNaturalPitch;
