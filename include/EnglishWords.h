@@ -29,6 +29,10 @@ typedef enum {
 	EnglishWords_kAuxiliaryWord,
 	EnglishWords_kNegative,
 	EnglishWords_kPlace, // here and there
+	EnglishWords_kQuantity,
+	EnglishWords_kFocus,
+	EnglishWords_kLight,  // content words usually said lower
+	EnglishWords_kStrong, // content words usually said higher
 } EnglishWords_Kind;
 
 // words holds the uppercase words of one span, index is the word being read

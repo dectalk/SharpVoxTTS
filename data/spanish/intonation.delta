@@ -1,4 +1,4 @@
-:: Where accents go and which pitch move each syllable makes.
+:: Where accents go and where the pitch of each syllable starts and ends.
 :: First rule that fits wins.
 stream %word:
   kind: content;
@@ -35,7 +35,7 @@ stream %syllable:
   deep: deep;
   far: far;
 end %syllable;
-stream %move: name: 0_0, 0_m2, 2_0, 2_2, 2_m5, 3_4, 4_0, 6_3, m1_m1, m2_m2, m2_m3, m3_m3, m3_m6, m4_m4, m5_m3, m6_m5; end %move;
+stream %pitch: name: number; end %pitch;
 
 :: place in clause and size of words
 if [%word _^left <> !^q] -> mark %word ^left ... ^q <first>; fi;
@@ -70,62 +70,62 @@ forall [%word _^p <>] & [%syllable _^p <> !^q] -> mark %syllable ^p ... ^q <star
 forall [%syllable _^p <> !^q] & [%word <> _^q] -> mark %syllable ^p ... ^q <final>;
 forall [%word _^p <emphatic> !^q] -> mark %syllable ^p ... ^q <emphatic>;
 
-:: moves are named by their start and end in semitones, m is minus
-convert %syllable -> %move:
-  <stressed, emphatic> -> 0_m2;
-  <question, last> -> 0_0;
-  <far, deep, before, content, prev_second, start> -> m1_m1;
-  <far, deep, before, content> -> m2_m2;
-  <far, deep, before> -> 2_2;
-  <far, deep, content, stressed, one> -> 3_4;
-  <far, deep, content, stressed> -> 2_2;
-  <far, deep, content> -> 0_0;
-  <far, deep, comma> -> m2_m3;
-  <far, deep, prev_second> -> m1_m1;
-  <far, deep, two> -> 2_0;
-  <far, deep> -> m2_m2;
-  <far, before, content, opening, continued> -> 0_0;
-  <far, before, content, opening, comma> -> 2_0;
-  <far, before, content, opening> -> 2_2;
-  <far, before, content> -> 0_0;
-  <far, before> -> 3_4;
-  <far, opening, after, two> -> 6_3;
-  <far, opening, after, continued> -> 6_3;
-  <far, opening, after, first> -> 4_0;
-  <far, opening, after> -> 2_0;
-  <far, opening, start, first> -> 3_4;
-  <far, opening> -> 6_3;
-  <far, final, first, continued> -> 2_0;
-  <far, final, first> -> 2_2;
-  <far, final, content, after> -> 2_0;
-  <far, final, content> -> 3_4;
-  <far, final> -> 2_0;
-  <far, after> -> 2_0;
-  <far> -> 6_3;
-  <deep, second, stressed, comma> -> 0_0;
-  <deep, second, stressed, next_main> -> m2_m3;
-  <deep, second, stressed> -> 0_m2;
-  <deep, second, before> -> m3_m3;
-  <deep, second> -> m2_m3;
-  <deep, comma, stressed, function> -> m4_m4;
-  <deep, comma, stressed, final> -> 0_m2;
-  <deep, comma, stressed> -> 2_m5;
-  <deep, comma, before> -> m5_m3;
-  <deep, comma, continued> -> m3_m3;
-  <deep, comma> -> m6_m5;
-  <deep, after> -> m6_m5;
-  <deep, start, two, ahead> -> m2_m3;
-  <deep, start, two> -> m3_m6;
-  <deep, start> -> m4_m4;
-  <deep, stressed, last> -> m6_m5;
-  <deep, stressed> -> m4_m4;
-  <deep> -> m6_m5;
-  <stressed, second> -> 2_2;
-  <stressed, opening> -> 2_0;
-  <stressed, final> -> m1_m1;
-  <stressed, comma> -> 4_0;
-  <stressed> -> m2_m3;
-  <opening, second> -> 0_0;
-  <opening> -> m1_m1;
-  <> -> m2_m2;
+:: semitones at start and end
+convert %syllable -> %pitch:
+  <stressed, emphatic> -> 0 -2;
+  <question, last> -> 0 0;
+  <far, deep, before, content, prev_second, start> -> -1 -1;
+  <far, deep, before, content> -> -2 -2;
+  <far, deep, before> -> 2 2;
+  <far, deep, content, stressed, one> -> 3 4;
+  <far, deep, content, stressed> -> 2 2;
+  <far, deep, content> -> 0 0;
+  <far, deep, comma> -> -2 -3;
+  <far, deep, prev_second> -> -1 -1;
+  <far, deep, two> -> 2 0;
+  <far, deep> -> -2 -2;
+  <far, before, content, opening, continued> -> 0 0;
+  <far, before, content, opening, comma> -> 2 0;
+  <far, before, content, opening> -> 2 2;
+  <far, before, content> -> 0 0;
+  <far, before> -> 3 4;
+  <far, opening, after, two> -> 6 3;
+  <far, opening, after, continued> -> 6 3;
+  <far, opening, after, first> -> 4 0;
+  <far, opening, after> -> 2 0;
+  <far, opening, start, first> -> 3 4;
+  <far, opening> -> 6 3;
+  <far, final, first, continued> -> 2 0;
+  <far, final, first> -> 2 2;
+  <far, final, content, after> -> 2 0;
+  <far, final, content> -> 3 4;
+  <far, final> -> 2 0;
+  <far, after> -> 2 0;
+  <far> -> 6 3;
+  <deep, second, stressed, comma> -> 0 0;
+  <deep, second, stressed, next_main> -> -2 -3;
+  <deep, second, stressed> -> 0 -2;
+  <deep, second, before> -> -3 -3;
+  <deep, second> -> -2 -3;
+  <deep, comma, stressed, function> -> -4 -4;
+  <deep, comma, stressed, final> -> 0 -2;
+  <deep, comma, stressed> -> 2 -5;
+  <deep, comma, before> -> -5 -3;
+  <deep, comma, continued> -> -3 -3;
+  <deep, comma> -> -6 -5;
+  <deep, after> -> -6 -5;
+  <deep, start, two, ahead> -> -2 -3;
+  <deep, start, two> -> -3 -6;
+  <deep, start> -> -4 -4;
+  <deep, stressed, last> -> -6 -5;
+  <deep, stressed> -> -4 -4;
+  <deep> -> -6 -5;
+  <stressed, second> -> 2 2;
+  <stressed, opening> -> 2 0;
+  <stressed, final> -> -1 -1;
+  <stressed, comma> -> 4 0;
+  <stressed> -> -2 -3;
+  <opening, second> -> 0 0;
+  <opening> -> -1 -1;
+  <> -> -2 -2;
 end;

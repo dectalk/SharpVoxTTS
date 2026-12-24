@@ -1,6 +1,7 @@
 #include "../include/PitchInterpolator.h"
 #include "../include/AssetArchive.h"
 #include "../include/Delta.h"
+#include "../include/EnglishWords.h"
 #include "../include/Frame.h"
 #include "../include/Tables.h"
 #include "../include/stb_ds.h"
@@ -14,19 +15,19 @@
 #define PitchInterpolator_kPct	      ((int32_t)655)
 
 // highest third of clause above PitchHz, pitch units
-#define PitchInterpolator_kHighPointLevel ((int32_t)17)
+#define PitchInterpolator_kHighPointLevel ((int32_t)20)
 
-// level drop per continuation clause (after a comma), pitch units ~1.1 semitones at the default range, capped at two clauses.
+// level drop per continuation clause (after a comma) outside English, pitch units ~1.1 semitones at the default range, capped at two clauses.
 #define PitchInterpolator_kContinuationClauseLevel ((int32_t)-24)
 
 static const double PitchInterpolator_kUnitsPerSemitone = 256.0 / 12.0 / 1.2; // range 120 gives table size
 #define PitchInterpolator_kPullLead ((int32_t)3) // frames the output smoother lags
 
-// levels are reached by a third order critically damped glide, 35 per second
-#define PitchInterpolator_kGlideStep 0.1605 // 1 - exp(-35 * 0.005)
+// levels are reached by a third order critically damped glide, 24 per second
+#define PitchInterpolator_kGlideStep 0.1131 // 1 - exp(-24 * 0.005)
 // syllable's move starts this long before its vowel
 #define PitchInterpolator_kMoveLead ((int32_t)5)
-#define PitchInterpolator_kGlideLead ((int32_t)20) // glide plus output smoother
+#define PitchInterpolator_kGlideLead ((int32_t)24) // glide plus output smoother
 
 // Japanese accents hang past their last vowel, except before a pause, frames
 #define PitchInterpolator_kJapaneseHang ((int32_t)24)
@@ -77,9 +78,6 @@ void PitchInterpolator_Init(PitchInterpolatorState* s, const ClausePlan* plan) {
     s->_newSentence	  = ps->NewSentence != 0;
 
     s->_voiceNaturalPitch = ps->VpBaselinePitch;
-
-    // clauses after a comma sit lower, so pitch keeps falling across the sentence
-    s->_clauseLevel = PitchInterpolator_kContinuationClauseLevel * MinI((int32_t)ps->ClauseInSentence, 2);
 
     s->_f0SmoothPrime = true;
     if(!s->_singing) {
@@ -201,7 +199,7 @@ void PitchInterpolator_DoNote(PitchInterpolatorState* s, int32_t phonIndex) {
 static const double PitchInterpolator_kDefaultRange = 1.2;
 static const double PitchInterpolator_kLivelyGain = 0.76, PitchInterpolator_kLivelyFloor = -2.5;
 static const double PitchInterpolator_kEasyTop = 6.0, PitchInterpolator_kTopRoom = 4.0;
-static const double PitchInterpolator_kEasyBottom = -3.0, PitchInterpolator_kBottomRoom = 0.9;
+static const double PitchInterpolator_kEasyBottom = -2.6, PitchInterpolator_kBottomRoom = 0.9;
 static const double PitchInterpolator_kJapaneseEasyBottom = -5.5; // low moras carry accent, need more depth
 
 // semitones at vowel start and end
@@ -219,40 +217,8 @@ static const PitchInterpolator_VowelRule PitchInterpolator_kLowDiphthong	 = {-0.
 static const PitchInterpolator_VowelRule PitchInterpolator_kLowFront	 = {-0.20, -0.22}; // AE
 static const PitchInterpolator_VowelRule PitchInterpolator_kSchwa		 = {0.31, 0.35};
 
-// Moves every language shares, semitones at start and end of a syllable. Intonation rules pick them by name.
-typedef struct PitchInterpolator_Move {
-    const char* name;
-    int8_t	start, end;
-} PitchInterpolator_Move;
-
-static const PitchInterpolator_Move PitchInterpolator_kMoves[] = {
-    {"m7_m1", -7, -1},
-    {"m6_m5", -6, -5},
-    {"m5_m3", -5, -3},
-    {"m5_m1", -5, -1},
-    {"m4_m4", -4, -4},
-    {"m3_m6", -3, -6},
-    {"m3_m3", -3, -3},
-    {"m3_m1", -3, -1},
-    {"m3_1", -3, 1},
-    {"m2_m3", -2, -3},
-    {"m2_m2", -2, -2},
-    {"m2_0", -2, 0},
-    {"m2_4", -2, 4},
-    {"m1_m1", -1, -1},
-    {"0_m2", 0, -2},
-    {"0_0", 0, 0},
-    {"0_2", 0, 2},
-    {"2_m5", 2, -5},
-    {"2_0", 2, 0},
-    {"2_2", 2, 2},
-    {"3_4", 3, 4},
-    {"4_0", 4, 0},
-    {"6_3", 6, 3},
-};
-
 // word facts for intonation rules, in EnglishWords_Kind order
-static const char* const PitchInterpolator_kKindNames[] = {"content", "determiner", "possessive", "pronoun", "preposition", "conjunction", "auxiliary", "negative", "place"};
+static const char* const PitchInterpolator_kKindNames[] = {"content", "determiner", "possessive", "pronoun", "preposition", "conjunction", "auxiliary", "negative", "place", "quantity", "focus", "light", "strong"};
 
 static inline void PitchInterpolator_PushPoint(PitchInterpolator_PitchPoint** a, int32_t frame, double level) {
     PitchInterpolator_PitchPoint p;
@@ -327,12 +293,13 @@ static void PitchInterpolator_BuildLevels(const PitchInterpolatorState* s, const
     for(int32_t i = 0, end; i < plan->PhonBufInIndex; i = end) {
         const int64_t ctrl     = PitchInterpolator_GetPhonCtrl(s, i);
         const size_t  first    = arrlenu(vowels);
-        int32_t	      stressed = -1;
+        int32_t	      stressed = -1, last = -1; // first and last full stress
         bool	      emphatic = false;
         end		       = i;
         do {
             const int64_t c = PitchInterpolator_GetPhonCtrl(s, end);
-            if((c & kJapaneseMora) == 0 && PitchInterpolator_IsVowel(s, end)) {
+            if((c & (kJapaneseMora | kPlosive_Release)) == 0 && PitchInterpolator_IsVowel(s, end)) {
+                last = (c & kPrimOrEmphStress) != 0 ? end : last;
                 stressed = stressed < 0 && (c & kPrimOrEmphStress) != 0 ? end : stressed;
                 emphatic = emphatic || (c & kStressField) == kEmphaticStress;
                 arrput(vowels, end);
@@ -347,9 +314,10 @@ static void PitchInterpolator_BuildLevels(const PitchInterpolatorState* s, const
         // small words carry no primary stress, their full vowel comes last
         stressed	      = stressed < 0 ? vowels[first + count - 1] : stressed;
         const int32_t kind    = (int32_t)((ctrl & kWordKindField) >> kWordKindShift);
-        const bool    content = kind == 0 && (ctrl & kContent_Word) != 0;
+        const bool    content = (kind == EnglishWords_kContent || kind >= EnglishWords_kLight) && (ctrl & kContent_Word) != 0;
         Delta_Token   word    = {0};
-        PitchInterpolator_AddFact(&p, words, &word, PitchInterpolator_kKindNames[kind], kind != 0 || content);
+        PitchInterpolator_AddFact(&p, words, &word, PitchInterpolator_kKindNames[kind], kind != EnglishWords_kContent);
+        PitchInterpolator_AddFact(&p, words, &word, "content", content);
         PitchInterpolator_AddFact(&p, words, &word, "function", !content);
         PitchInterpolator_AddFact(&p, words, &word, "emphatic", emphatic);
         PitchInterpolator_AddFact(&p, words, &word, "comma", punct == _Comma_);
@@ -360,6 +328,10 @@ static void PitchInterpolator_BuildLevels(const PitchInterpolatorState* s, const
             PitchInterpolator_AddFact(&p, syllables, &syllable, "stressed", vowels[k] == stressed);
             PitchInterpolator_AddFact(&p, syllables, &syllable, "before", vowels[k] < stressed);
             PitchInterpolator_AddFact(&p, syllables, &syllable, "after", vowels[k] > stressed);
+            PitchInterpolator_AddFact(&p, syllables, &syllable, "compound", vowels[k] == stressed && last > stressed);
+            PitchInterpolator_AddFact(&p, syllables, &syllable, "restressed", vowels[k] == last && last > stressed);
+            PitchInterpolator_AddFact(&p, syllables, &syllable, "emphatic", emphatic);
+            PitchInterpolator_AddFact(&p, syllables, &syllable, "question", punct == _Quest_ || punct == _Tilde_);
             arrput(ends, k + 1 < first + count ? start[vowels[k + 1]] - PitchInterpolator_kMoveLead : start[end]);
             Delta_Step(&d);
             Delta_Put(&d, syllables, syllable);
@@ -367,18 +339,14 @@ static void PitchInterpolator_BuildLevels(const PitchInterpolatorState* s, const
         Delta_Put(&d, words, word);
     }
 
-    const int32_t moves = DeltaProgram_Stream(&p, "move");
+    const int32_t pitch = DeltaProgram_Stream(&p, "pitch"); // two semitone values for every syllable
     int32_t	  mark	= 0;
     Delta_Run(&d);
     for(size_t k = 0; k < arrlenu(vowels); k++) {
-        const Delta_Token* t = Delta_Next(&d, moves, &mark);
-        if(t == NULL) {
+        const Delta_Token* begin  = Delta_Next(&d, pitch, &mark);
+        const Delta_Token* finish = Delta_Next(&d, pitch, &mark);
+        if(begin == NULL || finish == NULL) {
             break;
-        }
-        const PitchInterpolator_Move* m	   = PitchInterpolator_kMoves;
-        const PitchInterpolator_Move* last = m + sizeof(PitchInterpolator_kMoves) / sizeof(*m) - 1; // stands in for names not listed
-        while(m < last && strcmp(m->name, DeltaProgram_Text(&p, t->Name)) != 0) {
-            m++;
         }
         // word's first syllable takes in consonants ahead of it
         int32_t onset = vowels[k];
@@ -387,8 +355,8 @@ static void PitchInterpolator_BuildLevels(const PitchInterpolatorState* s, const
         }
         const bool    opens = (PitchInterpolator_GetPhonCtrl(s, onset) & kBoundryTypeField) == kWord_Start;
         const int32_t from  = opens ? start[onset] : start[vowels[k]] - PitchInterpolator_kMoveLead;
-        PitchInterpolator_PushPoint(levels, from, m->start * PitchInterpolator_kUnitsPerSemitone);
-        PitchInterpolator_PushPoint(levels, (from + ends[k]) / 2, m->end * PitchInterpolator_kUnitsPerSemitone);
+        PitchInterpolator_PushPoint(levels, from, begin->Value * PitchInterpolator_kUnitsPerSemitone);
+        PitchInterpolator_PushPoint(levels, from + (ends[k] - from) * 13 / 20, finish->Value * PitchInterpolator_kUnitsPerSemitone);
     }
     Delta_Free(&d);
     arrfree(vowels);
@@ -549,11 +517,15 @@ static void PitchInterpolator_BuildContour(PitchInterpolatorState* s) {
     double	  level = count > 0 ? levels[0].level : 0.0;
     glide[0] = glide[1] = glide[2] = level;
     arrsetlen(s->_contour, (size_t)total);
-    s->_easyBottom = PitchInterpolator_kEasyBottom;
+    s->_easyBottom  = PitchInterpolator_kEasyBottom;
+    s->_clauseLevel = 0;
     for(int32_t i = 0; i < n; i++) {
         const bool isVoiced = (Tables_GetFeatureFlags(plan->PhonBuf[i]) & kVoicedF) != 0;
         if((PitchInterpolator_GetPhonCtrl(s, i) & kJapaneseMora) != 0) {
             s->_easyBottom = PitchInterpolator_kJapaneseEasyBottom;
+        }
+        if((PitchInterpolator_GetPhonCtrl(s, i) & (kJapaneseMora | kSpanishWord | kPortugueseWord)) != 0) {
+            s->_clauseLevel = PitchInterpolator_kContinuationClauseLevel * MinI((int32_t)plan->Pitch.ClauseInSentence, 2);
         }
         for(int32_t f = start[i]; f < start[i + 1]; f++) {
             while(next < count && levels[next].frame <= f + PitchInterpolator_kGlideLead) {

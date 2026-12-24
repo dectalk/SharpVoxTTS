@@ -209,22 +209,44 @@ static PhonemeToken* Phonemizer_SpellWord(const DeltaProgram* p, const char* pre
 	return out;
 }
 
+// Dictionary sounds of an uppercase word, empty when not listed. A possessive falls back on its base word.
+static uint8_t* Phonemizer_LookUp(const PhonemizerState* s, const char* word, size_t n) {
+	char* key = NULL;
+	for(size_t i = 0; i < n; i++) {
+		if(word[i] != '\'' && word[i] != EnglishNormalizer_kSubwordJoin) {
+			arrput(key, word[i]);
+		}
+	}
+	const bool possessive = n > 2 && word[n - 2] == '\'' && word[n - 1] == 'S';
+	uint8_t	   found[DictionaryReader_kMaxPhons];
+	uint8_t*   phons = NULL;
+	int32_t	   count = DictionaryReader_Search(&s->Dict, key, arrlenu(key), found);
+	const bool base	 = count <= 0 && possessive;
+	if(base) {
+		count = DictionaryReader_Search(&s->Dict, key, arrlenu(key) - 1, found);
+	}
+	Phonemizer_AppendBytes(&phons, found, count > 0 ? (size_t)count : 0);
+	if(base && arrlen(phons) > 0) {
+		const uint8_t end = arrlast(phons);
+		if(end == _S_ || end == _Z_ || end == _SH_ || end == _ZH_ || end == _CH_ || end == _JH_) {
+			arrput(phons, (uint8_t)_AX_);
+			arrput(phons, (uint8_t)_Z_);
+		} else {
+			arrput(phons, (uint8_t)((Tables_GetFeatureFlags(end) & kVoicedF) != 0 ? _Z_ : _S_));
+		}
+	}
+	arrfree(key);
+	return phons;
+}
+
 static uint8_t* Phonemizer_WordToPhonStream(PhonemizerState* s, const char* upperWord, size_t n) {
 	if(memchr(upperWord, EnglishNormalizer_kSubwordJoin, n) != NULL) {
 		// a camel case word listed whole in the dictionary is not split
-		char* whole = NULL;
-		for(size_t i = 0; i < n; i++) {
-			if(upperWord[i] != EnglishNormalizer_kSubwordJoin && upperWord[i] != '\'') {
-				arrput(whole, upperWord[i]);
-			}
-		}
-		if(Phonemizer_DictHas(s, whole, arrlenu(whole))) {
-			uint8_t* out = Phonemizer_WordToPhonStream(s, whole, arrlenu(whole));
-			arrfree(whole);
+		uint8_t* out = Phonemizer_LookUp(s, upperWord, n);
+		if(arrlen(out) > 0) {
+			arrins(out, 0, (uint8_t)kOpWord);
 			return out;
 		}
-		arrfree(whole);
-		uint8_t* out = NULL;
 		size_t	 p   = 0;
 		while(p < n) {
 			const char* join = (const char*)memchr(upperWord + p, EnglishNormalizer_kSubwordJoin, n - p);
@@ -241,14 +263,6 @@ static uint8_t* Phonemizer_WordToPhonStream(PhonemizerState* s, const char* uppe
 		return out;
 	}
 
-	// Contractions are stored in the dict without apostrophes
-	char* lookupWord = NULL;
-	for(size_t i = 0; i < n; i++) {
-		if(upperWord[i] != '\'') {
-			arrput(lookupWord, upperWord[i]);
-		}
-	}
-
 	// Normalizer word table bypasses the dict entirely
 	size_t	       len  = 0;
 	const uint8_t* data = EnglishSpelling_Word(upperWord, n, &len);
@@ -256,17 +270,10 @@ static uint8_t* Phonemizer_WordToPhonStream(PhonemizerState* s, const char* uppe
 		uint8_t* nb = NULL;
 		arrput(nb, (uint8_t)kOpWord);
 		Phonemizer_AppendBytes(&nb, data, len);
-		arrfree(lookupWord);
 		return nb;
 	}
 
-	// try dictionary directly
-	uint8_t	 found[DictionaryReader_kMaxPhons];
-	int32_t	 foundLen = DictionaryReader_Search(&s->Dict, lookupWord, arrlenu(lookupWord), found);
-	uint8_t* phons	  = NULL;
-	Phonemizer_AppendBytes(&phons, found, foundLen > 0 ? (size_t)foundLen : 0);
-	arrfree(lookupWord);
-
+	uint8_t* phons = Phonemizer_LookUp(s, upperWord, n);
 	if(arrlen(phons) == 0) {
 		arrfree(phons);
 		phons		       = NULL;
