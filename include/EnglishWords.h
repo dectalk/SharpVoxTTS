@@ -19,10 +19,24 @@ typedef enum {
 	EnglishWords_kFunction,
 } EnglishWords_Role;
 
+typedef enum {
+	EnglishWords_kContent,
+	EnglishWords_kDeterminer,
+	EnglishWords_kPossessive,
+	EnglishWords_kPronoun,
+	EnglishWords_kPreposition,
+	EnglishWords_kConjunction,
+	EnglishWords_kAuxiliaryWord,
+	EnglishWords_kNegative,
+	EnglishWords_kPlace, // here and there
+} EnglishWords_Kind;
+
 // words holds the uppercase words of one span, index is the word being read
 
 // Part the word plays in its sentence, judged from the word and its neighbours
 EnglishWords_Role EnglishWords_RoleOf(const char* const* words, size_t count, int32_t index);
+// Grammatical kind, also given to small words that keep their stress
+EnglishWords_Kind EnglishWords_KindOf(const char* const* words, size_t count, int32_t index);
 // Content word, false for function words except have/has/had used as a main verb
 bool EnglishWords_IsContent(const char* const* words, size_t count, int32_t index);
 // Subject pronoun, given the uppercase word

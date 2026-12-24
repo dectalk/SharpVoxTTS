@@ -9,104 +9,21 @@
 static const char* const EnglishWords_kPronouns[] = {
     "i", "you", "he", "she", "it", "we", "they"};
 
-// Function words do NOT receive kContent_Word, primary dict stress is
-// suppressed so they don't drive pitch peaks in the BackEnd pitch algorithm.
-// Mirrors POS-based content/function distinction.
-static const char* const EnglishWords_kFunctionWords[] = {
-    // articles / determiners
-    "a",
-    "an",
-    "the",
-    // prepositions
-    "of",
-    "in",
-    "on",
-    "at",
-    "by",
-    "for",
-    "to",
-    "up",
-    "as",
-    "into",
-    "from",
-    "with",
-    "about",
-    "over",
-    "under",
-    "out",
-    "off",
-    "than",
-    // coordinating conjunctions
-    "and",
-    "or",
-    "but",
-    "nor",
-    "yet",
-    "so",
-    // subordinating conjunctions
-    "if",
-    "that",
-    "than",
-    "when",
-    "while",
-    "because",
-    "though",
-    "although",
-    "unless",
-    "until",
-    "since",
-    "after",
-    "before",
-    // auxiliaries & copula
-    "be",
-    "am",
-    "is",
-    "are",
-    "was",
-    "were",
-    "been",
-    "being",
-    "have",
-    "has",
-    "had",
-    "do",
-    "does",
-    "did",
-    "will",
-    "would",
-    "could",
-    "should",
-    "may",
-    "might",
-    "shall",
-    "can",
-    "must",
-    "ought",
-    // subject / object pronouns
-    "i",
-    "he",
-    "she",
-    "we",
-    "they",
-    "you",
-    "it",
-    "me",
-    "him",
-    "her",
-    "us",
-    "them",
-    // possessive determiners
-    "my",
-    "your",
-    "his",
-    "its",
-    "our",
-    "their",
-    // other function words
-    "not",
-    "no",
-    "there",
-    "here",
+typedef struct {
+	EnglishWords_Kind Kind;
+	const char*	  Weak;	  // no kContent_Word, dict stress suppressed so they drive no pitch peaks
+	const char*	  Strong; // keep their stress
+} KindWords;
+
+static const KindWords EnglishWords_kKinds[] = {
+    {EnglishWords_kDeterminer, "A AN THE THAT NO", "THIS THESE THOSE EVERY EACH SOME ANY ALL"},
+    {EnglishWords_kPossessive, "MY YOUR HIS ITS OUR THEIR", NULL},
+    {EnglishWords_kPronoun, "I HE SHE WE THEY YOU IT ME HIM HER US THEM", "MYSELF YOURSELF HIMSELF HERSELF ITSELF OURSELVES THEMSELVES WHO WHOM WHICH WHAT"},
+    {EnglishWords_kPreposition, "OF IN ON AT BY FOR TO UP AS INTO FROM WITH ABOUT OVER UNDER OUT OFF THAN", "UPON BETWEEN THROUGH AGAINST DURING WITHOUT WITHIN TOWARD TOWARDS AMONG ACROSS BEHIND BEYOND DOWN LIKE NEAR"},
+    {EnglishWords_kConjunction, "AND OR BUT NOR YET SO IF WHEN WHILE BECAUSE THOUGH ALTHOUGH UNLESS UNTIL SINCE AFTER BEFORE", "WHERE HOW WHY WHETHER"},
+    {EnglishWords_kAuxiliaryWord, "BE AM IS ARE WAS WERE BEEN BEING HAVE HAS HAD DO DOES DID WILL WOULD COULD SHOULD MAY MIGHT SHALL CAN MUST OUGHT", "I'M HE'S SHE'S IT'S THAT'S YOU'RE WE'RE THEY'RE I'LL I'D I'VE"},
+    {EnglishWords_kNegative, "NOT", "NEVER NOTHING NONE NOBODY CANNOT"},
+    {EnglishWords_kPlace, "THERE HERE", NULL},
 };
 
 // words after which have/has/had is a main verb rather than an auxiliary
@@ -157,10 +74,6 @@ static bool EnglishWords_InList(const char* word, const char* const* list, size_
 	return false;
 }
 
-static bool EnglishWords_IsFunction(const char* word) {
-	return EnglishWords_InList(word, EnglishWords_kFunctionWords, EnglishWords_Count(EnglishWords_kFunctionWords));
-}
-
 // word is one of the space separated entries of set
 static bool EnglishWords_InSet(const char* word, const char* set) {
 	size_t n = word == NULL ? 0 : strlen(word);
@@ -176,6 +89,15 @@ static bool EnglishWords_InSet(const char* word, const char* set) {
 			return true;
 		}
 		p = e;
+	}
+	return false;
+}
+
+static bool EnglishWords_IsFunction(const char* word) {
+	for(size_t k = 0; k < EnglishWords_Count(EnglishWords_kKinds); k++) {
+		if(EnglishWords_InSet(word, EnglishWords_kKinds[k].Weak)) {
+			return true;
+		}
 	}
 	return false;
 }
@@ -327,12 +249,34 @@ bool EnglishWords_IsContent(const char* const* words, size_t count, int32_t inde
 	return false;
 }
 
-bool EnglishWords_IsPronoun(const char* word) {
-	return EnglishWords_InList(word, EnglishWords_kPronouns, EnglishWords_Count(EnglishWords_kPronouns));
-}
-
 static bool EnglishWords_ContentAt(const char* const* words, size_t count, int32_t i) {
 	return i >= 0 && (size_t)i < count && !EnglishWords_IsFunction(words[i]);
+}
+
+EnglishWords_Kind EnglishWords_KindOf(const char* const* words, size_t count, int32_t index) {
+	const char* word = words[index];
+	size_t	    n	 = strlen(word);
+	if(n > 3 && strcmp(word + n - 3, "N'T") == 0) {
+		return EnglishWords_kNegative;
+	}
+	if(EnglishWords_InSet(word, "HAVE HAS HAD") && EnglishWords_IsContent(words, count, index)) {
+		return EnglishWords_kContent;
+	}
+	// "her book" against "saw her"
+	if(strcmp(word, "HER") == 0 && EnglishWords_ContentAt(words, count, index + 1)) {
+		return EnglishWords_kPossessive;
+	}
+	for(size_t k = 0; k < EnglishWords_Count(EnglishWords_kKinds); k++) {
+		const KindWords* w = &EnglishWords_kKinds[k];
+		if(EnglishWords_InSet(word, w->Weak) || EnglishWords_InSet(word, w->Strong)) {
+			return w->Kind;
+		}
+	}
+	return EnglishWords_kContent;
+}
+
+bool EnglishWords_IsPronoun(const char* word) {
+	return EnglishWords_InList(word, EnglishWords_kPronouns, EnglishWords_Count(EnglishWords_kPronouns));
 }
 
 int64_t EnglishWords_PitchWord(const char* const* words, size_t count, int32_t index, bool isContent) {
