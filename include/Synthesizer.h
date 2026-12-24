@@ -130,9 +130,9 @@ typedef struct SynthesizerState {
 	int32_t _idP;
 	float*	_idTrig;
 	float*	_idCorr;
-	float*	_idLm;
+	float*	_idPower;
 	float*	_idHpc;
-	float*	_idFixLog;
+	float*	_idFixPower;
 	float*	_idWork;
 	int32_t _idHpcRate;
 	float	_idFixKey[20];

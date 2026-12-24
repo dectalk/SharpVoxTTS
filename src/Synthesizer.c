@@ -54,43 +54,59 @@ static float Synthesizer_TiltPole(const SynthesizerState* s, int32_t q) {
 
 enum { kProfS = IdentityProfiles_kSolveBins, kProfN = IdentityProfiles_kNumBins, kStep = IdentityProfiles_kSolveStep };
 
-typedef struct Synthesizer_LpcSection {
-    float b0, b1, b2, a1, a2;
-} Synthesizer_LpcSection;
+// Power response of one section, terms in x = 1 - cos w keep precision near DC
+typedef struct Synthesizer_LpcPower {
+    float n0, n1, t, g, h;
+} Synthesizer_LpcPower;
 
-static float Synthesizer_SectionLogMag(const Synthesizer_LpcSection* z, float c1, float s1, float c2, float s2) {
-    float nr = z->b0 + z->b1 * c1 + z->b2 * c2, ni = -z->b1 * s1 - z->b2 * s2;
-    float dr = 1.0f + z->a1 * c1 + z->a2 * c2, di = -z->a1 * s1 - z->a2 * s2;
-    return 0.5f * logf((nr * nr + ni * ni + 1e-30f) / (dr * dr + di * di + 1e-30f));
+static Synthesizer_LpcPower Synthesizer_SectionPower(float b0, float b1, float a1, float a2) {
+    float dc = b0 + b1, m = 1.0f - a2;
+    return (Synthesizer_LpcPower){dc * dc, -2.0f * b0 * b1, 1.0f + a2 + a1, 1.0f + a2, m * m};
+}
+
+static inline float Synthesizer_PowerNum(const Synthesizer_LpcPower* z, float x) { return z->n0 + z->n1 * x; }
+
+static inline float Synthesizer_PowerDen(const Synthesizer_LpcPower* z, float x) {
+    float re = z->t - z->g * x;
+    return re * re + z->h * x * (2.0f - x);
+}
+
+// Cubic for the fraction with exponent bits set directly, within 0.0004 dB. Floor keeps the exponent valid
+static inline float Synthesizer_DbToPower(float db) {
+    float x = fmaxf(db, -300.0f) * 0.332192809f + 127.0f;
+    int32_t i = (int32_t)x;
+    float f = x - (float)i;
+    union { int32_t i; float f; } u = {i << 23};
+    return u.f * (0.99992486f + f * (0.69583282f + f * (0.22606716f + f * 0.07802460f)));
 }
 
 // All-pole fit of cascade response times correction, via power spectrum autocorrelation and Levinson.
-// Fixed sections arrive as precomputed log magnitudes, added after the moving ones.
-// trig holds rows of cos w, sin w, cos 2w, sin 2w over n bins (w 0 to pi), fixLog nf rows of n, work 3 * (p + 1)
-static void Synthesizer_SolveIdentityLpc(const Synthesizer_LpcSection* sec, int ns, const float* fixLog, int nf, const float* corrDb, const float* trig,
-              int n, int p, float* lm, float* work, float* kOut, float* gOut, float* gainLog) {
-    const float *c1 = trig, *s1 = trig + n, *c2 = trig + 2 * n, *s2 = trig + 3 * n;
-    float	     mx = -1e9f;
+// Fixed sections arrive as a precomputed power response, trig holds rows of cos w and 1 - cos w over n bins (w 0 to pi), work 3 * (p + 1)
+static void Synthesizer_SolveIdentityLpc(const Synthesizer_LpcPower* sec, int ns, const float* fixPower, const float* corrDb, const float* trig,
+              int n, int p, float* power, float* work, float* kOut, float* gOut, float* gainLog) {
+    const float *cosw = trig, *versin = trig + n;
+    float mx = 0.0f, ec = 0.0f, eu = 0.0f;
     for(int j = 0; j < n; ++j) {
-        float L = 0.0f;
-        for(int q = 0; q < ns; ++q) L += Synthesizer_SectionLogMag(&sec[q], c1[j], s1[j], c2[j], s2[j]);
-        for(int q = 0; q < nf; ++q) L += fixLog[q * n + j];
-        lm[j] = L + corrDb[j] * 0.115129255f;
-        mx    = fmaxf(mx, lm[j]);
+        float x = versin[j], num = fixPower[j], den = 1.0f;
+        for(int q = 0; q < ns; ++q) {
+            num *= Synthesizer_PowerNum(&sec[q], x);
+            den *= Synthesizer_PowerDen(&sec[q], x);
+        }
+        float plain = num / den;
+        power[j]    = plain * Synthesizer_DbToPower(corrDb[j]);
+        eu += plain;
+        ec += power[j];
+        mx = fmaxf(mx, power[j]);
     }
     // power the correction adds over the uncorrected response, in nepers of amplitude
-    float ec = 0.0f, eu = 0.0f;
-    for(int j = 0; j < n; ++j) {
-        ec += expf(2.0f * (lm[j] - mx));
-        eu += expf(2.0f * (lm[j] - corrDb[j] * 0.115129255f - mx));
-    }
-    *gainLog = 0.5f * logf(ec / fmaxf(eu, 1e-30f));
+    *gainLog = 0.5f * logf(fmaxf(ec, 1e-30f) / fmaxf(eu, 1e-30f));
     // floor at -80 dB keeps the fit away from deep notches, levels taken relative to the peak
     float *r = work, *a = work + p + 1, *tmp = work + 2 * (p + 1);
+    float scale = 1.0f / fmaxf(mx, 1e-30f);
     for(int i = 0; i < 3 * (p + 1); ++i) work[i] = 0.0f;
     for(int j = 0; j < n; ++j) {
-        float pw = expf(2.0f * (fmaxf(lm[j], mx - 9.2f) - mx)) * ((j == 0 || j == n - 1) ? 0.5f : 1.0f);
-        float c = c1[j], cPrev = 1.0f, cCur = c;
+        float pw = fmaxf(power[j] * scale, 1.02e-8f) * ((j == 0 || j == n - 1) ? 0.5f : 1.0f);
+        float c = cosw[j], cPrev = 1.0f, cCur = c;
         r[0] += pw;
         r[1] += pw * c;
         for(int k = 2; k <= p; ++k) {
@@ -115,7 +131,7 @@ static void Synthesizer_SolveIdentityLpc(const Synthesizer_LpcSection* sec, int 
         kOut[i] = k;
         e *= 1.0f - k * k;
     }
-    *gOut = expf(mx) * sqrtf(fmaxf(e / (n - 1), 1e-30f));
+    *gOut = sqrtf(mx * fmaxf(e / (n - 1), 1e-30f));
 }
 
 // Sin LUT: 512 entries, Q1
@@ -757,21 +773,19 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             double span = 0.5 * s->_sampleRate / IdentityProfiles_kMaxHz;
             s->_idN	    = MaxI(2, (int)lround((kProfS - 1) * span) + 1);
             s->_idP	    = MaxI(2, (int)lround(IdentityProfiles_kLpcOrder * span));
-            Synthesizer_Assign(&s->_idTrig, (size_t)(4 * s->_idN));
+            Synthesizer_Assign(&s->_idTrig, (size_t)(2 * s->_idN));
             Synthesizer_Assign(&s->_idCorr, (size_t)(s->_idN));
-            Synthesizer_Assign(&s->_idLm, (size_t)(s->_idN));
+            Synthesizer_Assign(&s->_idPower, (size_t)(s->_idN));
             Synthesizer_Assign(&s->_idHpc, (size_t)(s->_idN));
-            Synthesizer_Assign(&s->_idFixLog, (size_t)(5 * s->_idN));
+            Synthesizer_Assign(&s->_idFixPower, (size_t)(s->_idN));
             Synthesizer_Assign(&s->_idWork, (size_t)(4 * (s->_idP + 1)));
             Synthesizer_Assign(&s->_lpcK, (size_t)(s->_idP + 1));
             Synthesizer_Assign(&s->_lpcSt, (size_t)(s->_idP + 1));
             Synthesizer_Assign(&s->_lpcDk, (size_t)(s->_idP + 1));
             for(int j = 0; j < s->_idN; ++j) {
-                double w	       = M_PI * j / (s->_idN - 1);
-                s->_idTrig[j]	       = (float)cos(w);
-                s->_idTrig[s->_idN + j]     = (float)sin(w);
-                s->_idTrig[2 * s->_idN + j] = (float)cos(2 * w);
-                s->_idTrig[3 * s->_idN + j] = (float)sin(2 * w);
+                double w = M_PI * j / (s->_idN - 1), h = sin(0.5 * w);
+                s->_idTrig[j]            = (float)cos(w);
+                s->_idTrig[s->_idN + j] = (float)(2.0 * h * h);
             }
             s->_idFixInit = false;
             for(int j = 0; j < s->_idN; ++j) {
@@ -790,45 +804,50 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             s->_idNoiseB[4] = (float)((1.0 - al) / a0);
         }
 
-        float  tab[kProfN];
-        float* corr = s->_idCorr;
-        const int n = s->_idN;
-        for(int i = 0; i < kProfN; i += kStep) {
-            float c = idProf[IdentityProfiles_kNumFeatures][i];
-            for(int k = 0; k < IdentityProfiles_kNumFeatures; ++k) c += s->_idFeat[k] * idProf[k][i];
-            c      = fminf(c, (float)idCap[i]) * IdentityProfiles_kDbStep;
-            tab[i] = frame.Av > 0 ? c : 0.0f;
-        }
-        // profile grid spans 0 to kMaxHz, engine grid spans 0 to Nyquist
-        for(int j = 0; j < n; ++j) {
-            float x = (0.5f * s->_sampleRate * j / (n - 1)) / IdentityProfiles_kMaxHz * (kProfS - 1);
-            int   i = (int)x;
-            corr[j] = i >= kProfS - 1 ? 0.0f : tab[kStep * i] + (x - i) * (tab[kStep * (i + 1)] - tab[kStep * i]);
-        }
-        // Higher-pole correction voiced only, unvoiced frames have no table to offset it
-        if(frame.Av > 0)
-            for(int j = 0; j < n; ++j) corr[j] += s->_idHpc[j];
-
-        Synthesizer_LpcSection sec[3] = {{f1T_b0, f1T_b1, 0.0f, -f1TB, -f1TC}, {f2T_b0, f2T_b1, 0.0f, -f2TB, -f2TC}, {f3T_b0, f3T_b1, 0.0f, -f3TB, -f3TC}};
-        // F4-F8 only change with voice or rate, recompute their responses when coefficients move
-        const float fixKey[20] = {s->_f4b0, s->_f4b1, s->_f4B, s->_f4C, s->_f5cb0, s->_f5cb1, s->_f5cB, s->_f5cC, s->_f6cb0, s->_f6cb1, s->_f6cB, s->_f6cC,
-                      s->_f7cb0, s->_f7cb1, s->_f7cB, s->_f7cC, s->_f8cb0, s->_f8cb1, s->_f8cB, s->_f8cC};
-        if(!s->_idFixInit || !Synthesizer_KeyEqual(fixKey, s->_idFixKey)) {
-            memcpy(s->_idFixKey, fixKey, sizeof(s->_idFixKey));
-            s->_idFixInit = true;
-            for(int q = 0; q < 5; ++q) {
-                Synthesizer_LpcSection z = {fixKey[4 * q], fixKey[4 * q + 1], 0.0f, -fixKey[4 * q + 2], -fixKey[4 * q + 3]};
-                for(int j = 0; j < n; ++j) s->_idFixLog[q * n + j] = Synthesizer_SectionLogMag(&z, s->_idTrig[j], s->_idTrig[n + j], s->_idTrig[2 * n + j], s->_idTrig[3 * n + j]);
-            }
-        }
         // Nasal pole and zero stay outside the fit (all-pole cannot make the zero), they filter the lattice input instead
 
         // Solved every second frame, coefficients ramp to each target over two frames
         if((s->_idSolveCount++ & 1) == 0) {
+            float* corr = s->_idCorr;
+            const int n = s->_idN;
+            for(int j = 0; j < n; ++j) corr[j] = 0.0f;
+            // unvoiced frames take no table and no higher-pole correction to offset it
+            if(frame.Av > 0) {
+                float tab[kProfN];
+                for(int i = 0; i < kProfN; i += kStep) tab[i] = idProf[IdentityProfiles_kNumFeatures][i];
+                for(int k = 0; k < IdentityProfiles_kNumFeatures; ++k) {
+                    float w = s->_idFeat[k];
+                    if(w > 1e-4f)
+                        for(int i = 0; i < kProfN; i += kStep) tab[i] += w * idProf[k][i];
+                }
+                for(int i = 0; i < kProfN; i += kStep) tab[i] = fminf(tab[i], (float)idCap[i]) * IdentityProfiles_kDbStep;
+                // profile grid spans 0 to kMaxHz, engine grid spans 0 to Nyquist
+                const float bins = 0.5f * s->_sampleRate / (n - 1) / IdentityProfiles_kMaxHz * (kProfS - 1);
+                for(int j = 0; j < n; ++j) {
+                    float x = bins * j;
+                    int	  i = (int)x;
+                    corr[j] = s->_idHpc[j] + (i >= kProfS - 1 ? 0.0f : tab[kStep * i] + (x - i) * (tab[kStep * (i + 1)] - tab[kStep * i]));
+                }
+            }
+
+            const Synthesizer_LpcPower sec[3] = {Synthesizer_SectionPower(f1T_b0, f1T_b1, -f1TB, -f1TC), Synthesizer_SectionPower(f2T_b0, f2T_b1, -f2TB, -f2TC), Synthesizer_SectionPower(f3T_b0, f3T_b1, -f3TB, -f3TC)};
+            // F4-F8 only change with voice or rate, recompute their response when coefficients move
+            const float fixKey[20] = {s->_f4b0, s->_f4b1, s->_f4B, s->_f4C, s->_f5cb0, s->_f5cb1, s->_f5cB, s->_f5cC, s->_f6cb0, s->_f6cb1, s->_f6cB, s->_f6cC,
+                          s->_f7cb0, s->_f7cb1, s->_f7cB, s->_f7cC, s->_f8cb0, s->_f8cb1, s->_f8cB, s->_f8cC};
+            if(!s->_idFixInit || !Synthesizer_KeyEqual(fixKey, s->_idFixKey)) {
+                memcpy(s->_idFixKey, fixKey, sizeof(s->_idFixKey));
+                s->_idFixInit = true;
+                for(int j = 0; j < n; ++j) s->_idFixPower[j] = 1.0f;
+                for(int q = 0; q < 5; ++q) {
+                    const float*		 k = fixKey + 4 * q;
+                    const Synthesizer_LpcPower z = Synthesizer_SectionPower(k[0], k[1], -k[2], -k[3]);
+                    for(int j = 0; j < n; ++j) s->_idFixPower[j] *= Synthesizer_PowerNum(&z, s->_idTrig[n + j]) / Synthesizer_PowerDen(&z, s->_idTrig[n + j]);
+                }
+            }
             float* kT = s->_idWork + 3 * (s->_idP + 1);
             for(int i = 0; i <= s->_idP; ++i) kT[i] = 0.0f;
             float  gT = 0.0f, gainLog = 0.0f;
-            Synthesizer_SolveIdentityLpc(sec, 3, s->_idFixLog, 5, corr, s->_idTrig, n, s->_idP, s->_idLm, s->_idWork, kT, &gT, &gainLog);
+            Synthesizer_SolveIdentityLpc(sec, 3, s->_idFixPower, corr, s->_idTrig, n, s->_idP, s->_idPower, s->_idWork, kT, &gT, &gainLog);
             // the profile shapes timbre, its long-term gain over the plain voice is removed over 1.5 s of voicing
             if(frame.Av > 0) {
                 float ab     = expf(-2.0f * s->SampFrameLen / (s->_sampleRate * 1.5f));
@@ -1337,8 +1356,8 @@ void Synthesizer_Free(SynthesizerState* s) {
     arrfree(s->_lpcDk);
     arrfree(s->_idTrig);
     arrfree(s->_idCorr);
-    arrfree(s->_idLm);
+    arrfree(s->_idPower);
     arrfree(s->_idHpc);
-    arrfree(s->_idFixLog);
+    arrfree(s->_idFixPower);
     arrfree(s->_idWork);
 }
