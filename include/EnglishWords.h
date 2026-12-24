@@ -9,8 +9,20 @@
 extern "C" {
 #endif
 
+typedef enum {
+	EnglishWords_kUnknown,
+	EnglishWords_kNoun, // or adjective, where the cues do not separate them
+	EnglishWords_kVerb,
+	EnglishWords_kPast, // past tense or participle
+	EnglishWords_kAdjective,
+	EnglishWords_kAuxiliary,
+	EnglishWords_kFunction,
+} EnglishWords_Role;
+
 // words holds the uppercase words of one span, index is the word being read
 
+// Part the word plays in its sentence, judged from the word and its neighbours
+EnglishWords_Role EnglishWords_RoleOf(const char* const* words, size_t count, int32_t index);
 // Content word, false for function words except have/has/had used as a main verb
 bool EnglishWords_IsContent(const char* const* words, size_t count, int32_t index);
 // Subject pronoun, given the uppercase word

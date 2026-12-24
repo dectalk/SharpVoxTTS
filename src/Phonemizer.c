@@ -502,7 +502,7 @@ PhonemeToken* Phonemizer_TextSegmentToPhonemes(PhonemizerState* s, const char* t
 			Phonemizer_AppendDigits(s, &tokens, word, t->Len);
 		} else if(t->Kind == TextTokenizer_kWord) {
 			char*	 upper	= Phonemizer_Upper(word, t->Len);
-			uint8_t* stream = HeteronymResolver_Resolve(ctx.words, arrlenu(ctx.words), wordIdx);
+			uint8_t* stream = HeteronymResolver_Resolve(ctx.words, arrlenu(ctx.words), wordIdx, EnglishWords_RoleOf(ctx.words, arrlenu(ctx.words), wordIdx));
 			// single capital letter is spelled, except pronoun I and a sentence-initial word with more after it
 			bool letter = t->Len == 1 && word[0] >= 'A' && word[0] <= 'Z' && word[0] != 'I' && (wordIdx > 0 || arrlenu(ctx.words) == 1);
 			if(arrlen(stream) == 0 && (letter || (Phonemizer_IsAllCaps(word, t->Len) && !Phonemizer_DictHas(s, upper, arrlenu(upper))))) {
@@ -572,7 +572,7 @@ static PhonemeToken* Phonemizer_TextToPhonemes(PhonemizerState* s, const char* t
 		} else if(t->Kind == TextTokenizer_kDigits) {
 			Phonemizer_AppendDigits(s, &tokens, word, t->Len);
 		} else if(t->Kind == TextTokenizer_kWord) {
-			uint8_t* stream = HeteronymResolver_Resolve(ctx.words, arrlenu(ctx.words), wordIdx);
+			uint8_t* stream = HeteronymResolver_Resolve(ctx.words, arrlenu(ctx.words), wordIdx, EnglishWords_RoleOf(ctx.words, arrlenu(ctx.words), wordIdx));
 			if(arrlen(stream) == 0) {
 				char* upper = Phonemizer_Upper(word, t->Len);
 				arrfree(stream);
