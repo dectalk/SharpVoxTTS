@@ -352,7 +352,7 @@ def load_source(path):
     return entries
 
 
-entries = load_source("english.dict")
+entries = load_source("english/words.dict")
 blob = build_blob(entries)
 
 # Nothing is written unless the blob decodes back to the source exactly
