@@ -354,9 +354,9 @@ static void Phonemizer_BuildNumberPhons(const PhonemizerState* s, uint8_t** buf,
 
 // Stream -> PhonemeToken list
 static void Phonemizer_AppendWordTokens(PhonemeToken** tokens, const uint8_t* stream, size_t n,
-					bool isContent, bool isPronoun, int64_t pitchWord) {
+					bool isContent, bool isPronoun, int64_t kind) {
 	int64_t pending	   = 0;
-	int64_t persistent = (isPronoun ? kPronounWord : 0LL) | pitchWord;
+	int64_t persistent = (isPronoun ? kPronounWord : 0LL) | kind;
 	size_t	startIdx   = arrlenu(*tokens);
 	bool	hadPrimary = false;
 
@@ -554,8 +554,8 @@ static void Phonemizer_AppendSpanishWord(const PhonemizerState* s, PhonemeToken*
 static void Phonemizer_AppendEnglishWord(PhonemeToken** tokens, uint8_t* stream, const Phonemizer_Context* ctx, int32_t wordIdx) {
 	size_t	count	  = arrlenu(ctx->words);
 	bool	isContent = EnglishWords_IsContent(ctx->words, count, wordIdx);
-	int64_t pitchWord = EnglishWords_PitchWord(ctx->words, count, wordIdx, isContent);
-	Phonemizer_AppendWordTokens(tokens, stream, arrlenu(stream), isContent, EnglishWords_IsPronoun(ctx->words[wordIdx]), pitchWord);
+	int64_t kind	  = EnglishWords_KindOf(ctx->words, count, wordIdx);
+	Phonemizer_AppendWordTokens(tokens, stream, arrlenu(stream), isContent, EnglishWords_IsPronoun(ctx->words[wordIdx]), kind << kWordKindShift);
 }
 
 PhonemeToken* Phonemizer_TextSegmentToPhonemes(PhonemizerState* s, const char* text, size_t length) {

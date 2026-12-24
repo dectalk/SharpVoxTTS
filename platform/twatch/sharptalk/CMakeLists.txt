@@ -1,6 +1,6 @@
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
 # English only, flash is limited
-set(SHARPVOX_ASSETS english/words.dict english/g2p.delta spanish/g2p.delta)
+set(SHARPVOX_ASSETS english/words.dict english/g2p.delta english/intonation.delta spanish/g2p.delta spanish/intonation.delta portuguese/intonation.delta)
 include(${ROOT}/cmake/SharpVoxAssets.cmake)
 
 idf_component_register(

@@ -1,0 +1,102 @@
+:: Where accents go and which pitch move each syllable makes.
+:: First rule that fits wins.
+stream %word:
+  kind: content;
+  accent: main, second;
+  function: function;
+  first: first;
+  penult: penult;
+  opening: opening;
+  closing: closing;
+  comma: comma;
+  continued: continued;
+  emphatic: emphatic;
+  begun: begun;
+end %word;
+stream %syllable:
+  accent: main;
+  stress: stressed, before, after;
+  next_accent: next_main, next_second;
+  prev_accent: prev_second;
+  function: function;
+  first: first;
+  penult: penult;
+  opening: opening;
+  closing: closing;
+  comma: comma;
+  continued: continued;
+  start: start;
+  final: final;
+  emphatic: emphatic;
+end %syllable;
+stream %move: name: 0_0, 0_2, 0_m2, 2_0, m1_m1, m2_m2, m2_m3, m3_m3, m4_m4, m6_m5; end %move;
+
+:: place in clause and size of words
+if [%word _^left <> !^q] -> mark %word ^left ... ^q <first>; fi;
+if [%word !^p <> !^q <> _^right] -> mark %word ^p ... ^q <penult>; fi;
+forall [%word _^p <content> !^q] & ~[%word _^left <begun>] -> do mark %word ^left ... ^right <begun>; mark %word ^p ... ^q <opening>; od;
+mark %word ^left ... ^right <closing>;
+forall [%word _^p <content>] -> do mark %word ^left ... ^right <~closing>; mark %word ^p ... ^right <closing>; od;
+
+:: last content word takes the main accent, others a second one
+forall [%word _^p <content> !^q] -> do mark %word ^left ... ^p <~main>; mark %word ^p ... ^q <main>; od;
+forall [%word _^p <content, ~main> !^q] -> mark %word ^p ... ^q <second>;
+
+:: what syllables need to know about their word and its neighbours
+forall [%word _^p <function> !^q] -> mark %syllable ^p ... ^q <function>;
+forall [%word _^p <first> !^q] -> mark %syllable ^p ... ^q <first>;
+forall [%word _^p <penult> !^q] -> mark %syllable ^p ... ^q <penult>;
+forall [%word _^p <opening> !^q] -> mark %syllable ^p ... ^q <opening>;
+forall [%word _^p <closing> !^q] -> mark %syllable ^p ... ^q <closing>;
+forall [%word _^p <comma> !^q] -> mark %syllable ^p ... ^q <comma>;
+forall [%word _^p <continued> !^q] -> mark %syllable ^p ... ^q <continued>;
+forall [%word _^p <main> !^q] -> mark %syllable ^p ... ^q <main>;
+forall [%word _^p <> !^q <main>] -> mark %syllable ^p ... ^q <next_main>;
+forall [%word _^p <> !^q <second>] -> mark %syllable ^p ... ^q <next_second>;
+forall [%word <second> _^p <> !^q] -> mark %syllable ^p ... ^q <prev_second>;
+forall [%word _^p <>] & [%syllable _^p <> !^q] -> mark %syllable ^p ... ^q <start>;
+forall [%syllable _^p <> !^q] & [%word <> _^q] -> mark %syllable ^p ... ^q <final>;
+forall [%word _^p <emphatic> !^q] -> mark %syllable ^p ... ^q <emphatic>;
+
+:: moves are named by their start and end in semitones, m is minus
+convert %syllable -> %move:
+  <stressed, emphatic> -> 0_m2;
+  <closing, after, comma> -> m4_m4;
+  <closing, after, continued> -> m4_m4;
+  <closing, after> -> m6_m5;
+  <closing, comma, opening, final> -> m2_m3;
+  <closing, comma, opening> -> m1_m1;
+  <closing, comma, stressed> -> m2_m3;
+  <closing, comma, start> -> m2_m3;
+  <closing, comma> -> m3_m3;
+  <closing, before, continued> -> m3_m3;
+  <closing, before, start> -> m3_m3;
+  <closing, before> -> m4_m4;
+  <closing, final> -> m3_m3;
+  <closing> -> m2_m3;
+  <opening, before, continued> -> m2_m2;
+  <opening, before> -> 0_0;
+  <opening, continued, stressed> -> 0_0;
+  <opening, continued> -> m1_m1;
+  <opening, after> -> 0_0;
+  <opening> -> 0_2;
+  <stressed, function, next_main, first, continued> -> m2_m3;
+  <stressed, function, next_main, first> -> m1_m1;
+  <stressed, function, next_main> -> m3_m3;
+  <stressed, function, start, first, continued> -> m2_m3;
+  <stressed, function, start, first> -> m1_m1;
+  <stressed, function, start, next_second> -> m2_m2;
+  <stressed, function, start> -> m1_m1;
+  <stressed, function, first> -> m2_m2;
+  <stressed, function> -> m2_m3;
+  <stressed, next_main> -> m2_m2;
+  <stressed> -> m1_m1;
+  <start, prev_second, next_second> -> m1_m1;
+  <start, prev_second> -> m2_m2;
+  <start, first> -> m1_m1;
+  <start> -> m2_m3;
+  <after, penult> -> m2_m3;
+  <after> -> m2_m2;
+  <prev_second, next_second> -> m2_m2;
+  <> -> m2_m3;
+end;

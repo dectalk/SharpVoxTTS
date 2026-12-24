@@ -201,11 +201,9 @@ enum SVX_ENUM_TYPE(uint8_t) {
 #define kPortugueseWord ((int64_t)0x400000000LL)
 // Spanish word, english allophone rules are skipped
 #define kSpanishWord ((int64_t)0x800000000LL)
-// word kinds with their own pitch level, set on every phoneme
-#define kPitchWordField ((int64_t)0x3000000000LL)
-#define kPitchObject ((int64_t)0x1000000000LL)
-#define kPitchNegative ((int64_t)0x2000000000LL)
-#define kPitchTo ((int64_t)0x3000000000LL)
+// EnglishWords_Kind, set on every phoneme
+#define kWordKindShift 36
+#define kWordKindField ((int64_t)0xF << kWordKindShift)
 #define kPlosive_Release ((int64_t)0x4000)
 
 // BND types for silence, index into BoundaryDurationTable

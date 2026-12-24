@@ -1,5 +1,4 @@
 #include "../include/EnglishWords.h"
-#include "../include/PhonemeDefs.h"
 
 #include <ctype.h>
 #include <string.h>
@@ -277,25 +276,4 @@ EnglishWords_Kind EnglishWords_KindOf(const char* const* words, size_t count, in
 
 bool EnglishWords_IsPronoun(const char* word) {
 	return EnglishWords_InList(word, EnglishWords_kPronouns, EnglishWords_Count(EnglishWords_kPronouns));
-}
-
-int64_t EnglishWords_PitchWord(const char* const* words, size_t count, int32_t index, bool isContent) {
-	if(isContent) {
-		return 0;
-	}
-	const char* word = words[index];
-	size_t	    n	 = strlen(word);
-	if(EnglishWords_InSet(word, "NOT NO NEVER NOR NOTHING") || (n > 3 && strcmp(word + n - 3, "N'T") == 0)) {
-		return kPitchNegative;
-	}
-	if(strcmp(word, "TO") == 0) {
-		return kPitchTo;
-	}
-	bool afterVerb = EnglishWords_ContentAt(words, count, index - 1) || (index > 0 && EnglishWords_InSet(words[index - 1], "OF IN FOR ON WITH FROM BY AT TO INTO OVER ABOUT"));
-	// IT and YOU before verb or auxiliary are subjects, as in "the book you read"
-	bool nextVerb = EnglishWords_ContentAt(words, count, index + 1) ||
-			((size_t)index + 1 < count && EnglishWords_InSet(words[index + 1], "AM ARE IS WAS WERE WILL CAN COULD WOULD SHOULD MAY MIGHT MUST DO DID DOES HAVE HAD HAS"));
-	bool object   = EnglishWords_InSet(word, "HIM ME US THEM") || (strcmp(word, "HER") == 0 && !EnglishWords_ContentAt(words, count, index + 1)) ||
-			(EnglishWords_InSet(word, "IT YOU") && afterVerb && !nextVerb);
-	return object ? kPitchObject : 0;
 }
