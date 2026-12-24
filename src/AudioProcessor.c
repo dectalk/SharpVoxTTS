@@ -8,7 +8,6 @@
 
 // Private implementation constants
 #define AudioProcessor_kFrameTime ((int32_t)(5))
-#define AudioProcessor_kNormalPitch ((int32_t)(579))
 #define AudioProcessor_kDur_One ((int32_t)(0x100))
 #define AudioProcessor_kDurStepRes ((int32_t)(8))
 #define AudioProcessor_kNormal_Speech_Rate ((int32_t)(194)) // wpm the unscaled English duration model speaks at
@@ -25,21 +24,6 @@
 #endif
 #define AudioProcessor_kMinSonorantFrames ((int32_t)(SVX_MIN_SONORANT_FRAMES))
 #define AudioProcessor_k1pct ((int32_t)(655))
-
-// Hz-based pitch offsets from kNormalPitch
-#define AudioProcessor_kHZ_4 ((int32_t)(591 - AudioProcessor_kNormalPitch)) // 12
-#define AudioProcessor_kHZ_7 ((int32_t)(600 - AudioProcessor_kNormalPitch)) // 21
-#define AudioProcessor_kHZ_18 ((int32_t)(630 - AudioProcessor_kNormalPitch)) // 51
-
-// accent and boundary tone placement,  Onsets are frames relative to the vowel start
-// accent commands lead the stressed vowel by 15-20 ms
-#define AudioProcessor_kJapaneseAccentOnset ((int16_t)(-8))
-// boundary tone targets in pitch units, yes/no question rise
-// start end and comma continuation rise.
-#define AudioProcessor_kQuestRiseStart ((int16_t)(39))
-#define AudioProcessor_kQuestRiseEnd ((int16_t)(85))
-#define AudioProcessor_kContRiseStart ((int16_t)(20))
-#define AudioProcessor_kContRiseEnd ((int16_t)(57))
 
 typedef enum AudioProcessor_Manner { AudioProcessor_kVoicedStop, AudioProcessor_kVoicelessStop, AudioProcessor_kVoicedFric, AudioProcessor_kVoicelessFric, AudioProcessor_kFlap, AudioProcessor_kVoicedAffricate, AudioProcessor_kVoicelessAffricate, AudioProcessor_kNasal, AudioProcessor_kLiquid, AudioProcessor_kGlide, AudioProcessor_kNoManner } AudioProcessor_Manner;
 
@@ -66,7 +50,6 @@ typedef enum AudioProcessor_Manner { AudioProcessor_kVoicedStop, AudioProcessor_
 static void AudioProcessor_InitFromVoice(AudioProcessorState* s, const VoiceData* vd);
 static void AudioProcessor_ClearBuffers(AudioProcessorState* s, int32_t tokenCount);
 static void AudioProcessor_InitRateParams(AudioProcessorState* s);
-static void AudioProcessor_InitPitchParams(AudioProcessorState* s);
 static void AudioProcessor_BuildClausePlan(AudioProcessorState* s, ClausePlan* out);
 static int16_t AudioProcessor_GetPhon2(AudioProcessorState* s, int32_t i);
 static int64_t AudioProcessor_GetCtrl2(AudioProcessorState* s, int32_t i);
@@ -92,16 +75,6 @@ static void AudioProcessor_Rescale(AudioProcessorState* s, bool pauses, int32_t 
 static void AudioProcessor_ApplyRateTimeline(AudioProcessorState* s);
 static void AudioProcessor_FlushJapaneseClause(AudioProcessorState* s, const int32_t* vowelIdx, int32_t* vowelCount, bool* inJp, bool* assigned);
 static void AudioProcessor_JapanesePitchAssign(AudioProcessorState* s);
-static void AudioProcessor_PitchRaiseAndFall(AudioProcessorState* s);
-static int32_t AudioProcessor_CountVowelsTillBoundry(AudioProcessorState* s, int64_t boundary, int32_t curIndex);
-static int32_t AudioProcessor_CountStressVowelsTillBoundry(AudioProcessorState* s, int64_t boundary, int32_t curIndex);
-static int32_t AudioProcessor_CountAnyStressVowelsTillBoundry(AudioProcessorState* s, int64_t boundary, int32_t curIndex);
-static bool AudioProcessor_AnyStressVowelsRemain(AudioProcessorState* s, int32_t curIndex);
-static uint32_t AudioProcessor_PhonemeFeatureFlagsSafe(int16_t p);
-static void AudioProcessor_CalcRampSteps(AudioProcessorState* s);
-static void AudioProcessor_FillPitchBuf(AudioProcessorState* s);
-static void AudioProcessor_StorePitchEvent(AudioProcessorState* s, int16_t amplitude, int32_t duration, int16_t time, int16_t flags);
-static void AudioProcessor_StartNewPitchClause(AudioProcessorState* s);
 static void AudioProcessor_StretchLastWordForTilde(AudioProcessorState* s);
 static void AudioProcessor_InsertSlot(AudioProcessorState* s, int32_t at);
 static void AudioProcessor_CopyKlattsch(AudioProcessorState* s, int32_t dst, int32_t src);
@@ -264,8 +237,6 @@ const int32_t AudioProcessor_PhonemeNamesCount = sizeof(AudioProcessor_PhonemeNa
 // Init
 
 void AudioProcessor_Init(AudioProcessorState* s, const VoiceData* voice) {
-    // CalcRampSteps only fills one entry per phrase reset; zero the rest so
-    // PitchInterpolator never reads garbage when resets outnumber ramps.
     memset(s, 0, sizeof(*s));
     s->_endPunctuation	    = _Period_;
     s->_prevEndPunctuation = _Period_;
@@ -300,15 +271,13 @@ void AudioProcessor_Free(AudioProcessorState* s) {
     arrfree(s->_tremDepthBuf2);
     arrfree(s->_tremRateBuf2);
     arrfree(s->_durBuf);
-    arrfree(s->_pitchBufFreq);
-    arrfree(s->_pitchBufTime);
-    arrfree(s->_pitchBufFlags);
-    arrfree(s->_pitchBufDuration);
 }
 
 static void AudioProcessor_InitFromVoice(AudioProcessorState* s, const VoiceData* vd) {
     s->_speechRate	   = vd->Rate;
-    s->_vpBaselineFall	   = vd->BaselineFall;
+    VoiceData base;
+    VoiceData_Init(&base);
+    s->_baselineTilt = vd->BaselineFall - base.BaselineFall; // levels already fall as much as default voice
     s->_vpPitchRange	   = ((int64_t)vd->PitchRange << 16) / 100;
     s->_vibratoDepth	   = ((int64_t)vd->VibratoDepthRaw << 16) / 1000;
     int64_t vf	   = ((int64_t)vd->VibratoFreqRaw << 16) / 10;
@@ -317,13 +286,6 @@ static void AudioProcessor_InitFromVoice(AudioProcessorState* s, const VoiceData
     s->_voiceNaturalPitch = Frame_HzToPitch(vd->PitchHz);
     s->_vocalConfidence   = vd->VocalConfidence;
 
-    s->_vpFujiPhraseAmp	     = vd->FujisakiPhraseAmpQ16;
-    s->_vpFujiPrimaryAccentAmp	     = vd->FujisakiPrimaryAccentAmpQ16;
-    s->_vpFujiHeadAccentAmp	     = vd->FujisakiHeadAccentAmpQ16;
-    s->_vpFujiSecondaryAccentAmp    = vd->FujisakiSecondaryAccentAmpQ16;
-    s->_vpFujiEmphaticAccentAmp     = vd->FujisakiEmphaticAccentAmpQ16;
-    s->_vpFujiMonoAccentDurScalePct = vd->FujisakiMonoAccentDurScalePct;
-    s->_vpFujiFinalDropPct	     = vd->FujisakiFinalDropPct;
 }
 
 // Public entry point.
@@ -342,18 +304,13 @@ void AudioProcessor_Process(AudioProcessorState* s, const PhonemeToken* tokens, 
 
     AudioProcessor_ClearBuffers(s, count);
     AudioProcessor_InitRateParams(s);
-    AudioProcessor_InitPitchParams(s);
 
     AudioProcessor_LoadPhonemes(s, tokens, count);
     AudioProcessor_FlagPhonBuf1(s);
     AudioProcessor_FillPhonBuf2(s);
     AudioProcessor_JapanesePitchAssign(s);
-    AudioProcessor_PitchRaiseAndFall(s);
     AudioProcessor_ModDuration(s);
     AudioProcessor_StretchLastWordForTilde(s);
-    AudioProcessor_CalcRampSteps(s);
-    AudioProcessor_FillPitchBuf(s);
-    AudioProcessor_StartNewPitchClause(s);
     AudioProcessor_InsertPlosiveRelease(s);
     AudioProcessor_InsertClusterVowel(s);
 
@@ -366,15 +323,12 @@ static void AudioProcessor_ClearBuffers(AudioProcessorState* s, int32_t tokenCou
     // Size buffers to the actual clause length plus a safety margin:
     //   buf1:   raw phoneme slots  tokens + initial SIL + trailing SIL + lookahead writes
     //   buf2:   allophone output  2 buf1 to absorb insertions (glottal stop, plosive release)
-    //   pitch:  prosody events  6 buf1, matching the historical kPitchBufSize ratio
     const int32_t buf1N  = tokenCount + 16;
     const int32_t buf2N  = tokenCount * 2 + 16;
-    const int32_t pitchN = tokenCount * 6 + 16;
 
-    // Limits replace the old static kPhonBuf_Red_Zone / (kPitchBufSize-1) guards.
+    // Limits replace the old static kPhonBuf_Red_Zone guards.
     s->_phonBuf1Limit = buf1N - 10;
     s->_phonBuf2Limit = buf2N - 10;
-    s->_pitchBufLimit = pitchN - 1;
 
     AudioProcessor_Assign(s->_phonBuf1, buf1N, (int16_t)_SIL_);
     AudioProcessor_Assign(s->_phonCtrlBuf1, buf1N, (int64_t)0);
@@ -405,10 +359,6 @@ static void AudioProcessor_ClearBuffers(AudioProcessorState* s, int32_t tokenCou
     AudioProcessor_Assign(s->_tremRateBuf2, buf2N, (uint8_t)0);
 
     AudioProcessor_Assign(s->_durBuf, buf2N, (int32_t)0);
-    AudioProcessor_Assign(s->_pitchBufFreq, pitchN, (int16_t)0);
-    AudioProcessor_Assign(s->_pitchBufTime, pitchN, (int16_t)0);
-    AudioProcessor_Assign(s->_pitchBufFlags, pitchN, (int16_t)0);
-    AudioProcessor_Assign(s->_pitchBufDuration, pitchN, (int16_t)0);
 }
 
 static void AudioProcessor_InitRateParams(AudioProcessorState* s) {
@@ -434,13 +384,6 @@ static void AudioProcessor_InitRateParams(AudioProcessorState* s) {
     }
 }
 
-static void AudioProcessor_InitPitchParams(AudioProcessorState* s) {
-    s->_vpBaselinePitch      = s->_voiceNaturalPitch;
-    s->_baselineFallStart    = (int16_t)(AudioProcessor_kHZ_7 + s->_vpBaselineFall);
-    s->_baselineFallEnd      = (int16_t)(AudioProcessor_kHZ_7 - s->_vpBaselineFall);
-    s->_pitchClauseStartTime = (int16_t)(10 / AudioProcessor_kFrameTime);
-}
-
 // Snapshots computed buffers and PitchState into a ClausePlan for minimal allocation replay.
 static void AudioProcessor_BuildClausePlan(AudioProcessorState* s, ClausePlan* out) {
     int32_t count = s->_phonBuf2InIndex + 1; // +1 for lookahead SIL slot
@@ -461,46 +404,24 @@ static void AudioProcessor_BuildClausePlan(AudioProcessorState* s, ClausePlan* o
     AudioProcessor_Move(out->TremDepthBuf, s->_tremDepthBuf2, count);
     AudioProcessor_Move(out->TremRateBuf, s->_tremRateBuf2, count);
 
-    int32_t pitchCount    = s->_pitchBufInIndex + 1;
-    out->PitchBufInIndex  = (uint32_t)s->_pitchBufInIndex;
-    AudioProcessor_Move(out->PitchBufFreq, s->_pitchBufFreq, pitchCount);
-    AudioProcessor_Move(out->PitchBufTime, s->_pitchBufTime, pitchCount);
-    AudioProcessor_Move(out->PitchBufFlags, s->_pitchBufFlags, pitchCount);
-    AudioProcessor_Move(out->PitchBufDuration, s->_pitchBufDuration, pitchCount);
     out->EndPunctuation   = s->_endPunctuation;
 
     PitchState pitch;
     PitchState_Init(&pitch);
-    pitch.NextPitchBufTime = pitchCount > 0 ? out->PitchBufTime[0] : (int16_t)0;
-    pitch.PitchBufOutIndex = 0;
-    pitch.CurPitchBufTime  = (int16_t)(s->_pitchClauseStartTime >> 1);
-
     pitch.PhonIndexTarg    = -1;
-    pitch.TimeIntoPhonTarg = s->_pitchClauseStartTime;
+    pitch.TimeIntoPhonTarg = 10 / AudioProcessor_kFrameTime;
     pitch.CurPhonDurCc     = 0;
     pitch.PhonDurDelay     = 0;
 
     pitch.PhonPitchOffset1 = 0;
 
-    pitch.BaselineStartOffset = s->_baselineStartOffset;
-    pitch.BaselineEndOffset	  = s->_baselineEndOffset;
-
-    pitch.DownRampOffset = 0;
-    pitch.DownRampStep   = (AudioProcessor_kMaxRamps > 0) ? s->_rampSteps[0] : 0;
-    memcpy(pitch.RampSteps, s->_rampSteps, sizeof(s->_rampSteps));
-    pitch.CurRamp = s->_curRamp;
+    pitch.BaselineTilt  = s->_baselineTilt;
+    pitch.PronounAccent = s->_vocalConfidence >= 4; // below 4 too small to matter
 
     pitch.VpIntonation    = s->_vpIntonation;
     pitch.VpPitchRange    = s->_vpPitchRange;
-    pitch.VpBaselinePitch = s->_vpBaselinePitch;
+    pitch.VpBaselinePitch = s->_voiceNaturalPitch;
 
-    pitch.FujisakiPhraseAmpQ16	    = s->_vpFujiPhraseAmp;
-    pitch.FujisakiPrimaryAccentAmpQ16   = s->_vpFujiPrimaryAccentAmp;
-    pitch.FujisakiHeadAccentAmpQ16	    = s->_vpFujiHeadAccentAmp;
-    pitch.FujisakiSecondaryAccentAmpQ16 = s->_vpFujiSecondaryAccentAmp;
-    pitch.FujisakiEmphaticAccentAmpQ16  = s->_vpFujiEmphaticAccentAmp;
-    pitch.FujisakiMonoAccentDurScalePct = s->_vpFujiMonoAccentDurScalePct;
-    pitch.FujisakiFinalDropPct	    = s->_vpFujiFinalDropPct;
     pitch.ClauseInSentence		    = s->_clauseInSentence;
 
     pitch.VibratoDepth = s->_vibratoDepth;
@@ -649,13 +570,9 @@ void AudioProcessor_ProcessSinging(AudioProcessorState* s, const PhonemeToken* t
     // Slots [count] and beyond stay SIL / 0 (already initialised).
 
     // PitchState for singing: portamento seeded at the voice's natural pitch.
-    // The baseline fields are set for consistency even though the singing
-    // branch of PitchInterpolator doesn't use them.
     PitchState pitch;
     PitchState_Init(&pitch);
     pitch.PhonIndexTarg	  = -1;
-    pitch.BaselineStartOffset = (int16_t)(AudioProcessor_kHZ_7 + s->_vpBaselineFall);
-    pitch.BaselineEndOffset	  = (int16_t)(AudioProcessor_kHZ_7 - s->_vpBaselineFall);
     pitch.VpIntonation	  = s->_vpIntonation;
     pitch.VpPitchRange	  = s->_vpPitchRange;
     pitch.VpBaselinePitch	  = s->_voiceNaturalPitch;
@@ -664,16 +581,6 @@ void AudioProcessor_ProcessSinging(AudioProcessorState* s, const PhonemeToken* t
     pitch.Singing		  = 1;
     pitch.NewSentence	  = 1;
     pitch.SpeechRate	  = s->_speechRate;
-    for(int32_t r = 0; r < PitchState_kNumRampSteps; r++) {
-        pitch.RampSteps[r] = 0;
-    }
-
-    // Pitch buffer: empty  PitchInterpolator's singing branch uses only
-    // UserNote / portamento state and never reads pitch events.
-    // Pass a one-entry sentinel array so the PitchBufTime[index] access
-    // inside the collect-loop remains in bounds even if PitchBufInIndex were
-    // erroneously non-zero.
-
     out->PhonBufInIndex = count;
     out->PhonBuf	    = phonBuf;
     out->PhonCtrlBuf    = controls;
@@ -688,15 +595,6 @@ void AudioProcessor_ProcessSinging(AudioProcessorState* s, const PhonemeToken* t
     out->TremDepthBuf   = tremDepthBuf;
     out->TremRateBuf    = tremRateBuf;
 
-    out->PitchBufInIndex  = 0;
-    out->PitchBufFreq     = NULL;
-    out->PitchBufTime     = NULL;
-    out->PitchBufFlags    = NULL;
-    out->PitchBufDuration = NULL;
-    AudioProcessor_Assign(out->PitchBufFreq, 1, (int16_t)0);
-    AudioProcessor_Assign(out->PitchBufTime, 1, (int16_t)0);
-    AudioProcessor_Assign(out->PitchBufFlags, 1, (int16_t)0);
-    AudioProcessor_Assign(out->PitchBufDuration, 1, (int16_t)0);
     out->EndPunctuation = 0;
     out->Pitch	    = pitch;
 }
@@ -1814,371 +1712,6 @@ static void AudioProcessor_JapanesePitchAssign(AudioProcessorState* s) {
         }
     }
     AudioProcessor_FlushJapaneseClause(s, vowelIdx, &vowelCount, &inJp, &assigned);
-}
-
-// Assigns rise/fall pitch markers to vowels in the phoneme buffer.
-// The first stressed vowel in the clause starts the nuclear rise.
-// The last stressed vowel (or final vowel if none stressed) gets the nuclear fall.
-// Content-word vowels in the head get kPitchRise1; function words get kPitchFall1.
-// These markers are consumed by FillPitchBuf to place accent events.
-static void AudioProcessor_PitchRaiseAndFall(AudioProcessorState* s) {
-    const int32_t kFallen = 0, kRaised = 1, kStart = 2, kFinished = 3;
-
-    int32_t pState = kStart, lastState = kStart;
-    int32_t wdIndex = 0, firstWord = 0, lastWord = 0;
-    int64_t wdType[64];
-    int32_t savedWdIndex = 0, savedFirstWord = 0, savedLastWord = 0;
-
-    for(int32_t index = 0; index < s->_phonBuf2InIndex; index++) {
-        int16_t	 curPhon  = s->_phonBuf2[index];
-        int64_t	 curCtrl  = s->_phonCtrlBuf2[index];
-        uint32_t curFlags = Tables_GetFeatureFlags(curPhon);
-
-        if((curCtrl & kSilenceTypeField) != 0) {
-            pState	    = kStart;
-            wdIndex	    = 0;
-            firstWord   = 0;
-            lastWord    = 0;
-            lastState   = kStart;
-            continue;
-        }
-
-        if((curCtrl & kJapaneseMora) != 0) continue;
-
-        if(pState == kRaised && (curCtrl & kBoundryTypeField) == kWord_Start) {
-            // Function words carry no head accent (Taylor 2000: accents mark content words).
-            wdType[wdIndex] = (curCtrl & kContent_Word) != 0 ? kPitchRise1 : 0;
-            if(wdIndex < 63) {
-                wdIndex++;
-            }
-            lastWord    = index;
-            if(lastState == kStart && pState == kRaised) {
-                lastState = kRaised;
-                firstWord = index;
-            }
-        }
-
-        if((curFlags & kVowelF) != 0) {
-            if(pState == kStart) {
-                if(AudioProcessor_CountVowelsTillBoundry(s, kTerm_End, index) == 0) {
-                    s->_phonCtrlBuf2[index] |= kPitchFall;
-                    pState = kFinished;
-                } else if((curCtrl & kPrimOrEmphStress) != 0 &&
-                      AudioProcessor_CountStressVowelsTillBoundry(s, kTerm_End, index) == 0) {
-                    s->_phonCtrlBuf2[index] |= kPitchFall;
-                    pState = kFinished;
-                } else if((curCtrl & kIsStressed) != 0 &&
-                      AudioProcessor_CountStressVowelsTillBoundry(s, kTerm_End, index) == 0 &&
-                      AudioProcessor_CountAnyStressVowelsTillBoundry(s, kTerm_End, index) == 0) {
-                    // No primary stress anywhere: default nucleus is the last stressed vowel.
-                    s->_phonCtrlBuf2[index] |= kPitchFall;
-                    pState = kFinished;
-                } else if((curCtrl & kIsStressed) != 0) {
-                    s->_phonCtrlBuf2[index] |= kPitchRise;
-                    // Primary stress implies content word (function primaries are demoted),
-                    // so the first accentable word also gets a head accent event.
-                    if((curCtrl & kPrimOrEmphStress) != 0) {
-                        s->_phonCtrlBuf2[index] |= kPitchRise1;
-                    }
-                    pState = kRaised;
-                }
-            } else if(pState == kRaised) {
-                if(AudioProcessor_CountVowelsTillBoundry(s, kTerm_End, index) == 0) {
-                    s->_phonCtrlBuf2[index] |= kPitchFall;
-                    pState	       = kFallen;
-                    savedWdIndex   = wdIndex;
-                    savedFirstWord = firstWord;
-                    savedLastWord  = lastWord;
-                } else if((curCtrl & kPrimOrEmphStress) != 0 &&
-                      AudioProcessor_CountStressVowelsTillBoundry(s, kTerm_End, index) == 0) {
-                    s->_phonCtrlBuf2[index] |= kPitchFall;
-                    pState	       = kFallen;
-                    savedWdIndex   = wdIndex;
-                    savedFirstWord = firstWord;
-                    savedLastWord  = lastWord;
-                } else if((curCtrl & kIsStressed) != 0 &&
-                      AudioProcessor_CountStressVowelsTillBoundry(s, kTerm_End, index) == 0 &&
-                      AudioProcessor_CountAnyStressVowelsTillBoundry(s, kTerm_End, index) == 0) {
-                    // No primary stress anywhere: default nucleus is the last stressed vowel.
-                    s->_phonCtrlBuf2[index] |= kPitchFall;
-                    pState	       = kFallen;
-                    savedWdIndex   = wdIndex;
-                    savedFirstWord = firstWord;
-                    savedLastWord  = lastWord;
-                }
-            }
-        }
-    }
-
-    savedWdIndex -= 1;
-    if(savedWdIndex >= 1) {
-        bool	action = false;
-        int32_t wi     = 0;
-        for(int32_t index = savedFirstWord; index < savedLastWord; index++) {
-            int16_t	 curPhon  = s->_phonBuf2[index];
-            int64_t	 curCtrl  = s->_phonCtrlBuf2[index];
-            uint32_t curFlags = Tables_GetFeatureFlags(curPhon);
-
-            if((curCtrl & kJapaneseMora) != 0) continue;
-
-            if((curCtrl & kBoundryTypeField) == kWord_Start) {
-                action = true;
-            }
-
-            if((curFlags & kVowelF) != 0 && action) {
-                if(!AudioProcessor_AnyStressVowelsRemain(s, index)) {
-                    action = false;
-                    if(wi < savedWdIndex && (curCtrl & kIsStressed) != 0) {
-                        s->_phonCtrlBuf2[index] |= wdType[wi];
-                    }
-                    wi++;
-                }
-            }
-        }
-    }
-}
-
-static int32_t AudioProcessor_CountVowelsTillBoundry(AudioProcessorState* s, int64_t boundary, int32_t curIndex) {
-    int32_t count = 0;
-    for(int32_t i = curIndex; i < s->_phonBuf2InIndex; i++) {
-        if(i != curIndex && (AudioProcessor_PhonemeFeatureFlagsSafe(s->_phonBuf2[i]) & kVowelF) != 0) {
-            count++;
-        }
-        if((s->_phonCtrlBuf2[i] & kSyllableTypeField) >= boundary) {
-            break;
-        }
-    }
-    return count;
-}
-
-static int32_t AudioProcessor_CountStressVowelsTillBoundry(AudioProcessorState* s, int64_t boundary, int32_t curIndex) {
-    int32_t count = 0;
-    for(int32_t i = curIndex; i < s->_phonBuf2InIndex; i++) {
-        if(i != curIndex &&
-           (s->_phonCtrlBuf2[i] & kPrimOrEmphStress) != 0 &&
-           (AudioProcessor_PhonemeFeatureFlagsSafe(s->_phonBuf2[i]) & kVowelF) != 0) {
-            count++;
-        }
-        if((s->_phonCtrlBuf2[i] & kSyllableTypeField) >= boundary) {
-            break;
-        }
-    }
-    return count;
-}
-
-static int32_t AudioProcessor_CountAnyStressVowelsTillBoundry(AudioProcessorState* s, int64_t boundary, int32_t curIndex) {
-    int32_t count = 0;
-    for(int32_t i = curIndex; i < s->_phonBuf2InIndex; i++) {
-        if(i != curIndex &&
-           (s->_phonCtrlBuf2[i] & kIsStressed) != 0 &&
-           (AudioProcessor_PhonemeFeatureFlagsSafe(s->_phonBuf2[i]) & kVowelF) != 0) {
-            count++;
-        }
-        if((s->_phonCtrlBuf2[i] & kSyllableTypeField) >= boundary) {
-            break;
-        }
-    }
-    return count;
-}
-
-static bool AudioProcessor_AnyStressVowelsRemain(AudioProcessorState* s, int32_t curIndex) {
-    for(int32_t i = curIndex + 1; i < s->_phonBuf2InIndex; i++) {
-        if((s->_phonCtrlBuf2[i] & kBoundryTypeField) == kWord_Start) {
-            break;
-        }
-        if((s->_phonCtrlBuf2[i] & kPrimOrEmphStress) != 0 &&
-           (AudioProcessor_PhonemeFeatureFlagsSafe(s->_phonBuf2[i]) & kVowelF) != 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
-static uint32_t AudioProcessor_PhonemeFeatureFlagsSafe(int16_t p) {
-    return Tables_GetFeatureFlags(p);
-}
-
-// Calc_Ramp_Steps
-
-static void AudioProcessor_CalcRampSteps(AudioProcessorState* s) {
-    const int32_t kRampMode = 0;
-    int32_t	      rampIndex = 0, mode = kRampMode, accum = 1;
-
-    for(int32_t i = 0; i < s->_phonBuf2InIndex; i++) {
-        int64_t curCtrl	   = AudioProcessor_GetCtrl2(s, i);
-        int64_t curSylType = curCtrl & kSyllableTypeField;
-        int32_t curDur	   = s->_durBuf[i];
-
-        if(mode == kRampMode) {
-            if((curCtrl & kSilenceTypeField) != 0 || (curSylType & kTerm_End) != 0) {
-                int64_t step = ((int64_t)(s->_baselineFallStart - s->_baselineFallEnd) << 16) / accum;
-                if((curSylType & kTerm_End) != 0) {
-                    if(s->_endPunctuation == _Comma_ || s->_endPunctuation == _Quest_ ||
-                       s->_endPunctuation == _Tilde_ || s->_endPunctuation == _Ellipsis_) {
-                        step >>= 1;
-                    }
-                }
-                if(rampIndex < AudioProcessor_kMaxRamps) {
-                    s->_rampSteps[rampIndex++] = step;
-                }
-                accum = 1;
-            } else {
-                accum += curDur;
-            }
-        }
-    }
-
-    s->_curRamp = 0;
-}
-
-// Fill_Pitch_Buf - prosody event generation.
-//
-// Events carry timing, PitchInterpolator derives the accent levels.
-// Only boundary tones use the amplitude.
-//
-// Nuclear accent (kPitchRise / kPitchFall):
-//   kPitchRise marks the start of the nuclear region; no F0 event fires on this vowel.
-//   kPitchFall carries the full nuclear accent as a single event.
-//   English declaratives: peak-targeting nuclear hat (H* shape).
-//   English questions: near-level nuclear before the rising boundary tone.
-//   Japanese: one event per accent phrase, held from kPitchRise to kPitchFall.
-//
-// Pre-nuclear head (kPitchRise1 / kPitchFall1):
-//   Smaller accent events on stressed vowels in the pre-nuclear region.
-//
-// Stress accent (kPrimOrEmphStress):
-//   Upward excursion at each stressed syllable.
-//
-// Boundary tones (at kTerm_End):
-//   Rising or falling boundary, stored as a pitch offset (kPitchBoundry_Flg).
-
-static void AudioProcessor_FillPitchBuf(AudioProcessorState* s) {
-    bool pitchIsFallen    = true;
-    s->_pitchBufInIndex      = 0;
-    s->_pitchTimeOffset      = 0;
-    s->_lastEventTime	      = 0;
-
-    for(int32_t i = 0; i < s->_phonBuf2InIndex; i++) {
-        int16_t	 curPhon    = AudioProcessor_GetPhon2(s, i);
-        int64_t	 curCtrl    = AudioProcessor_GetCtrl2(s, i);
-        uint32_t curFlags   = Tables_GetFeatureFlags(curPhon);
-        int64_t	 curStress  = curCtrl & kStressField;
-        int64_t	 curSylType = curCtrl & kSyllableTypeField;
-        int32_t	 curDur	    = s->_durBuf[i];
-
-        int64_t prevCtrl = AudioProcessor_GetCtrl2(s, i - 1);
-
-        // Phrase reset after silence
-        if(((prevCtrl & kSilenceTypeField) >> kSilenceTypeShift) != 0) {
-            AudioProcessor_StorePitchEvent(s, 0, 0, 0, kPhraseReset);
-            pitchIsFallen = true;
-        }
-
-        bool isVowelSlot = (curFlags & kVowelF) != 0 ||
-                   ((curCtrl & kJapaneseMora) != 0 && (curPhon == _N_ || (curCtrl & (kPitchRise | kPitchFall)) != 0));
-        if(isVowelSlot) {
-            // NUCLEAR RISE - marks the start of the nuclear region.
-            // English: no separate event; the nuclear accent fires as a single H* event
-            // at the kPitchFall vowel below (Taylor 2000 single-event-per-nucleus model).
-            if((curCtrl & kPitchRise) != 0 && pitchIsFallen) {
-                if((curCtrl & kJapaneseMora) != 0) {
-                    // one command held to the end of the vowel before the drop
-                    int32_t held = curDur;
-                    for(int32_t k = i; k + 1 < s->_phonBuf2InIndex && (AudioProcessor_GetCtrl2(s, k) & kPitchFall) == 0; k++) {
-                        held += s->_durBuf[k + 1];
-                    }
-                    // no other accent before the next pause means the phrase ends at it
-                    int16_t flags = kPitchRiseFall_Flg | kPitchJapanese_Flg | kPitchPrePause_Flg;
-                    for(int32_t k = i + 1; k < s->_phonBuf2InIndex && AudioProcessor_GetPhon2(s, k) != _SIL_; k++) {
-                        if((AudioProcessor_GetCtrl2(s, k) & kPitchRise) != 0) {
-                            flags &= ~kPitchPrePause_Flg;
-                            break;
-                        }
-                    }
-                    AudioProcessor_StorePitchEvent(s, 0, (int16_t)held, AudioProcessor_kJapaneseAccentOnset, flags);
-                }
-                pitchIsFallen = false;
-            }
-
-            // STRESS ACCENT (emphatic only)
-            // Per Taylor 2000, all F0 movement comes from assigned accents (nuclear/head).
-            // Primary-stressed but unaccented syllables have no F0 event.
-            // Only emphatic stress (user-commanded, e.g. ALL CAPS) fires an accent event.
-            if(curStress == kEmphaticStress &&
-               (curCtrl & (kPitchRise | kPitchFall | kPitchRise1 | kPitchFall1)) == 0) {
-                int16_t timeT = (curSylType & kTerm_End) != 0
-                            ? (int16_t)((-60) / AudioProcessor_kFrameTime)
-                            : (int16_t)0;
-
-                AudioProcessor_StorePitchEvent(s, 0, curDur, timeT, kPitchStress_Flg);
-            }
-
-            // NUCLEAR FALL
-            if((curCtrl & kPitchFall) != 0) {
-                pitchIsFallen = true;
-            }
-
-            // PRONOUN ACCENT on pronoun vowels, below 4 it is too small to matter.
-            // Fires regardless of stress - confident speakers mark I/you/he/she/it/we/they
-            // with a subtle peak even when unstressed.
-            if(s->_vocalConfidence >= 4 && (curCtrl & kPronounWord) != 0 &&
-               (curCtrl & (kPitchRise | kPitchFall | kPitchRise1 | kPitchFall1)) == 0) {
-                AudioProcessor_StorePitchEvent(s, 0, curDur, (int16_t)(curDur / 2), kPitchStress_Flg);
-            }
-
-            // BOUNDARY TONES (question, tilde, comma).
-            // Stored as pitch-offset targets (kPitchBoundry_Flg), not F0 excursions.
-            // PitchInterpolator accumulates them into _punctOffset and adds the offset
-            // directly to the pitch target - the same mechanism as the original IIR path.
-            // Multiple events per clause let the offset ramp across the vowel duration;
-            // the last event before the boundary wins and persists until phrase reset.
-            if((curSylType & kTerm_End) != 0 &&
-               (s->_endPunctuation == _Comma_ || s->_endPunctuation == _Quest_ || s->_endPunctuation == _Tilde_)) {
-                if(s->_endPunctuation == _Quest_) {
-                    // low start, then the rise lands at 3/4 of the final vowel so it is heard on voicing rather than on a trailing voiceless consonant
-                    AudioProcessor_StorePitchEvent(s, AudioProcessor_kQuestRiseStart, 0, 0, kPitchBoundry_Flg);
-                    AudioProcessor_StorePitchEvent(s, AudioProcessor_kQuestRiseEnd, 0, (int16_t)(curDur * 3 / 4), kPitchBoundry_Flg);
-                } else if(s->_endPunctuation == _Tilde_) {
-                    AudioProcessor_StorePitchEvent(s, AudioProcessor_kHZ_7, 0, 0, kPitchBoundry_Flg);
-                    AudioProcessor_StorePitchEvent(s, AudioProcessor_kHZ_18, 0, (int16_t)(curDur * 2 / 5), kPitchBoundry_Flg);
-                    AudioProcessor_StorePitchEvent(s, AudioProcessor_kHZ_4, 0, curDur, kPitchBoundry_Flg);
-                } else if((curCtrl & kJapaneseMora) != 0) {
-                    AudioProcessor_StorePitchEvent(s, AudioProcessor_kContRiseStart, 0, 0, kPitchBoundry_Flg);
-                    AudioProcessor_StorePitchEvent(s, AudioProcessor_kContRiseEnd, 0, curDur, kPitchBoundry_Flg);
-                }
-            }
-        }
-
-        s->_pitchTimeOffset += curDur;
-    }
-}
-
-// Stores one prosody event into the pitch buffer.
-//
-// amplitude: A_event in pitch units (positive = excursion upward from baseline)
-// duration:  total event duration in frames
-// time:      frame offset relative to current phoneme start (may be negative for early placement)
-// flags:     kPitchRiseFall_Flg, kPitchStress_Flg, kPitchBoundry_Flg, kPhraseReset, etc.
-static void AudioProcessor_StorePitchEvent(AudioProcessorState* s, int16_t amplitude, int32_t duration, int16_t time, int16_t flags) {
-    int32_t absTime = s->_pitchTimeOffset + time;
-    int32_t relTime = absTime - s->_lastEventTime;
-    // Clamp early events without rewinding the clock, so later events keep their timing.
-    if(relTime < 0) relTime = 0;
-    s->_pitchBufTime[s->_pitchBufInIndex] = (int16_t)relTime;
-    s->_lastEventTime += relTime;
-    s->_pitchBufFreq[s->_pitchBufInIndex]	    = amplitude;
-    s->_pitchBufDuration[s->_pitchBufInIndex] = (int16_t)MinI(duration, (int32_t)INT16_MAX);
-    s->_pitchBufFlags[s->_pitchBufInIndex]    = flags;
-    if(s->_pitchBufInIndex < s->_pitchBufLimit) {
-        s->_pitchBufInIndex++;
-    }
-}
-
-// StartNew_PitchClause
-
-static void AudioProcessor_StartNewPitchClause(AudioProcessorState* s) {
-    s->_baselineStartOffset = s->_baselineFallStart;
-    s->_baselineEndOffset   = s->_baselineFallEnd;
 }
 
 static void AudioProcessor_StretchLastWordForTilde(AudioProcessorState* s) {

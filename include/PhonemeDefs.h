@@ -194,8 +194,6 @@ enum SVX_ENUM_TYPE(uint8_t) {
 #define kSyllable_Start ((int64_t)0x10000000L)
 #define kPitchRise ((int64_t)0x0020L)
 #define kPitchFall ((int64_t)0x0040L)
-#define kPitchRise1 ((int64_t)0x04000000L)
-#define kPitchFall1 ((int64_t)0x08000000L)
 #define kCompoundNoun ((int64_t)0x8000L)
 #define kJapaneseMora ((int64_t)0x100000000LL)
 // content word that is usually left unaccented or weakly accented like light verbs, quantifiers, degree adverbs, set on every phoneme
@@ -247,17 +245,5 @@ enum SVX_ENUM_TYPE(int32_t) {
 #define kLiqGlide2F ((uint32_t)(1u << 25))
 #define kNasalVowelF ((uint32_t)(1u << 26)) // vowel or glide with the velum lowered
 #define kFric ((uint32_t)(1u << 27))
-
-// Pitch buffer event flags
-enum SVX_ENUM_TYPE(int16_t) {
-	kPitchStress_Flg = 0x1,
-	kPitchRiseFall_Flg = 0x2,
-	kPitchBoundry_Flg = 0x4,
-	kResetDecline = 0x8,
-	kPhraseReset = 0x10,
-	kPitchRiseFall1_Flg = 0x20,
-	kPitchJapanese_Flg = 0x40,
-	kPitchPrePause_Flg = 0x80 // the accent ends at a pause, no hang
-};
 
 #endif // SHARPVOX_PHONEME_DEFS_H

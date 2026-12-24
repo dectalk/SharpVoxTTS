@@ -37,13 +37,6 @@ void VoiceData_Init(VoiceData* v) {
     v->VibratoDepthRaw = 14;
     v->VibratoFreqRaw = 58;
     v->Intonation = 100;
-    v->FujisakiPhraseAmpQ16 = (int32_t)(0.057 * 65536);
-    v->FujisakiPrimaryAccentAmpQ16 = (int32_t)(0.18 * 65536);
-    v->FujisakiHeadAccentAmpQ16 = (int32_t)(0.17 * 65536);
-    v->FujisakiSecondaryAccentAmpQ16 = (int32_t)(0.12 * 65536);
-    v->FujisakiEmphaticAccentAmpQ16 = (int32_t)(0.30 * 65536);
-    v->FujisakiMonoAccentDurScalePct = 100;
-    v->FujisakiFinalDropPct = 15;
     v->VocalConfidence = 0;
 }
 
