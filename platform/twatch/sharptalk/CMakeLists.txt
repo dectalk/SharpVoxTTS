@@ -1,6 +1,6 @@
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
 # English only, flash is limited
-set(SHARPVOX_ASSETS english.dict flite.lts)
+set(SHARPVOX_ASSETS english.dict english.delta)
 include(${ROOT}/cmake/SharpVoxAssets.cmake)
 
 idf_component_register(
@@ -14,7 +14,7 @@ idf_component_register(
         "${ROOT}/src/SpeechRenderer.c"
         "${ROOT}/src/TtsEngine.c"
         "${ROOT}/src/Phonemizer.c"
-        "${ROOT}/src/LetterToSoundFlite.c"
+        "${ROOT}/src/Delta.c"
         "${ROOT}/src/DictionaryReader.c"
         "${ROOT}/src/AssetArchive.c"
         "${ROOT}/src/JapaneseTokenizer.c"

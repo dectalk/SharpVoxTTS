@@ -1,4 +1,5 @@
 #include "../include/Phonemizer.h"
+#include "../include/AssetArchive.h"
 #include "../include/EnglishNormalizer.h"
 #include "../include/EnglishSpelling.h"
 #include "../include/EnglishWords.h"
@@ -6,7 +7,6 @@
 #include "../include/JapaneseNumbers.h"
 #include "../include/JapaneseParser.h"
 #include "../include/JapaneseTokenizer.h"
-#include "../include/LetterToSoundFlite.h"
 #include "../include/LibraryData.h"
 #include "../include/PortugueseNumbers.h"
 #include "../include/PortugueseParser.h"
@@ -146,6 +146,46 @@ static char* Phonemizer_NormalizeForLanguage(const PhonemizerState* s, const cha
 	}
 }
 
+// Phones of a word the dictionary lacks, NULL when the build has no rules
+static uint8_t* Phonemizer_SpellWord(const DeltaProgram* p, const char* upperWord, size_t n) {
+	if(p->Data == NULL) {
+		return NULL;
+	}
+	const int32_t	    letters = DeltaProgram_Stream(p, "letter");
+	const int32_t	    phones  = DeltaProgram_Stream(p, "phone");
+	const uint32_t	    main    = DeltaProgram_Feature(p, phones, "main");
+	const uint32_t	    vowel   = DeltaProgram_Feature(p, phones, "V");
+	uint8_t*	    out	    = NULL;
+	DeltaState	    d	    = {0};
+	Delta_Start(&d, p);
+	for(size_t i = 0; i < n; i++) {
+		char	    letter = (char)tolower((unsigned char)upperWord[i]);
+		Delta_Token t;
+		if(DeltaProgram_Token(p, letters, &letter, 1, &t)) {
+			Delta_Step(&d);
+			Delta_Put(&d, letters, t);
+		}
+	}
+	if(Delta_Run(&d)) {
+		int32_t		   mark = 0;
+		const Delta_Token* t;
+		while((t = Delta_Next(&d, phones, &mark)) != NULL) {
+			if((t->Features & main) && (t->Features & vowel)) {
+				arrput(out, (uint8_t)kOpStress1);
+			}
+			for(int32_t id = 0; id < AudioProcessor_PhonemeNamesCount; id++) {
+				const char* name = AudioProcessor_PhonemeNamesTable[id];
+				if(name != NULL && strcmp(name, DeltaProgram_Text(p, t->Name)) == 0) {
+					arrput(out, (uint8_t)id);
+					break;
+				}
+			}
+		}
+	}
+	Delta_Free(&d);
+	return out;
+}
+
 static uint8_t* Phonemizer_WordToPhonStream(PhonemizerState* s, const char* upperWord, size_t n) {
 	if(memchr(upperWord, EnglishNormalizer_kSubwordJoin, n) != NULL) {
 		// a camel case word listed whole in the dictionary is not split
@@ -204,24 +244,12 @@ static uint8_t* Phonemizer_WordToPhonStream(PhonemizerState* s, const char* uppe
 	Phonemizer_AppendBytes(&phons, found, foundLen > 0 ? (size_t)foundLen : 0);
 	arrfree(lookupWord);
 
-	// flite LTS model when the dictionary has no entry
 	if(arrlen(phons) == 0) {
-		uint8_t* fliteStress = NULL;
-		uint8_t* flitePhons  = NULL;
-		if(LetterToSoundFlite_Convert(upperWord, n, &flitePhons, &fliteStress)) {
-			// Splice OP_STRESS1 before each primary vowel, like dict output.
-			for(size_t i = 0; i < arrlenu(flitePhons); i++) {
-				if(i < arrlenu(fliteStress) && fliteStress[i] == 1) {
-					arrput(phons, (uint8_t)kOpStress1);
-				}
-				arrput(phons, flitePhons[i]);
-			}
-		}
-		arrfree(flitePhons);
-		arrfree(fliteStress);
+		arrfree(phons);
+		phons = Phonemizer_SpellWord(&s->Spelling, upperWord, n);
 	}
 
-	// spell things that even FLITE.lts fail to phonemize
+	// spelled out when no rule gives a sound or the build has no rules
 	if(arrlen(phons) == 0) {
 		arrfree(phons);
 		phons = EnglishSpelling_SpellOut(upperWord, n);
@@ -603,7 +631,8 @@ void Phonemizer_Init(PhonemizerState* s, const uint8_t* dictData, size_t dictSiz
 	s->BaseEffort	= 50;
 	s->Lang		= Language_English;
 	DictionaryReader_Init(&s->Dict, dictData, (int32_t)dictSize);
-	LetterToSoundFlite_Init();
+	Asset spelling = Asset_Find("english.delta");
+	DeltaProgram_Open(&s->Spelling, spelling.data, spelling.size);
 }
 
 // One-chunk lookahead: hold the previous chunk so the final one can be flagged isLast.
