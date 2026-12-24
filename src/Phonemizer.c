@@ -1,3 +1,4 @@
+#include "../include/Helpers.h"
 #include "../include/Phonemizer.h"
 #include "../include/AssetArchive.h"
 #include "../include/EnglishNormalizer.h"
@@ -12,7 +13,6 @@
 #include "../include/PortugueseParser.h"
 #include "../include/RomanceNormalizer.h"
 #include "../include/SpanishNumbers.h"
-#include "../include/SpanishParser.h"
 #include "../include/Tables.h"
 #include "../include/TextCommands.h"
 #include "../include/TextTokenizer.h"
@@ -146,39 +146,63 @@ static char* Phonemizer_NormalizeForLanguage(const PhonemizerState* s, const cha
 	}
 }
 
-// Phones of a word the dictionary lacks, NULL when the build has no rules
-static uint8_t* Phonemizer_SpellWord(const DeltaProgram* p, const char* upperWord, size_t n) {
+static int16_t Phonemizer_PhoneId(const char* prefix, const char* name) {
+	const size_t len = strlen(prefix);
+	for(int32_t id = 0; id < AudioProcessor_PhonemeNamesCount; id++) {
+		const char* full = AudioProcessor_PhonemeNamesTable[id];
+		if(full != NULL && strncmp(full, prefix, len) == 0 && strcmp(full + len, name) == 0) {
+			return (int16_t)id;
+		}
+	}
+	return -1;
+}
+
+// Spells a word by a language's rules, NULL when the build lacks them. Phones carry the language's prefix in the
+// name table, prev is the last one of the word before or -1. Main stress is the only flag set.
+static PhonemeToken* Phonemizer_SpellWord(const DeltaProgram* p, const char* prefix, const char* word, size_t n, int16_t prev) {
 	if(p->Data == NULL) {
 		return NULL;
 	}
-	const int32_t	    letters = DeltaProgram_Stream(p, "letter");
-	const int32_t	    phones  = DeltaProgram_Stream(p, "phone");
-	const uint32_t	    main    = DeltaProgram_Feature(p, phones, "main");
-	const uint32_t	    vowel   = DeltaProgram_Feature(p, phones, "V");
-	uint8_t*	    out	    = NULL;
-	DeltaState	    d	    = {0};
+	const int32_t  letters = DeltaProgram_Stream(p, "letter");
+	const int32_t  phones  = DeltaProgram_Stream(p, "phone");
+	const int32_t  before  = DeltaProgram_Stream(p, "before");
+	const uint32_t main    = DeltaProgram_Feature(p, phones, "main");
+	const uint32_t vowel   = DeltaProgram_Feature(p, phones, "V");
+	PhonemeToken*  out     = NULL;
+	DeltaState     d       = {0};
+	Delta_Token    t;
 	Delta_Start(&d, p);
-	for(size_t i = 0; i < n; i++) {
-		char	    letter = (char)tolower((unsigned char)upperWord[i]);
-		Delta_Token t;
-		if(DeltaProgram_Token(p, letters, &letter, 1, &t)) {
+	for(size_t i = 0; i < n;) {
+		const size_t from = i;
+		Helpers_Utf8Decode((const unsigned char*)word, n, &i);
+		char	     letter[4];
+		const size_t len = i - from;
+		memcpy(letter, word + from, len);
+		if(len == 1) {
+			letter[0] = (char)tolower((unsigned char)letter[0]);
+		} else if((uint8_t)letter[0] == 0xC3 && (uint8_t)letter[1] <= 0x9E) {
+			letter[1] = (char)(letter[1] + 0x20); // Latin-1 capitals
+		}
+		if(DeltaProgram_Token(p, letters, letter, len, &t)) {
 			Delta_Step(&d);
 			Delta_Put(&d, letters, t);
 		}
 	}
+	if(prev >= 0 && before >= 0) {
+		const char* name = AudioProcessor_PhonemeNamesTable[prev] + strlen(prefix);
+		if(DeltaProgram_Token(p, before, name, strlen(name), &t)) {
+			Delta_Put(&d, before, t);
+		}
+	}
 	if(Delta_Run(&d)) {
 		int32_t		   mark = 0;
-		const Delta_Token* t;
-		while((t = Delta_Next(&d, phones, &mark)) != NULL) {
-			if((t->Features & main) && (t->Features & vowel)) {
-				arrput(out, (uint8_t)kOpStress1);
-			}
-			for(int32_t id = 0; id < AudioProcessor_PhonemeNamesCount; id++) {
-				const char* name = AudioProcessor_PhonemeNamesTable[id];
-				if(name != NULL && strcmp(name, DeltaProgram_Text(p, t->Name)) == 0) {
-					arrput(out, (uint8_t)id);
-					break;
-				}
+		const Delta_Token* phone;
+		while((phone = Delta_Next(&d, phones, &mark)) != NULL) {
+			PhonemeToken tok = {0};
+			tok.Phon	 = Phonemizer_PhoneId(prefix, DeltaProgram_Text(p, phone->Name));
+			tok.Ctrl	 = (phone->Features & main) && (phone->Features & vowel) ? kPrimaryStress : 0;
+			if(tok.Phon >= 0) {
+				arrput(out, tok);
 			}
 		}
 	}
@@ -246,7 +270,15 @@ static uint8_t* Phonemizer_WordToPhonStream(PhonemizerState* s, const char* uppe
 
 	if(arrlen(phons) == 0) {
 		arrfree(phons);
-		phons = Phonemizer_SpellWord(&s->Spelling, upperWord, n);
+		phons		       = NULL;
+		PhonemeToken* spelled = Phonemizer_SpellWord(&s->Spelling, "", upperWord, n, -1);
+		for(size_t i = 0; i < arrlenu(spelled); i++) {
+			if(spelled[i].Ctrl & kPrimaryStress) {
+				arrput(phons, (uint8_t)kOpStress1);
+			}
+			arrput(phons, (uint8_t)spelled[i].Phon);
+		}
+		arrfree(spelled);
 	}
 
 	// spelled out when no rule gives a sound or the build has no rules
@@ -473,6 +505,52 @@ static void Phonemizer_AppendDigits(PhonemizerState* s, PhonemeToken** tokens, c
 	}
 }
 
+static bool Phonemizer_IsSpanishVowel(int16_t id) {
+	return id >= _ES_AA_ && id <= _ES_UW_;
+}
+
+static void Phonemizer_AppendSpanishWord(const PhonemizerState* s, PhonemeToken** tokens, const char* word, size_t n) {
+	const bool    joined = arrlen(*tokens) > 0 && (arrlast(*tokens).Ctrl & kSpanishWord) != 0;
+	PhonemeToken* w	     = Phonemizer_SpellWord(&s->SpanishSpelling, "ES_", word, n, joined ? arrlast(*tokens).Phon : -1);
+	const int32_t count  = (int32_t)arrlen(w);
+	if(count == 0) {
+		arrfree(w);
+		return;
+	}
+
+	// syllable starts by maximal onset, glides join their nucleus, obstruent plus l or r clusters
+	bool	content = false;
+	int32_t prevNuc = -1;
+	for(int32_t k = 0; k < count; k++) {
+		content = content || (w[k].Ctrl & kPrimaryStress) != 0;
+		w[k].Ctrl |= kSpanishWord;
+		if(!Phonemizer_IsSpanishVowel(w[k].Phon)) {
+			continue;
+		}
+		int32_t start = k;
+		while(start - 1 > prevNuc && (w[start - 1].Phon == _ES_YOD_ || w[start - 1].Phon == _ES_W_)) {
+			start--;
+		}
+		if(prevNuc < 0) {
+			start = 0;
+		} else if(start - 1 > prevNuc) {
+			start--;
+			const int16_t onset = w[start].Phon;
+			if(start - 1 > prevNuc && (onset == _ES_L_ || onset == _ES_R_)) {
+				const int16_t c = w[start - 1].Phon;
+				start -= (c >= _ES_P_ && c <= _ES_DH_) || c == _ES_BETA_ || c == _ES_GAMMA_;
+			}
+		}
+		w[start].Ctrl |= kSyllable_Start;
+		prevNuc = k;
+	}
+	w[0].Ctrl |= kWord_Start | (content || prevNuc < 0 ? kContent_Word : 0);
+	for(int32_t k = 0; k < count; k++) {
+		arrput(*tokens, w[k]);
+	}
+	arrfree(w);
+}
+
 static void Phonemizer_AppendEnglishWord(PhonemeToken** tokens, uint8_t* stream, const Phonemizer_Context* ctx, int32_t wordIdx) {
 	size_t	count	  = arrlenu(ctx->words);
 	bool	isContent = EnglishWords_IsContent(ctx->words, count, wordIdx);
@@ -511,7 +589,7 @@ PhonemeToken* Phonemizer_TextSegmentToPhonemes(PhonemizerState* s, const char* t
 		if(pt && t->Kind == TextTokenizer_kDigits) {
 			if(s->Lang == Language_Spanish) {
 				char* words = SpanishNumbers_ToWords(word, t->Len);
-				SpanishParser_AppendWord(&tokens, words, arrlenu(words));
+				Phonemizer_AppendSpanishWord(s, &tokens, words, arrlenu(words));
 				arrfree(words);
 			} else {
 				char* words = PortugueseNumbers_ToWords(word, t->Len);
@@ -521,7 +599,7 @@ PhonemeToken* Phonemizer_TextSegmentToPhonemes(PhonemizerState* s, const char* t
 			continue;
 		} else if(pt && t->Kind == TextTokenizer_kWord) {
 			if(s->Lang == Language_Spanish) {
-				SpanishParser_AppendWord(&tokens, word, t->Len);
+				Phonemizer_AppendSpanishWord(s, &tokens, word, t->Len);
 			} else {
 				PortugueseParser_AppendWord(&tokens, word, t->Len);
 			}
@@ -586,13 +664,13 @@ static PhonemeToken* Phonemizer_TextToPhonemes(PhonemizerState* s, const char* t
 		if(pt && t->Kind == TextTokenizer_kDigits) {
 			if(s->Lang == Language_Spanish) {
 				char* words = SpanishNumbers_ToWords(word, t->Len);
-				SpanishParser_AppendWord(&tokens, words, arrlenu(words));
+				Phonemizer_AppendSpanishWord(s, &tokens, words, arrlenu(words));
 				arrfree(words);
 			}
 			continue; // portuguese numbers are not read yet
 		} else if(pt && t->Kind == TextTokenizer_kWord) {
 			if(s->Lang == Language_Spanish) {
-				SpanishParser_AppendWord(&tokens, word, t->Len);
+				Phonemizer_AppendSpanishWord(s, &tokens, word, t->Len);
 			} else {
 				PortugueseParser_AppendWord(&tokens, word, t->Len);
 			}
@@ -633,6 +711,8 @@ void Phonemizer_Init(PhonemizerState* s, const uint8_t* dictData, size_t dictSiz
 	DictionaryReader_Init(&s->Dict, dictData, (int32_t)dictSize);
 	Asset spelling = Asset_Find("english/g2p.delta");
 	DeltaProgram_Open(&s->Spelling, spelling.data, spelling.size);
+	spelling = Asset_Find("spanish/g2p.delta");
+	DeltaProgram_Open(&s->SpanishSpelling, spelling.data, spelling.size);
 }
 
 // One-chunk lookahead: hold the previous chunk so the final one can be flagged isLast.
