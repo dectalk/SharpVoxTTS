@@ -631,7 +631,7 @@ void Phonemizer_Init(PhonemizerState* s, const uint8_t* dictData, size_t dictSiz
 	s->BaseEffort	= 50;
 	s->Lang		= Language_English;
 	DictionaryReader_Init(&s->Dict, dictData, (int32_t)dictSize);
-	Asset spelling = Asset_Find("english.delta");
+	Asset spelling = Asset_Find("english/g2p.delta");
 	DeltaProgram_Open(&s->Spelling, spelling.data, spelling.size);
 }
 

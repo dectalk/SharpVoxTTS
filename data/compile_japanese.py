@@ -1,4 +1,4 @@
-# Builds assets/japanese.dict from a compiled Open JTalk NAIST-jdic directory.
+# Builds assets/japanese/words.dict from a compiled Open JTalk NAIST-jdic directory.
 # usage: compile_japanese.py <open_jtalk_dic_utf_8 dir> <output>
 import re
 import struct

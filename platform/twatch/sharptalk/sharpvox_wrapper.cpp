@@ -15,7 +15,7 @@ void sharpvox_init(void) {
 
     VoiceData voice;
     VoiceData_Init(&voice);
-    Asset dict = Asset_Find("english.dict");
+    Asset dict = Asset_Find("english/words.dict");
     s_engine.reset(new TtsEngineState);
     TtsEngine_Init(s_engine.get(), &voice, dict.data, dict.size, 22050);
 }

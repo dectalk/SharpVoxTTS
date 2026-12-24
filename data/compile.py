@@ -359,7 +359,7 @@ blob = build_blob(entries)
 if parse_blob(blob) != sorted(entries):
     raise ValueError("blob does not decode to the source dictionary")
 
-with open("assets/english.dict", "wb") as f:
+with open("assets/english/words.dict", "wb") as f:
     f.write(blob)
 
 print("compiled %d entries into a %d byte blob" % (len(entries), len(blob)))

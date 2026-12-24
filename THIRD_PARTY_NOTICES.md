@@ -6,10 +6,10 @@ below are reproduced as required by their licenses.
 ## CMU Pronouncing Dictionary (cmudict)
 
 Pronunciations in the English dictionary (`data/english.dict`, compiled to
-`data/assets/english.dict`) are derived in part from the CMU Pronouncing
+`data/assets/english/words.dict`) are derived in part from the CMU Pronouncing
 Dictionary (https://github.com/cmusphinx/cmudict), adapted to SharpVox's phoneme
 set and stress marking. The spelling rules (`data/english.delta`, compiled to
-`data/assets/english.delta`) were learned from words on which it agrees with the
+`data/assets/english/g2p.delta`) were learned from words on which it agrees with the
 public domain Moby Pronunciator and the Apache 2.0 licensed Misaki lexicon
 (https://github.com/hexgrad/misaki). The CMU Pronouncing Dictionary carries the following notice:
 
