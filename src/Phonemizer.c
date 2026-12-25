@@ -1,4 +1,6 @@
+#include "../include/Helpers.h"
 #include "../include/Phonemizer.h"
+#include "../include/AssetArchive.h"
 #include "../include/EnglishNormalizer.h"
 #include "../include/EnglishSpelling.h"
 #include "../include/EnglishWords.h"
@@ -6,13 +8,10 @@
 #include "../include/JapaneseNumbers.h"
 #include "../include/JapaneseParser.h"
 #include "../include/JapaneseTokenizer.h"
-#include "../include/LetterToSoundFlite.h"
 #include "../include/LibraryData.h"
 #include "../include/PortugueseNumbers.h"
-#include "../include/PortugueseParser.h"
 #include "../include/RomanceNormalizer.h"
 #include "../include/SpanishNumbers.h"
-#include "../include/SpanishParser.h"
 #include "../include/Tables.h"
 #include "../include/TextCommands.h"
 #include "../include/TextTokenizer.h"
@@ -146,22 +145,108 @@ static char* Phonemizer_NormalizeForLanguage(const PhonemizerState* s, const cha
 	}
 }
 
+static int16_t Phonemizer_PhoneId(const char* prefix, const char* name) {
+	const size_t len = strlen(prefix);
+	for(int32_t id = 0; id < AudioProcessor_PhonemeNamesCount; id++) {
+		const char* full = AudioProcessor_PhonemeNamesTable[id];
+		if(full != NULL && strncmp(full, prefix, len) == 0 && strcmp(full + len, name) == 0) {
+			return (int16_t)id;
+		}
+	}
+	return -1;
+}
+
+// Spells a word by a language's rules, NULL when the build lacks them. Phones carry the language's prefix in the
+// name table, prev is the last one of the word before or -1. Main stress is the only flag set.
+static PhonemeToken* Phonemizer_SpellWord(const DeltaProgram* p, const char* prefix, const char* word, size_t n, int16_t prev) {
+	if(p->Data == NULL) {
+		return NULL;
+	}
+	const int32_t  letters = DeltaProgram_Stream(p, "letter");
+	const int32_t  phones  = DeltaProgram_Stream(p, "phone");
+	const int32_t  before  = DeltaProgram_Stream(p, "before");
+	const uint32_t main    = DeltaProgram_Feature(p, phones, "main");
+	const uint32_t vowel   = DeltaProgram_Feature(p, phones, "V");
+	PhonemeToken*  out     = NULL;
+	DeltaState     d       = {0};
+	Delta_Token    t;
+	Delta_Start(&d, p);
+	for(size_t i = 0; i < n;) {
+		const size_t from = i;
+		Helpers_Utf8Decode((const unsigned char*)word, n, &i);
+		char	     letter[4];
+		const size_t len = i - from;
+		memcpy(letter, word + from, len);
+		if(len == 1) {
+			letter[0] = (char)tolower((unsigned char)letter[0]);
+		} else if((uint8_t)letter[0] == 0xC3 && (uint8_t)letter[1] <= 0x9E) {
+			letter[1] = (char)(letter[1] + 0x20); // Latin-1 capitals
+		}
+		if(DeltaProgram_Token(p, letters, letter, len, &t)) {
+			Delta_Step(&d);
+			Delta_Put(&d, letters, t);
+		}
+	}
+	if(prev >= 0 && before >= 0) {
+		const char* name = AudioProcessor_PhonemeNamesTable[prev] + strlen(prefix);
+		if(DeltaProgram_Token(p, before, name, strlen(name), &t)) {
+			Delta_Put(&d, before, t);
+		}
+	}
+	if(Delta_Run(&d)) {
+		int32_t		   mark = 0;
+		const Delta_Token* phone;
+		while((phone = Delta_Next(&d, phones, &mark)) != NULL) {
+			PhonemeToken tok = {0};
+			tok.Phon	 = Phonemizer_PhoneId(prefix, DeltaProgram_Text(p, phone->Name));
+			tok.Ctrl	 = (phone->Features & main) && (phone->Features & vowel) ? kPrimaryStress : 0;
+			if(tok.Phon >= 0) {
+				arrput(out, tok);
+			}
+		}
+	}
+	Delta_Free(&d);
+	return out;
+}
+
+// Dictionary sounds of an uppercase word, empty when not listed. A possessive falls back on its base word.
+static uint8_t* Phonemizer_LookUp(const PhonemizerState* s, const char* word, size_t n) {
+	char* key = NULL;
+	for(size_t i = 0; i < n; i++) {
+		if(word[i] != '\'' && word[i] != EnglishNormalizer_kSubwordJoin) {
+			arrput(key, word[i]);
+		}
+	}
+	const bool possessive = n > 2 && word[n - 2] == '\'' && word[n - 1] == 'S';
+	uint8_t	   found[DictionaryReader_kMaxPhons];
+	uint8_t*   phons = NULL;
+	int32_t	   count = DictionaryReader_Search(&s->Dict, key, arrlenu(key), found);
+	const bool base	 = count <= 0 && possessive;
+	if(base) {
+		count = DictionaryReader_Search(&s->Dict, key, arrlenu(key) - 1, found);
+	}
+	Phonemizer_AppendBytes(&phons, found, count > 0 ? (size_t)count : 0);
+	if(base && arrlen(phons) > 0) {
+		const uint8_t end = arrlast(phons);
+		if(end == _S_ || end == _Z_ || end == _SH_ || end == _ZH_ || end == _CH_ || end == _JH_) {
+			arrput(phons, (uint8_t)_AX_);
+			arrput(phons, (uint8_t)_Z_);
+		} else {
+			arrput(phons, (uint8_t)((Tables_GetFeatureFlags(end) & kVoicedF) != 0 ? _Z_ : _S_));
+		}
+	}
+	arrfree(key);
+	return phons;
+}
+
 static uint8_t* Phonemizer_WordToPhonStream(PhonemizerState* s, const char* upperWord, size_t n) {
 	if(memchr(upperWord, EnglishNormalizer_kSubwordJoin, n) != NULL) {
 		// a camel case word listed whole in the dictionary is not split
-		char* whole = NULL;
-		for(size_t i = 0; i < n; i++) {
-			if(upperWord[i] != EnglishNormalizer_kSubwordJoin && upperWord[i] != '\'') {
-				arrput(whole, upperWord[i]);
-			}
-		}
-		if(Phonemizer_DictHas(s, whole, arrlenu(whole))) {
-			uint8_t* out = Phonemizer_WordToPhonStream(s, whole, arrlenu(whole));
-			arrfree(whole);
+		uint8_t* out = Phonemizer_LookUp(s, upperWord, n);
+		if(arrlen(out) > 0) {
+			arrins(out, 0, (uint8_t)kOpWord);
 			return out;
 		}
-		arrfree(whole);
-		uint8_t* out = NULL;
 		size_t	 p   = 0;
 		while(p < n) {
 			const char* join = (const char*)memchr(upperWord + p, EnglishNormalizer_kSubwordJoin, n - p);
@@ -178,14 +263,6 @@ static uint8_t* Phonemizer_WordToPhonStream(PhonemizerState* s, const char* uppe
 		return out;
 	}
 
-	// Contractions are stored in the dict without apostrophes
-	char* lookupWord = NULL;
-	for(size_t i = 0; i < n; i++) {
-		if(upperWord[i] != '\'') {
-			arrput(lookupWord, upperWord[i]);
-		}
-	}
-
 	// Normalizer word table bypasses the dict entirely
 	size_t	       len  = 0;
 	const uint8_t* data = EnglishSpelling_Word(upperWord, n, &len);
@@ -193,35 +270,24 @@ static uint8_t* Phonemizer_WordToPhonStream(PhonemizerState* s, const char* uppe
 		uint8_t* nb = NULL;
 		arrput(nb, (uint8_t)kOpWord);
 		Phonemizer_AppendBytes(&nb, data, len);
-		arrfree(lookupWord);
 		return nb;
 	}
 
-	// try dictionary directly
-	uint8_t	 found[DictionaryReader_kMaxPhons];
-	int32_t	 foundLen = DictionaryReader_Search(&s->Dict, lookupWord, arrlenu(lookupWord), found);
-	uint8_t* phons	  = NULL;
-	Phonemizer_AppendBytes(&phons, found, foundLen > 0 ? (size_t)foundLen : 0);
-	arrfree(lookupWord);
-
-	// flite LTS model when the dictionary has no entry
+	uint8_t* phons = Phonemizer_LookUp(s, upperWord, n);
 	if(arrlen(phons) == 0) {
-		uint8_t* fliteStress = NULL;
-		uint8_t* flitePhons  = NULL;
-		if(LetterToSoundFlite_Convert(upperWord, n, &flitePhons, &fliteStress)) {
-			// Splice OP_STRESS1 before each primary vowel, like dict output.
-			for(size_t i = 0; i < arrlenu(flitePhons); i++) {
-				if(i < arrlenu(fliteStress) && fliteStress[i] == 1) {
-					arrput(phons, (uint8_t)kOpStress1);
-				}
-				arrput(phons, flitePhons[i]);
+		arrfree(phons);
+		phons		       = NULL;
+		PhonemeToken* spelled = Phonemizer_SpellWord(&s->Spelling, "", upperWord, n, -1);
+		for(size_t i = 0; i < arrlenu(spelled); i++) {
+			if(spelled[i].Ctrl & kPrimaryStress) {
+				arrput(phons, (uint8_t)kOpStress1);
 			}
+			arrput(phons, (uint8_t)spelled[i].Phon);
 		}
-		arrfree(flitePhons);
-		arrfree(fliteStress);
+		arrfree(spelled);
 	}
 
-	// spell things that even FLITE.lts fail to phonemize
+	// spelled out when no rule gives a sound or the build has no rules
 	if(arrlen(phons) == 0) {
 		arrfree(phons);
 		phons = EnglishSpelling_SpellOut(upperWord, n);
@@ -294,9 +360,9 @@ static void Phonemizer_BuildNumberPhons(const PhonemizerState* s, uint8_t** buf,
 
 // Stream -> PhonemeToken list
 static void Phonemizer_AppendWordTokens(PhonemeToken** tokens, const uint8_t* stream, size_t n,
-					bool isContent, bool isPronoun, int64_t pitchWord) {
+					bool isContent, bool isPronoun, int64_t kind) {
 	int64_t pending	   = 0;
-	int64_t persistent = (isPronoun ? kPronounWord : 0LL) | pitchWord;
+	int64_t persistent = (isPronoun ? kPronounWord : 0LL) | kind;
 	size_t	startIdx   = arrlenu(*tokens);
 	bool	hadPrimary = false;
 
@@ -445,11 +511,83 @@ static void Phonemizer_AppendDigits(PhonemizerState* s, PhonemeToken** tokens, c
 	}
 }
 
+static PhonemeToken* Phonemizer_SpellRomanceWord(const PhonemizerState* s, const char* word, size_t n, int16_t prev) {
+	if(s->Lang == Language_Spanish) {
+		return Phonemizer_SpellWord(&s->SpanishSpelling, "ES_", word, n, prev);
+	}
+	const size_t  stem = n > 7 && strncasecmp(word + n - 5, "mente", 5) == 0 ? n - 5 : 0;
+	PhonemeToken* out  = NULL;
+	if(stem > 0) {
+		// adverbs keep the vowels of their adjective, + tells the rules more follows
+		char* adjective = NULL;
+		memcpy(arraddnptr(adjective, stem), word, stem);
+		arrput(adjective, '+');
+		out = Phonemizer_SpellWord(&s->PortugueseSpelling, "", adjective, stem + 1, prev);
+		arrfree(adjective);
+	}
+	PhonemeToken* rest = Phonemizer_SpellWord(&s->PortugueseSpelling, "", word + stem, n - stem, prev);
+	for(size_t k = 0; k < arrlenu(rest); k++) {
+		arrput(out, rest[k]);
+	}
+	arrfree(rest);
+	return out;
+}
+
+static bool Phonemizer_IsGlide(int16_t id) {
+	return id == _W_ || id == _Y_ || id == _ES_W_ || id == _ES_YOD_;
+}
+
+// Consonants that share a syllable start with a following l or r
+static bool Phonemizer_JoinsLiquid(int16_t id) {
+	return (id >= _P_ && id <= _G_) || id == _F_ || id == _V_ || (id >= _ES_P_ && id <= _ES_DH_) || id == _ES_BETA_ || id == _ES_GAMMA_;
+}
+
+static void Phonemizer_AppendRomanceWord(const PhonemizerState* s, PhonemeToken** tokens, const char* word, size_t n) {
+	const int64_t language = s->Lang == Language_Spanish ? kSpanishWord : kPortugueseWord;
+	const bool    joined   = arrlen(*tokens) > 0 && (arrlast(*tokens).Ctrl & language) != 0;
+	PhonemeToken* w	       = Phonemizer_SpellRomanceWord(s, word, n, joined ? arrlast(*tokens).Phon : -1);
+	const int32_t count    = (int32_t)arrlen(w);
+	if(count == 0) {
+		arrfree(w);
+		return;
+	}
+
+	// syllable starts by maximal onset, glides join their nucleus, obstruent plus l or r clusters
+	bool	content = false;
+	int32_t prevNuc = -1;
+	for(int32_t k = 0; k < count; k++) {
+		content = content || (w[k].Ctrl & kPrimaryStress) != 0;
+		w[k].Ctrl |= language;
+		if((Tables_GetFeatureFlags(w[k].Phon) & kVowelF) == 0) {
+			continue;
+		}
+		int32_t start = k;
+		while(start - 1 > prevNuc && Phonemizer_IsGlide(w[start - 1].Phon)) {
+			start--;
+		}
+		if(prevNuc < 0) {
+			start = 0;
+		} else if(start - 1 > prevNuc) {
+			start--;
+			const int16_t onset  = w[start].Phon;
+			const bool    liquid = onset == _L_ || onset == _PT_DX_ || onset == _ES_L_ || onset == _ES_R_;
+			start -= liquid && start - 1 > prevNuc && Phonemizer_JoinsLiquid(w[start - 1].Phon);
+		}
+		w[start].Ctrl |= kSyllable_Start;
+		prevNuc = k;
+	}
+	w[0].Ctrl |= kWord_Start | (content || prevNuc < 0 ? kContent_Word : 0);
+	for(int32_t k = 0; k < count; k++) {
+		arrput(*tokens, w[k]);
+	}
+	arrfree(w);
+}
+
 static void Phonemizer_AppendEnglishWord(PhonemeToken** tokens, uint8_t* stream, const Phonemizer_Context* ctx, int32_t wordIdx) {
 	size_t	count	  = arrlenu(ctx->words);
 	bool	isContent = EnglishWords_IsContent(ctx->words, count, wordIdx);
-	int64_t pitchWord = EnglishWords_PitchWord(ctx->words, count, wordIdx, isContent);
-	Phonemizer_AppendWordTokens(tokens, stream, arrlenu(stream), isContent, EnglishWords_IsPronoun(ctx->words[wordIdx]), pitchWord);
+	int64_t kind	  = EnglishWords_KindOf(ctx->words, count, wordIdx);
+	Phonemizer_AppendWordTokens(tokens, stream, arrlenu(stream), isContent, EnglishWords_IsPronoun(ctx->words[wordIdx]), kind << kWordKindShift);
 }
 
 PhonemeToken* Phonemizer_TextSegmentToPhonemes(PhonemizerState* s, const char* text, size_t length) {
@@ -481,28 +619,18 @@ PhonemeToken* Phonemizer_TextSegmentToPhonemes(PhonemizerState* s, const char* t
 			open = true;
 		}
 		if(pt && t->Kind == TextTokenizer_kDigits) {
-			if(s->Lang == Language_Spanish) {
-				char* words = SpanishNumbers_ToWords(word, t->Len);
-				SpanishParser_AppendWord(&tokens, words, arrlenu(words));
-				arrfree(words);
-			} else {
-				char* words = PortugueseNumbers_ToWords(word, t->Len);
-				PortugueseParser_AppendWord(&tokens, words, arrlenu(words));
-				arrfree(words);
-			}
+			char* words = s->Lang == Language_Spanish ? SpanishNumbers_ToWords(word, t->Len) : PortugueseNumbers_ToWords(word, t->Len);
+			Phonemizer_AppendRomanceWord(s, &tokens, words, arrlenu(words));
+			arrfree(words);
 			continue;
 		} else if(pt && t->Kind == TextTokenizer_kWord) {
-			if(s->Lang == Language_Spanish) {
-				SpanishParser_AppendWord(&tokens, word, t->Len);
-			} else {
-				PortugueseParser_AppendWord(&tokens, word, t->Len);
-			}
+			Phonemizer_AppendRomanceWord(s, &tokens, word, t->Len);
 			wordIdx++;
 		} else if(t->Kind == TextTokenizer_kDigits) {
 			Phonemizer_AppendDigits(s, &tokens, word, t->Len);
 		} else if(t->Kind == TextTokenizer_kWord) {
 			char*	 upper	= Phonemizer_Upper(word, t->Len);
-			uint8_t* stream = HeteronymResolver_Resolve(ctx.words, arrlenu(ctx.words), wordIdx);
+			uint8_t* stream = HeteronymResolver_Resolve(ctx.words, arrlenu(ctx.words), wordIdx, EnglishWords_RoleOf(ctx.words, arrlenu(ctx.words), wordIdx));
 			// single capital letter is spelled, except pronoun I and a sentence-initial word with more after it
 			bool letter = t->Len == 1 && word[0] >= 'A' && word[0] <= 'Z' && word[0] != 'I' && (wordIdx > 0 || arrlenu(ctx.words) == 1);
 			if(arrlen(stream) == 0 && (letter || (Phonemizer_IsAllCaps(word, t->Len) && !Phonemizer_DictHas(s, upper, arrlenu(upper))))) {
@@ -558,21 +686,17 @@ static PhonemeToken* Phonemizer_TextToPhonemes(PhonemizerState* s, const char* t
 		if(pt && t->Kind == TextTokenizer_kDigits) {
 			if(s->Lang == Language_Spanish) {
 				char* words = SpanishNumbers_ToWords(word, t->Len);
-				SpanishParser_AppendWord(&tokens, words, arrlenu(words));
+				Phonemizer_AppendRomanceWord(s, &tokens, words, arrlenu(words));
 				arrfree(words);
 			}
 			continue; // portuguese numbers are not read yet
 		} else if(pt && t->Kind == TextTokenizer_kWord) {
-			if(s->Lang == Language_Spanish) {
-				SpanishParser_AppendWord(&tokens, word, t->Len);
-			} else {
-				PortugueseParser_AppendWord(&tokens, word, t->Len);
-			}
+			Phonemizer_AppendRomanceWord(s, &tokens, word, t->Len);
 			wordIdx++;
 		} else if(t->Kind == TextTokenizer_kDigits) {
 			Phonemizer_AppendDigits(s, &tokens, word, t->Len);
 		} else if(t->Kind == TextTokenizer_kWord) {
-			uint8_t* stream = HeteronymResolver_Resolve(ctx.words, arrlenu(ctx.words), wordIdx);
+			uint8_t* stream = HeteronymResolver_Resolve(ctx.words, arrlenu(ctx.words), wordIdx, EnglishWords_RoleOf(ctx.words, arrlenu(ctx.words), wordIdx));
 			if(arrlen(stream) == 0) {
 				char* upper = Phonemizer_Upper(word, t->Len);
 				arrfree(stream);
@@ -603,7 +727,12 @@ void Phonemizer_Init(PhonemizerState* s, const uint8_t* dictData, size_t dictSiz
 	s->BaseEffort	= 50;
 	s->Lang		= Language_English;
 	DictionaryReader_Init(&s->Dict, dictData, (int32_t)dictSize);
-	LetterToSoundFlite_Init();
+	Asset spelling = Asset_Find("english/g2p.delta");
+	DeltaProgram_Open(&s->Spelling, spelling.data, spelling.size);
+	spelling = Asset_Find("spanish/g2p.delta");
+	DeltaProgram_Open(&s->SpanishSpelling, spelling.data, spelling.size);
+	spelling = Asset_Find("portuguese/g2p.delta");
+	DeltaProgram_Open(&s->PortugueseSpelling, spelling.data, spelling.size);
 }
 
 // One-chunk lookahead: hold the previous chunk so the final one can be flagged isLast.

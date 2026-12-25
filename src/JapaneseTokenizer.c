@@ -25,7 +25,7 @@ bool JapaneseTokenizer_AttachesLeft(const JapaneseWord* w) {
 }
 
 bool JapaneseTokenizer_Init(void) {
-	Asset dict = Asset_Find("japanese.dict");
+	Asset dict = Asset_Find("japanese/words.dict");
 	JapaneseDict_Init(&JapaneseTokenizer_dict);
 	return dict.data != NULL && JapaneseDict_Load(&JapaneseTokenizer_dict, dict.data, dict.size);
 }

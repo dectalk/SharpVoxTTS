@@ -1,0 +1,62 @@
+:: Pitch each Japanese accent phrase sits at, accents move around it. First rule that fits wins.
+stream %word:
+  accent: accented;
+  drops: once, twice, thrice;   :: accents that fell since the pause
+  first: first;
+  last: last;
+  near: near;
+  question: question;
+  continued: continued;
+end %word;
+stream %syllable:
+  accent: accented;
+  drops: once, thrice;
+  first: first;
+  last: last;
+  near: near;
+  question: question;
+  continued: continued;
+end %syllable;
+stream %pitch: name: number; end %pitch;
+
+:: place in clause
+if [%word _^left <> !^q] -> mark %word ^left ... ^q <first>; fi;
+if [%word !^p <> _^right] -> mark %word ^p ... ^right <last>; fi;
+forall [%word _^p <> !^q <last>] -> mark %word ^p ... ^q <near>;
+forall [%word _^p <> !^q] -> if
+  [%word <thrice> _^p] -> mark %word ^p ... ^q <thrice>;
+  [%word <twice, accented> _^p] -> mark %word ^p ... ^q <thrice>;
+  [%word <twice> _^p] -> mark %word ^p ... ^q <twice>;
+  [%word <once, accented> _^p] -> mark %word ^p ... ^q <twice>;
+  [%word <once> _^p] -> mark %word ^p ... ^q <once>;
+  [%word <accented> _^p] -> mark %word ^p ... ^q <once>;
+fi;
+
+:: syllables need their phrase's place too
+forall [%word _^p <accented> !^q] -> mark %syllable ^p ... ^q <accented>;
+forall [%word _^p <once> !^q] -> mark %syllable ^p ... ^q <once>;
+forall [%word _^p <thrice> !^q] -> mark %syllable ^p ... ^q <thrice>;
+forall [%word _^p <first> !^q] -> mark %syllable ^p ... ^q <first>;
+forall [%word _^p <last> !^q] -> mark %syllable ^p ... ^q <last>;
+forall [%word _^p <near> !^q] -> mark %syllable ^p ... ^q <near>;
+forall [%word _^p <question> !^q] -> mark %syllable ^p ... ^q <question>;
+forall [%word _^p <continued> !^q] -> mark %syllable ^p ... ^q <continued>;
+
+:: semitones at start and end
+convert %syllable -> %pitch:
+  <last, question> -> 0 0;
+  <last, accented, first> -> 0 0;
+  <last, accented, thrice> -> -2.5 -2.5;
+  <last, accented> -> -2.1 -2.1;
+  <last, continued> -> -2.5 -2.5;
+  <last> -> -2.5 -2.5;
+  <first, continued> -> 3 3;
+  <first> -> 2.1 2.1;
+  <near, accented, thrice> -> -0.8 -0.8;
+  <near, accented> -> -0.1 -0.1;
+  <near> -> -1.5 -1.5;
+  <accented, once> -> 1.2 1.2;
+  <accented> -> 0.7 0.7;
+  <thrice> -> -0.8 -0.8;
+  <> -> 0.2 0.2;
+end;

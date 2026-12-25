@@ -3,66 +3,15 @@
 SharpVox includes code and data adapted from third-party projects. The notices
 below are reproduced as required by their licenses.
 
-## CMU flite (festvox/flite)
-
-The letter-to-sound fallback in `src/LetterToSoundFlite.c`,
-`include/LetterToSoundFlite.h` and `data/assets/flite.lts` is adapted from the CMU flite speech
-synthesis system (https://github.com/festvox/flite, tag `v2.2`). Specifically:
-
-- `src/lexicon/cst_lts.c` and `include/cst_lts.h` — the decision-tree
-  tree-walking engine (`LetterToSoundFlite.c`).
-- `lang/cmulex/cmu_lts_model.c` and `lang/cmulex/cmu_lts_model.h` — the compiled
-  decision-tree states (`flite.lts`).
-- `lang/cmulex/cmu_lts_rules.c` — the phone table and per-letter state index
-  (`flite.lts`).
-
-`LetterToSoundFlite.c` keeps flite's engine code, with every modification marked
-in the source: `lts_apply_val` and `new_lts_rules` are dropped, flite's
-`cst_alloc` / `cst_sprintf` / `cst_strlen` / `cst_streq` / `cst_substr` utility
-layer is replaced by the C library, and `lts_apply` writes this project's
-`PhonemeDefs` phoneme ids instead of returning a `cst_val` list of ARPAbet
-strings. The numeric model tables are unchanged, stored as a binary asset
-instead of C source.
-
-The CMU flite sources used here carry the following notice:
-
-```
-                  Language Technologies Institute
-                     Carnegie Mellon University
-                      Copyright (c) 1999-2017
-                        All Rights Reserved.
-
-  Permission is hereby granted, free of charge, to use and distribute
-  this software and its documentation without restriction, including
-  without limitation the rights to use, copy, modify, merge, publish,
-  distribute, sublicense, and/or sell copies of this work, and to
-  permit persons to whom this work is furnished to do so, subject to
-  the following conditions:
-   1. The code must retain the above copyright notice, this list of
-      conditions and the following disclaimer.
-   2. Any modifications must be clearly marked as such.
-   3. Original authors' names are not deleted.
-   4. The authors' names are not used to endorse or promote products
-      derived from this software without specific prior written
-      permission.
-
-  CARNEGIE MELLON UNIVERSITY AND THE CONTRIBUTORS TO THIS WORK
-  DISCLAIM ALL WARRANTIES WITH REGARD TO THIS SOFTWARE, INCLUDING
-  ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO EVENT
-  SHALL CARNEGIE MELLON UNIVERSITY NOR THE CONTRIBUTORS BE LIABLE
-  FOR ANY SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
-  AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
-  ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
-  THIS SOFTWARE.
-```
-
 ## CMU Pronouncing Dictionary (cmudict)
 
-Pronunciations in the English dictionary (`data/english.dict`, compiled to
-`data/assets/english.dict`) are derived in part from the CMU Pronouncing
+Pronunciations in the English dictionary (`data/english/words.dict`, compiled to
+`data/assets/english/words.dict`) are derived in part from the CMU Pronouncing
 Dictionary (https://github.com/cmusphinx/cmudict), adapted to SharpVox's phoneme
-set and stress marking. The CMU Pronouncing Dictionary carries the following notice:
+set and stress marking. The spelling rules (`data/english/g2p.delta`, compiled to
+`data/assets/english/g2p.delta`) were learned from words on which it agrees with the
+public domain Moby Pronunciator and the Apache 2.0 licensed Misaki lexicon
+(https://github.com/hexgrad/misaki). The CMU Pronouncing Dictionary carries the following notice:
 
 ```
 Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.

@@ -1,0 +1,187 @@
+:: Brazilian Portuguese spelling to sound and stress, open and closed e o by word ending after Vecchietti
+stream %letter:
+  kind: V(a e i o u á é í ó ú â ê ô ã õ à ü), h(h), cons(b c d f g j k l m n p q r s t v w x y z ç);
+  vowel: A(a á â ã à), E(e é ê), I(i í), O(o ó ô õ), U(u ú ü);
+  accent: accented(á é í ó ú â ê ô), tilde(ã õ);
+  front: front(e i é í ê);
+  weak: weak(i u);
+  nasal: nasal(m n);
+  voice: voiced(b d g j l m n r v z);
+  height: open(é ó);
+  x: ks, ss, zz;
+  place: main, post;
+  glide: glide;
+  final: final;
+  name: +;
+end %letter;
+stream %phone:
+  kind: V(PT_AA PT_EY PT_EH PT_IY PT_OW PT_AO PT_UW PT_AX PT_IH PT_UH PT_AXN PT_EYN PT_IYN PT_OWN PT_UWN);
+  name: P, B, T, D, K, G, F, S, Z, V, M, N, L, Y, W, SH, ZH, CH, JH, PT_YN, PT_WN, PT_DX, PT_KH;
+  stress: main;
+end %phone;
+stream %beat: name: beat; end %beat;
+stream %accent: name: written; end %accent;
+stream %last: name: last; end %last;
+stream %part: name: stem; end %part;
+
+:: stem of an adverb in mente comes with + after it, takes no stress and keeps its last vowel full
+[%letter !^p + _^right] -> do insert [%part stem] ^left ... ^right; delete %letter ^p ... ^right; od;
+
+:: i and u glide after a vowel, u also between q or g and a vowel
+forall [%letter {q|g} _^p {u|ü} !^q <V>] -> mark %letter ^p ... ^q <glide>;
+forall [%letter <V, ~glide> _^p <weak> !^q] -> if
+  [%letter <I> _^p i] -> do od;
+  [%letter <U> _^p u] -> do od;
+  [%letter _^p i u #] -> do od;
+  [%letter _^q n h] -> do od;
+  [%letter _^q {{m|n|r|l|z} h|m m|n n|r r|l l|z z}] -> mark %letter ^p ... ^q <glide>;
+  [%letter _^q {m|n|r|l|z} {<cons>|#}] -> do od;
+  else -> mark %letter ^p ... ^q <glide>;
+fi;
+
+:: articles, prepositions, clitic pronouns and conjunctions stay unstressed
+:: else first written accent, else tilde, else last syllable after r l z x n i u im om um, else second last
+convert %letter -> %beat:
+  <V, ~glide> -> beat;
+end;
+if
+  [%letter _^left {o (s)|a (s)|a o (s)|à (s)|e|d {e|o (s)|a (s)}|n {o (s)|a (s)}|e m|{q u|s|m|t} e|l h e (s)} #] -> insert [%accent written] ^left ... ^right;
+  [%letter _^left {p o r|p e l {o|a} (s)|p r {a|o}|p a r a|c o m|s e m|m a s|o u|n e m|({n|d}) u m (a)} #] -> insert [%accent written] ^left ... ^right;
+fi;
+forall [%letter _^p <accented> !^q] & ~[%accent written _^right] -> do mark %letter ^p ... ^q <main>; insert [%accent written] ^left ... ^right; od;
+forall [%letter _^p <tilde> !^q] & ~[%accent written _^right] -> do mark %letter ^p ... ^q <main>; insert [%accent written] ^left ... ^right; od;
+if
+  [%accent written _^right] -> do od;
+  [%letter {r|l|z|x|n|<weak> (s)|{i|o|u} {m|n s}} _^right] & [%beat !^p beat !^q _^right] -> mark %letter ^p ... ^q <main>;
+  [%beat !^p beat !^q beat _^right] -> mark %letter ^p ... ^q <main>;
+  [%beat !^p beat !^q _^right] -> mark %letter ^p ... ^q <main>;
+fi;
+forall [%letter <main> _^p <>] -> mark %letter ^p ... ^right <post>;
+
+:: stressed e and o, exceptions first, the rest go by what follows them
+forall [%letter _^p e !^q] & [%letter _^p <main>] -> if
+  [%letter _^left {t i v|e s t i v|p u d|q u i s|s o u b|v i|t r o u x|h o u v|c o u b|f i z|d i s s|d} e r (a m) #] -> mark %letter ^p ... ^q <open>;
+  [%letter _^left {t i v|e s t i v|p u d|q u i s|s o u b|t r o u x|h o u v|f i z|d i s s} e s s e (m) #] -> mark %letter ^p ... ^q <open>;
+  [%letter _^left {d e v e|l e v e|b r e v e|d e z|p e ç a|c o m e ç a|e r a m|(q u a l) q u e r|m u l h e r|c o l h e r|s e q u e r|p e ç o|v e l h {o|a} (s)} #] -> mark %letter ^p ... ^q <open>;
+  [%letter _^left {i d|a s s e m b l|e u r o p|p l a t|g e l|c o r} e i a (s) #] -> mark %letter ^p ... ^q <open>;
+  [%letter _^left {({d|n}) e l e (s)|({d|n}) a q u e l e (s)|({d|n}) e s {t|s} e (s)|s e l o|g e l o|c a b e l o (s)|c h e g a|p l a n e t a|e m p r e g o|p r o m e t o} #] -> do od;
+  [%letter _^left {g o v e r n o|c e r c a|v e r d e|e s q u e r d a|p e r d a|t e r m o (s)|e s t r e l a (s)|d e d o s|p r e t o|p a r e d e|d e s d e|v e z e s|e r r o|s e r e m} #] -> do od;
+  [%letter _^left {p e l {o|a}|m o d e l {o|a}} #] -> do od;
+  [%letter _^q {{n|m|s s|v} e|{s|z|j|d|s m|l h|ç|g r|x t} a|{s|j|d|s m|l h|v|ç|g r|x t} o|{s|j|s m|l h} a s|{s|j|s m|l h|ç} o s|s e s|j a m|r a m|r|z} #] -> do od;
+  [%letter _^q {i|u}] -> do od;
+  else -> mark %letter ^p ... ^q <open>;
+fi;
+forall [%letter _^p o !^q] & [%letter _^p <main>] -> if
+  [%letter _^left {{m a i|m e n|p i|r e d|m e l h} o r|{m a i|m e n|p i|m e l h} o r e s|m a j o r|s u o r|o l h a} #] -> mark %letter ^p ... ^q <open>;
+  [%letter _^left {g a r o t {o|a} (s)|j o g o|f o g o|c o r p o|b o c a|f o r ç a (s)|a c o r d o|e s p o s a|p o v o|n o v o|t o d {o|a} (s)|s o b (r e)|c o n o s c o} #] -> do od;
+  [%letter _^left {b o l s {o|a}|o v o|p o r c o|m o r t o|f o r a m|f o s s e (m)|d o c e|m o ç a|b o l o|p o r r a|h o j e|p o r q u e|g o l|a r r o z} #] -> do od;
+  [%letter _^q {u|i}] -> do od;
+  [%letter _^q {a (s)|s o|r (e s)|r n o|r r o|ç o|l h {a|o}|s t o} #] -> do od;
+  [%letter {d|r|s s} _^p o r a (s) #] -> do od;
+  else -> mark %letter ^p ... ^q <open>;
+fi;
+
+:: weak e and o at the end, or before a last vowel, turn into i and u
+forall [%letter _^p {e|o} !^q] & ~[%letter _^p <main>] -> if
+  [%letter _^p <post>] & [%letter _^q <V> (s) #] -> mark %letter ^p ... ^q <final>;
+  ~[%part stem _^right] & [%letter _^q (s) #] -> mark %letter ^p ... ^q <final>;
+fi;
+
+:: words whose x is ks, s or z
+forall [%letter _^p x !^q] -> if
+  [%letter _^left {{t á|t a} x i|s e x {o|y|u a l}|f i x {o|a|a r}|t ó x i c {o|a}|(a) n e x o|r e f l e x o|c o m p l e x {o|a}|(m) a x i l a|o x i g ê n i o|b o x e} #] -> mark %letter ^p ... ^q <ks>;
+  [%letter _^left {l é x i c o|p a r a d o x o|o r t o d o x {o|a}|f l e x í v e l|i n t o x i c a r} #] -> mark %letter ^p ... ^q <ks>;
+  [%letter _^left {p r ó x i m {o|a} (s)|m á x i m {o|a} (s)|a u x í l i o|a u x i l i a r|t r o u x e (r (a m))|s i n t a x e|e x p o r} #] -> mark %letter ^p ... ^q <ss>;
+  [%letter _^left {e x|ê x i t o #}] & [%letter _^q <V>] -> mark %letter ^p ... ^q <zz>;
+fi;
+
+convert %letter -> %phone:
+  :: doubled letters said once
+  b -> 0 / b _; c -> 0 / c _; d -> 0 / d _; f -> 0 / f _; g -> 0 / g _; k -> 0 / k _;
+  m -> 0 / m _; n -> 0 / n _; p -> 0 / p _; t -> 0 / t _; v -> 0 / v _; z -> 0 / z _;
+  :: glides, second half of ão ãe õe
+  u -> 0 / {q|g} _ <front>;
+  {u|ü} -> W / {q|g} _ <V>;
+  <I, glide> -> PT_YN / <tilde> _;
+  <U, glide> -> PT_WN / <tilde> _;
+  <I, glide> -> Y;
+  <U, glide> -> W;
+  <O> -> PT_WN / <tilde> _;
+  <E> -> PT_YN / <tilde> _;
+  m -> 0 / <tilde> <E> _;
+  :: nasal with a tilde, before m or n closing the syllable, and before any m or n when stressed
+  <A, tilde> -> PT_AXN;
+  <O, tilde> -> PT_OWN;
+  <A> -> PT_AXN / _ <nasal> {<cons>|#};
+  <E> -> PT_EYN / _ <nasal> {<cons>|#};
+  <I> -> PT_IYN / _ <nasal> {<cons>|#};
+  <O> -> PT_OWN / _ <nasal> {<cons>|#};
+  <U> -> PT_UWN / _ <nasal> {<cons>|#};
+  <A, main> -> PT_AXN / _ <nasal>;
+  <E, main> -> PT_EYN / _ <nasal>;
+  <I, main> -> PT_IYN / _ <nasal>;
+  <O, main> -> PT_OWN / _ <nasal>;
+  <U, main> -> PT_UWN / _ <nasal>;
+  m -> PT_WN / <A> _ (s) #;
+  <nasal> -> PT_YN / <E> _ (s) #;
+  <nasal> -> 0 / <V, ~glide> _ {<cons>|#};
+  <E, final> -> PT_IY;
+  <O, final> -> PT_UW;
+  <E, open> -> PT_EH;
+  <O, open> -> PT_AO;
+  <A> -> PT_AA; <E> -> PT_EY; <I> -> PT_IY; <O> -> PT_OW; <U> -> PT_UW; y -> PT_IY;
+  :: letter groups
+  c h -> SH; l h -> L Y; n h -> N Y; p h -> F; s h -> SH; t c h -> CH;
+  r r -> PT_KH;
+  s {s|ç} -> S;
+  s c -> S / _ <front>;
+  :: soft before i and e
+  c -> S / _ <front>;
+  g -> ZH / _ <front>;
+  d -> JH / _ {<I>|<E, final>};
+  t -> CH / _ {<I>|<E, final>};
+  :: a stop before another consonant gets a short i
+  d -> D PT_IY / _ {#|h};
+  d -> D / _ {<V>|r|l};
+  d -> D PT_IY;
+  g -> G PT_IY / _ h;
+  g -> G / _ {<V>|r|l|#};
+  g -> G PT_IY;
+  p -> P / _ {<V>|r|l|#};
+  p -> P PT_IY;
+  t -> T / _ {<V>|r|l|h|#};
+  t -> T PT_IY;
+  r -> PT_KH / {#|n|l|s} _;
+  r -> PT_DX;
+  s -> S / # _;
+  s -> Z / <V> _ <V>;
+  s -> Z / _ <voiced>;
+  s -> S;
+  <ks> -> K S; <ss> -> S; <zz> -> Z;
+  x -> SH / # _;
+  x c -> S / {e|ê} _ {e|i|é};
+  x -> S / {e|ê} _ {<cons>|h};
+  x -> K S / _ #;
+  x -> SH;
+  z -> S / _ #;
+  l -> 0 / _ l;
+  l -> L / _ <V>;
+  l -> W;
+  b -> B; c -> K; ç -> S; f -> F; j -> ZH; k -> K; q -> K; m -> M; n -> N; v -> V; w -> W; z -> Z; h -> 0;
+end;
+
+:: unstressed last vowel is reduced, or stressed where spelling has none (my, tv)
+if
+  [%part stem _^right] -> [%phone !^p S _^right] -> insert [%phone Z] ^p ... ^right;
+  else -> do
+  forall [%letter _^p <main> !^q] -> mark %phone ^p ... ^q <main>;
+  convert %phone -> %last:
+    <V> -> last;
+  end;
+  [%last !^p last _^right] & [%phone _^p <~main>] -> if
+    [%beat # _^right] & [%phone _^p <> !^q] -> mark %phone ^p ... ^q <main>;
+    [%phone _^p PT_AA !^q] -> insert [%phone PT_AX] ^p ... ^q;
+    [%phone _^p PT_IY !^q] -> insert [%phone PT_IH] ^p ... ^q;
+    [%phone _^p PT_UW !^q] -> insert [%phone PT_UH] ^p ... ^q;
+  fi;
+od; fi;

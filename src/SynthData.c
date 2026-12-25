@@ -25,8 +25,4 @@ void ClausePlan_Free(ClausePlan* plan) {
     arrfree(plan->VibRateBuf);
     arrfree(plan->TremDepthBuf);
     arrfree(plan->TremRateBuf);
-    arrfree(plan->PitchBufFreq);
-    arrfree(plan->PitchBufTime);
-    arrfree(plan->PitchBufFlags);
-    arrfree(plan->PitchBufDuration);
 }

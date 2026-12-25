@@ -354,7 +354,7 @@ int main(int argc, char* argv[]) {
         sampleRate = 11025;
     }
 
-    Asset dict = Asset_Find("english.dict");
+    Asset dict = Asset_Find("english/words.dict");
     TtsEngineState* engine = new TtsEngineState;
     TtsEngine_Init(engine, &voice, dict.data, dict.size, sampleRate);
 

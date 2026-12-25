@@ -11,7 +11,7 @@
 #include "../../include/stb_ds.h"
 
 static void SharpVoxSpeaker_MakeEngine(SharpVoxSpeakerState* s, const VoiceData* voice) {
-	Asset dict = Asset_Find("english.dict");
+	Asset dict = Asset_Find("english/words.dict");
 	TtsEngine_Init(&s->_engine, voice, dict.data, dict.size, s->SampleRate);
 }
 

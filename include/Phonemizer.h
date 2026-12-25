@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include "AudioProcessor.h"
+#include "Delta.h"
 #include "DictionaryReader.h"
 #include "Language.h"
 
@@ -21,6 +22,9 @@ typedef struct PhonemizerState {
 	uint8_t		      BaseEffort; // vocal effort for plain text, set by [:effort]
 	Language	      Lang;
 	DictionaryReaderState Dict;
+	DeltaProgram	      Spelling; // sounds of words the dictionary lacks
+	DeltaProgram	      SpanishSpelling;
+	DeltaProgram	      PortugueseSpelling;
 
 	int16_t		    _sentEnd; // end punctuation and word count of the sentence being tokenized
 	int32_t		    _sentWords;

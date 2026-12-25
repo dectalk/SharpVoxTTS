@@ -1,6 +1,7 @@
 #ifndef SHARPVOX_SYNTH_DATA_H
 #define SHARPVOX_SYNTH_DATA_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -64,13 +65,7 @@ static inline int32_t RateLin_PauseKeepQ16(int32_t rate) {
     return (int32_t)RateLin_Isqrt64(((int64_t)RateLin_kNormalRate << 32) / rate);
 }
 
-#define PitchState_kNumRampSteps 256
-
 typedef struct PitchState {
-    int16_t NextPitchBufTime;
-    int16_t PitchBufOutIndex;
-    int16_t CurPitchBufTime;
-
     int16_t PhonIndexTarg;
     int16_t TimeIntoPhonTarg;
     int32_t CurPhonDurCc;
@@ -78,26 +73,13 @@ typedef struct PitchState {
 
     int16_t PhonPitchOffset1;
 
-    int16_t BaselineStartOffset;
-    int16_t BaselineEndOffset;
-
-    int64_t DownRampOffset;
-    int64_t DownRampStep;
-    int64_t RampSteps[PitchState_kNumRampSteps];
-    int16_t CurRamp;
+    int16_t BaselineTilt; // pitch units at clause start, opposite at end
+    bool    PronounAccent;
 
     int64_t VpIntonation;
     int64_t VpPitchRange;
     int16_t VpBaselinePitch;
 
-    // Fujisaki intonation model knobs (Q16 neper amplitudes / percent scales)
-    int64_t FujisakiPhraseAmpQ16;
-    int64_t FujisakiPrimaryAccentAmpQ16;
-    int64_t FujisakiHeadAccentAmpQ16;
-    int64_t FujisakiSecondaryAccentAmpQ16;
-    int64_t FujisakiEmphaticAccentAmpQ16;
-    int32_t FujisakiMonoAccentDurScalePct;
-    int32_t FujisakiFinalDropPct;
     // index of this clause within the sentence (0 = sentence-initial)
     int16_t ClauseInSentence;
 
@@ -133,12 +115,6 @@ typedef struct ClausePlan {
     uint8_t* VibRateBuf;
     uint8_t* TremDepthBuf;
     uint8_t* TremRateBuf;
-
-    uint32_t PitchBufInIndex;
-    int16_t* PitchBufFreq;
-    int16_t* PitchBufTime;
-    int16_t* PitchBufFlags;
-    int16_t* PitchBufDuration;
 
     // Clause-terminating punctuation (_Period_, _Quest_, ...; 0 = none)
     int16_t EndPunctuation;

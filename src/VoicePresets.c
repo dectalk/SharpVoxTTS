@@ -382,22 +382,6 @@ bool VoicePresets_SetParam(VoiceData* v, const char* name, float value) {
         v->VibratoDepthRaw = VoicePresets_Clamp(value, 0, 100);
     } else if(strcmp(name, "vibratorate") == 0) {
         v->VibratoFreqRaw = VoicePresets_Clamp(value, 0, 100);
-    }
-    // Fujisaki model knobs, amplitudes in log-F0 (neper) units
-    else if(strcmp(name, "fujisakiphraseamp") == 0) {
-        v->FujisakiPhraseAmpQ16 = (int32_t)(VoicePresets_ClampF(value, 0.0f, 1.0f) * 65536);
-    } else if(strcmp(name, "fujisakiprimaryaccentamp") == 0) {
-        v->FujisakiPrimaryAccentAmpQ16 = (int32_t)(VoicePresets_ClampF(value, 0.0f, 1.0f) * 65536);
-    } else if(strcmp(name, "fujisakiheadaccentamp") == 0) {
-        v->FujisakiHeadAccentAmpQ16 = (int32_t)(VoicePresets_ClampF(value, 0.0f, 1.0f) * 65536);
-    } else if(strcmp(name, "fujisakisecondaryaccentamp") == 0) {
-        v->FujisakiSecondaryAccentAmpQ16 = (int32_t)(VoicePresets_ClampF(value, 0.0f, 1.0f) * 65536);
-    } else if(strcmp(name, "fujisakiemphaticaccentamp") == 0) {
-        v->FujisakiEmphaticAccentAmpQ16 = (int32_t)(VoicePresets_ClampF(value, 0.0f, 1.0f) * 65536);
-    } else if(strcmp(name, "fujisakimonoaccentdur") == 0) {
-        v->FujisakiMonoAccentDurScalePct = VoicePresets_Clamp(value, 20, 200);
-    } else if(strcmp(name, "fujisakifinaldrop") == 0) {
-        v->FujisakiFinalDropPct = VoicePresets_Clamp(value, 0, 50);
     } else
         return false;
     return true;

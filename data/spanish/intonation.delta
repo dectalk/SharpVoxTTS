@@ -1,0 +1,131 @@
+:: Where accents go and where the pitch of each syllable starts and ends.
+:: First rule that fits wins.
+stream %word:
+  kind: content;
+  accent: main, second;
+  size: one, two;
+  function: function;
+  first: first;
+  last: last;
+  opening: opening;
+  comma: comma;
+  question: question;
+  continued: continued;
+  emphatic: emphatic;
+  begun: begun;
+end %word;
+stream %syllable:
+  kind: content;
+  accent: main, second;
+  stress: stressed, before, after;
+  size: one, two;
+  side: ahead;
+  next_accent: next_main;
+  prev_accent: prev_second;
+  function: function;
+  first: first;
+  last: last;
+  opening: opening;
+  comma: comma;
+  question: question;
+  continued: continued;
+  start: start;
+  final: final;
+  emphatic: emphatic;
+  deep: deep;
+  far: far;
+end %syllable;
+stream %pitch: name: number; end %pitch;
+
+:: place in clause and size of words
+if [%word _^left <> !^q] -> mark %word ^left ... ^q <first>; fi;
+if [%word !^p <> _^right] -> mark %word ^p ... ^right <last>; fi;
+forall [%word _^p <content> !^q] & ~[%word _^left <begun>] -> do mark %word ^left ... ^right <begun>; mark %word ^p ... ^q <opening>; od;
+forall [%word _^p <> !^q] & [%syllable _^p <> ^q] -> mark %word ^p ... ^q <one>;
+forall [%word _^p <> !^q] & [%syllable _^p <> <> ^q] -> mark %word ^p ... ^q <two>;
+
+:: last content word takes the main accent, others a second one
+forall [%word _^p <content> !^q] -> do mark %word ^left ... ^p <~main>; mark %word ^p ... ^q <main>; od;
+forall [%word _^p <content, ~main> !^q] -> mark %word ^p ... ^q <second>;
+
+:: what syllables need to know about their word and its neighbours
+forall [%word _^p <content> !^q] -> mark %syllable ^p ... ^q <content>;
+forall [%word _^p <function> !^q] -> mark %syllable ^p ... ^q <function>;
+forall [%word _^p <first> !^q] -> mark %syllable ^p ... ^q <first>;
+forall [%word _^p <last> !^q] -> mark %syllable ^p ... ^q <last>;
+forall [%word _^p <opening> !^q] -> mark %syllable ^p ... ^q <opening>;
+forall [%word _^p <comma> !^q] -> mark %syllable ^p ... ^q <comma>;
+forall [%word _^p <question> !^q] -> mark %syllable ^p ... ^q <question>;
+forall [%word _^p <continued> !^q] -> mark %syllable ^p ... ^q <continued>;
+forall [%word _^p <one> !^q] -> mark %syllable ^p ... ^q <one>;
+forall [%word _^p <two> !^q] -> mark %syllable ^p ... ^q <two>;
+forall [%word _^p <main> !^q] -> mark %syllable ^p ... ^q <main>;
+forall [%word _^p <second> !^q] -> mark %syllable ^p ... ^q <second>;
+forall [%word _^p <main>] -> mark %syllable ^left ... ^p <ahead>;
+forall [%word _^p <> !^q <main>] -> mark %syllable ^p ... ^q <next_main>;
+forall [%word <second> _^p <> !^q] -> mark %syllable ^p ... ^q <prev_second>;
+forall [%syllable <> <> <> <> <> <> _^p <> !^q] -> mark %syllable ^p ... ^q <deep>;   :: six syllables or more behind it
+forall [%syllable _^p <> !^q <> <> <> <> <> <>] -> mark %syllable ^p ... ^q <far>;   :: six syllables or more ahead
+forall [%word _^p <>] & [%syllable _^p <> !^q] -> mark %syllable ^p ... ^q <start>;
+forall [%syllable _^p <> !^q] & [%word <> _^q] -> mark %syllable ^p ... ^q <final>;
+forall [%word _^p <emphatic> !^q] -> mark %syllable ^p ... ^q <emphatic>;
+
+:: semitones at start and end
+convert %syllable -> %pitch:
+  <stressed, emphatic> -> 0 -2;
+  <question, last> -> 0 0;
+  <far, deep, before, content, prev_second, start> -> -1 -1;
+  <far, deep, before, content> -> -2 -2;
+  <far, deep, before> -> 2 2;
+  <far, deep, content, stressed, one> -> 3 4;
+  <far, deep, content, stressed> -> 2 2;
+  <far, deep, content> -> 0 0;
+  <far, deep, comma> -> -2 -3;
+  <far, deep, prev_second> -> -1 -1;
+  <far, deep, two> -> 2 0;
+  <far, deep> -> -2 -2;
+  <far, before, content, opening, continued> -> 0 0;
+  <far, before, content, opening, comma> -> 2 0;
+  <far, before, content, opening> -> 2 2;
+  <far, before, content> -> 0 0;
+  <far, before> -> 3 4;
+  <far, opening, after, two> -> 6 3;
+  <far, opening, after, continued> -> 6 3;
+  <far, opening, after, first> -> 4 0;
+  <far, opening, after> -> 2 0;
+  <far, opening, start, first> -> 3 4;
+  <far, opening> -> 6 3;
+  <far, final, first, continued> -> 2 0;
+  <far, final, first> -> 2 2;
+  <far, final, content, after> -> 2 0;
+  <far, final, content> -> 3 4;
+  <far, final> -> 2 0;
+  <far, after> -> 2 0;
+  <far> -> 6 3;
+  <deep, second, stressed, comma> -> 0 0;
+  <deep, second, stressed, next_main> -> -2 -3;
+  <deep, second, stressed> -> 0 -2;
+  <deep, second, before> -> -3 -3;
+  <deep, second> -> -2 -3;
+  <deep, comma, stressed, function> -> -4 -4;
+  <deep, comma, stressed, final> -> 0 -2;
+  <deep, comma, stressed> -> 2 -5;
+  <deep, comma, before> -> -5 -3;
+  <deep, comma, continued> -> -3 -3;
+  <deep, comma> -> -6 -5;
+  <deep, after> -> -6 -5;
+  <deep, start, two, ahead> -> -2 -3;
+  <deep, start, two> -> -3 -6;
+  <deep, start> -> -4 -4;
+  <deep, stressed, last> -> -6 -5;
+  <deep, stressed> -> -4 -4;
+  <deep> -> -6 -5;
+  <stressed, second> -> 2 2;
+  <stressed, opening> -> 2 0;
+  <stressed, final> -> -1 -1;
+  <stressed, comma> -> 4 0;
+  <stressed> -> -2 -3;
+  <opening, second> -> 0 0;
+  <opening> -> -1 -1;
+  <> -> -2 -2;
+end;

@@ -50,16 +50,6 @@ typedef struct VoiceData {
 	int16_t VibratoFreqRaw; // 5.8hz
 	int16_t Intonation;
 
-	// Fujisaki intonation model (replaces Taylor-tilt).  Command amplitudes
-	// are log-F0 (neper) units; Q16 = 16.16 fixed.
-	int32_t FujisakiPhraseAmpQ16; // phrase command amplitude
-	int32_t FujisakiPrimaryAccentAmpQ16; // nuclear / primary-stress accent
-	int32_t FujisakiHeadAccentAmpQ16; // pre-nuclear head accent (L+H*/H*)
-	int32_t FujisakiSecondaryAccentAmpQ16; // pronoun / light stress accent
-	int32_t FujisakiEmphaticAccentAmpQ16; // emphatic-stress accent
-	int16_t FujisakiMonoAccentDurScalePct; // mono-syllable accent duration scale (100 = 1.0)
-	int16_t FujisakiFinalDropPct; // statement final drop (15 -> end ~0.85x)
-
 	int16_t VocalConfidence; // 0-100: pronoun emphasis - subject pronouns (I/you/he/she/it/we/they) get a rise-fall pitch accent and vowel lengthening
 } VoiceData;
 

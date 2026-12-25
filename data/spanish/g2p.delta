@@ -1,0 +1,92 @@
+:: Mexican Spanish spelling to sound and stress, after Bonaventura, Giuliani, Garrido and Ortin (1998) with seseo and yeismo
+stream %letter:
+  kind: vowel(a e i o u á é í ó ú ü), cons(b c d f g h j k l m n ñ p q r s t v w x y z);
+  strength: strong(a e o á é ó), weak(i u ü), hiatus(í ú);
+  front: front(e i é í);
+  accent: accented(á é í ó ú);
+  place: labial(p b v m f);
+  voice: voiced(b d g l m n r v y ñ);
+  ending: open(a e i o u n s);
+end %letter;
+stream %phone:
+  kind: V(AA EY IY OW UW), cons(P B T D K G F S Z CH JH X M N NY NG L R RR Y BETA DH GAMMA), glide(YOD W);
+  nasal: nasal(M N NY NG);
+  stress: main;
+end %phone;
+:: last sound of the previous word, empty after a pause
+stream %before: kind: nasal(M N NY NG), side(L), soft(AA EY IY OW UW P B T D K G F S Z CH JH X R RR Y BETA DH GAMMA YOD W); end %before;
+stream %beat: name: beat; end %beat;
+stream %accent: name: written; end %accent;
+
+convert %letter -> %phone:
+  :: consonants written with two letters, silent letters
+  c h -> CH;
+  r r -> RR;
+  l l -> JH / {[%phone #]|[%phone N]|[%phone L]} _;
+  l l -> Y;
+  h i -> Y / _ <vowel>;
+  h u -> W / _ <vowel>;
+  h -> 0;
+  u -> 0 / {q|g} _ <front>;
+  p -> 0 / # _ s;
+  :: soft before front vowels
+  c -> S / _ <front>;
+  g -> X / _ <front>;
+  :: hard after pause or nasal, soft elsewhere
+  {b|v} -> B / {[%phone #]|[%phone <nasal>]} _;
+  {b|v} -> BETA;
+  d -> D / {[%phone #]|[%phone <nasal>]|[%phone L]} _;
+  d -> DH;
+  g -> G / {[%phone #]|[%phone <nasal>]} _;
+  g -> GAMMA;
+  :: voicing and place taken from next consonant
+  c -> GAMMA / _ <voiced>;
+  {s|z} -> Z / _ <voiced>;
+  n -> M / _ <labial>;
+  n -> N / _ c {<front>|h};
+  n -> NG / _ {k|g|j|q|c};
+  :: trill
+  r -> RR / {#|[%phone N]|[%phone L]|[%phone S]|[%phone Z]} _;
+  r -> R;
+  :: x
+  x -> X / {# m e|# m é|# o a} _;
+  x -> X / # t e _ a;
+  x -> S / # _;
+  x -> K S;
+  :: y is vowel, glide or consonant
+  y -> IY / # _ #;
+  y -> YOD / <vowel> _ #;
+  y -> JH / {[%phone #]|[%phone N]|[%phone L]} _;
+  y -> Y;
+  :: weak vowels glide beside a stronger one
+  i -> YOD / _ {<strong>|<weak>};
+  {u|ü} -> W / _ {<strong>|<weak>};
+  i -> YOD / <strong> ({i|u|ü}) _;
+  {u|ü} -> W / <strong> ({i|u|ü}) _;
+  {a|á} -> AA; {e|é} -> EY; {i|í} -> IY; {o|ó} -> OW; {u|ú|ü} -> UW;
+  c -> K; k -> K; q -> K; s -> S; z -> S; j -> X; ñ -> NY; n -> N; m -> M; l -> L; p -> P; t -> T; f -> F; w -> W;
+end;
+
+:: no pause between words, so b d g and y soften across the boundary
+if
+  [%before _^left {<soft>|L}] & [%phone _^left B !^e] -> insert [%phone BETA] ^left ... ^e;
+  [%before _^left <soft>] & [%phone _^left D !^e] -> insert [%phone DH] ^left ... ^e;
+  [%before _^left {<soft>|L}] & [%phone _^left G !^e] -> insert [%phone GAMMA] ^left ... ^e;
+  [%before _^left {<soft>|M|NY|NG}] & [%phone _^left JH !^e] -> insert [%phone Y] ^left ... ^e;
+fi;
+
+:: articles, prepositions, clitic pronouns and conjunctions stay unstressed
+:: else written accent, else second last syllable after a vowel, n or s, else last
+forall [%letter _^p <accented> !^q] -> do mark %phone ^p ... ^q <main>; insert [%accent written] ^left ... ^right; od;
+convert %phone -> %beat:
+  <V> -> beat;
+end;
+if
+  [%accent written _^right] -> do od;
+  [%letter _^left {e l|l a|l o s|l a s|l o|l e|l e s|u n|u n a|u n o s|u n a s|d e} #] -> do od;
+  [%letter _^left {d e l|a|a l|e n|c o n|p o r|p a r a|s i n|y|e|o|u} #] -> do od;
+  [%letter _^left {n i|q u e|s e|m e|t e|n o s|o s|m i|m i s|t u|t u s|s u} #] -> do od;
+  [%letter _^left {s u s|c o m o|c u a n d o|d o n d e|p e r o|s i|m a s} #] -> do od;
+  [%letter <open> _^right] & [%beat !^p beat !^q beat _^right] -> mark %phone ^p ... ^q <main>;
+  [%beat !^p beat !^q _^right] -> mark %phone ^p ... ^q <main>;
+fi;

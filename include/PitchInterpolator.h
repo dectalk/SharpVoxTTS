@@ -3,8 +3,6 @@
 
 #include "PhonemeDefs.h"
 #include "SynthData.h"
-#include "VoiceData.h"
-#include "FujisakiPitchModel.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -18,23 +16,16 @@
 extern "C" {
 #endif
 
-// Generates F0 via the Fujisaki-Bartman model (phrase + accent commands,
-// ported from TGSpeechBox) or portamento for singing.  Pitch-buffer events
-// fire the phrase/accent filters; the clause is centered on its voiced-frame
-// mean, and past default Intonation/PitchRange stretch the highs more than the lows.
+// Generates F0, portamento for singing, for speech a glide between pitch levels with
+// highest third of clause on PitchHz. Past default Intonation/PitchRange highs stretch more than lows.
 
 typedef struct PitchInterpolator_PitchPoint {
     int32_t frame;
-    double  level;
+    double  level; // pitch units, pulls are semitones
 } PitchInterpolator_PitchPoint;
 
 typedef struct PitchInterpolatorState {
     const ClausePlan* _plan;
-
-    // Pitch buffer tracking
-    int16_t _nextPitchBufTime;
-    int32_t _pitchBufOutIndex;
-    int32_t _curPitchBufTime;
 
     // Phoneme advance (Targ path - lookahead for phoneme pitch offsets)
     int32_t _phonIndexTarg;
@@ -46,37 +37,16 @@ typedef struct PitchInterpolatorState {
     int32_t _uvPhonPitchTarg;
     int32_t _phonPitchOffset1;
 
-    // Declination ramp (linear in log-pitch = exponential F0 decay)
-    int32_t _baselineStartOffset;
-    int32_t _baselineEndOffset;
-    int64_t _downRampOffset;
-    int64_t _downRampStep;
-    int64_t* _rampSteps; // stb_ds, heap so the state stays small on embedded stacks
-    int32_t _curRamp;
-
     // Voice parameters
     int64_t _vpIntonation;
     int64_t _vpPitchRange;
     int32_t _vpBaselinePitch;
-
-    // Fujisaki model knobs (from plan.Pitch)
-    int64_t _vpFujiPhraseAmp;	       // Q16 nepers
-    int64_t _vpFujiPrimaryAccentAmp;   // Q16 nepers
-    int64_t _vpFujiSecondaryAccentAmp; // Q16 nepers
-    int64_t _vpFujiEmphaticAccentAmp;  // Q16 nepers
-    double  _vpFujiMonoAccentDurScale; // mono-syllable accent duration scale
-    double  _headScale;		       // accent sizes relative to default voice
-    double  _nuclearScale;
-    double  _finalFallScale;
-    int32_t _moraFallPitch; // pitch units
 
     // Vibrato
     int64_t _vibratoDepth;
     int64_t _vibratoFreq;
     int32_t _vibratoPhase1;
     int64_t _vibNoteFreq; // sung rate fitted to current note, 0 when too short
-
-    // Flutter: two fixed-freq oscillators (~5 Hz, ~3 Hz), difference applied post-range-scale
 
     // Singing state
     bool    _singing;
@@ -87,39 +57,21 @@ typedef struct PitchInterpolatorState {
     bool    _newPortaTarget;
     bool    _newSentence;
 
-    // Fujisaki-Bartman filter state (phrase + accent command filters)
-    FujisakiPitchModel _fuji;
-    // Smoothed boundary-tone offset (one-pole IIR over _punctOffset steps)
-    int32_t _punctSmooth;
     int32_t _f0Smooth;
     bool    _f0SmoothPrime;
 
-    // Clause-final shaping data: last vowel window for the statement drop,
-    // per-word vowel counts / primary tracking, frame->phoneme lookup.
-    int32_t* _wordNuclei;     // stb_ds, vowel-nucleus count per phoneme's word
-    int32_t* _phonStartFrame; // stb_ds, cumulative start frame per phoneme (frame->phoneme lookup)
-    int32_t  _lastVowelStartFrame;
-    int32_t  _lastVowelDur;
-    int32_t  _clauseFrame;
-    bool     _japanese;
-    int32_t  _phraseFireFrame; // clause frame of the last phrase command fire
+    int16_t* _contour; // stb_ds, pitch units per frame, speech only
+    int32_t  _frame;
 
     // Continuation-clause level offset (pitch units, pre-scaling)
     int32_t _clauseLevel;
 
     // raw contour level that lands on PitchHz
-    int32_t _fujiCentre;
-
-    // Boundary tone pitch offset (comma, question, tilde), smoothed by the IIR
-    int32_t _punctOffset;
+    int32_t _centre;
+    double  _easyBottom; // semitones, lows bend below it
 
     int32_t _controlF0;
     int32_t _voiceNaturalPitch;
-
-    int32_t _baselineOffset; // declination without the voice pitch
-
-    PitchInterpolator_PitchPoint* _commands; // stb_ds, accent level commands, nepers
-    PitchInterpolator_PitchPoint* _pulls;    // stb_ds, consonant and vowel pull, semitones
 } PitchInterpolatorState;
 
 // Builds the clause prosody, plan must outlive the state

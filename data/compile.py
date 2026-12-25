@@ -352,14 +352,14 @@ def load_source(path):
     return entries
 
 
-entries = load_source("english.dict")
+entries = load_source("english/words.dict")
 blob = build_blob(entries)
 
 # Nothing is written unless the blob decodes back to the source exactly
 if parse_blob(blob) != sorted(entries):
     raise ValueError("blob does not decode to the source dictionary")
 
-with open("assets/english.dict", "wb") as f:
+with open("assets/english/words.dict", "wb") as f:
     f.write(blob)
 
 print("compiled %d entries into a %d byte blob" % (len(entries), len(blob)))

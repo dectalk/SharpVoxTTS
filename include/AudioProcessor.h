@@ -40,17 +40,12 @@ typedef struct PhonemeToken {
 extern const char* const AudioProcessor_PhonemeNamesTable[];
 extern const int32_t	 AudioProcessor_PhonemeNamesCount;
 
-#define AudioProcessor_kMaxRamps ((int32_t)256)
-
 // Converts PhonemeTokens into a ClausePlan via a multi-stage pipeline (allophones, duration, pitch).
 typedef struct AudioProcessorState {
     // Working buffers  sized per-call to actual clause length in Process().
     // Buf1: raw phoneme stream from the front-end (LoadPhonemes).
     // Buf2: allophone-transformed stream (FillPhonBuf2).  Allocated at 2 buf1
     //       capacity to absorb any glottal-stop / plosive-release insertions.
-    // PitchBuf: prosody events (FillPitchBuf) for PitchInterpolator.  6 buf1.
-    // RampSteps: baseline declination steps across phrase resets.  Fixed at
-    //            kMaxRamps because that bound is independent of clause length.
     int16_t* _phonBuf1; // stb_ds
     int64_t* _phonCtrlBuf1; // stb_ds
     int16_t* _userPitchBuf1; // stb_ds
@@ -80,41 +75,25 @@ typedef struct AudioProcessorState {
     uint8_t* _tremRateBuf2; // stb_ds
 
     int32_t* _durBuf; // stb_ds
-    int16_t* _pitchBufFreq; // stb_ds
-    int16_t* _pitchBufTime; // stb_ds
-    int16_t* _pitchBufFlags; // stb_ds
-    int16_t* _pitchBufDuration; // stb_ds
-    int64_t		     _rampSteps[AudioProcessor_kMaxRamps];
 
     // Per-call buffer limits: set by ClearBuffers(), replace the old static
-    // kPhonBuf_Red_Zone / (kPitchBufSize-1) guards.
+    // kPhonBuf_Red_Zone guards.
     int32_t _phonBuf1Limit;
     int32_t _phonBuf2Limit;
-    int32_t _pitchBufLimit;
 
     // Voice params, set from VoiceData
     int16_t _speechRate;
     int64_t _vpPitchRange; // 16.16 fixed
-    int16_t _vpBaselineFall;
+    int16_t _baselineTilt;
     int64_t _vibratoDepth;
     int64_t _vibratoFreq;
     int64_t _vpIntonation;
     int16_t _voiceNaturalPitch;
     int32_t _vocalConfidence;
 
-    // Fujisaki intonation model knobs (from VoiceData)
-    int64_t _vpFujiPhraseAmp;	   // Q16 nepers
-    int64_t _vpFujiPrimaryAccentAmp;   // Q16 nepers
-    int64_t _vpFujiHeadAccentAmp;	   // Q16 nepers
-    int64_t _vpFujiSecondaryAccentAmp; // Q16 nepers
-    int64_t _vpFujiEmphaticAccentAmp;  // Q16 nepers
-    int32_t _vpFujiMonoAccentDurScalePct;
-    int32_t _vpFujiFinalDropPct;
-
     // State computed during pipeline
     int32_t _phonBuf1InIndex;
     int32_t _phonBuf2InIndex;
-    int32_t _pitchBufInIndex;
     int32_t _scanIndex;
     bool	_isCompoundNoun;
     int16_t _endPunctuation;
@@ -127,23 +106,6 @@ typedef struct AudioProcessorState {
     // Rate params
     int64_t _rateRatio;
     int64_t _rateRatioLowGain;
-
-    // Pitch params
-    int16_t _vpBaselinePitch;
-    int16_t _baselineFallStart;
-    int16_t _baselineFallEnd;
-    int16_t _pitchClauseStartTime;
-
-    // Fill_Pitch_Buf helpers
-    int32_t _pitchTimeOffset;
-    int32_t _lastEventTime;
-
-    // Calc_Ramp_Steps result
-    int16_t _curRamp;
-
-    // StartNew_PitchClause output
-    int16_t _baselineStartOffset;
-    int16_t _baselineEndOffset;
 } AudioProcessorState;
 
 void AudioProcessor_Init(AudioProcessorState* s, const VoiceData* voice);

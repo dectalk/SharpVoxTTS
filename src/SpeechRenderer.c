@@ -297,7 +297,9 @@ int16_t SpeechRenderer_LogToLin(int16_t v) {
 // bandwidths are the passive correlate of this source change.
 static void SpeechRenderer_InsertBurst(SpeechRendererState* s) {
     if((s->_curPhonFlags & kPlosiveF) != 0) {
-        int32_t burstDur = Tables_BurstDurationTable[Tables_Analog(s->_curPhon)] / SpeechRenderer_kFrameTime;
+        // T or D before a word in T lets go in a breath, else the tongue never seems to move between them
+        const bool rejoin   = (s->_curPhon == _T_ || s->_curPhon == _D_) && s->_nextPhon == _T_ && (s->_nextPhonCtrl & kWord_Start) != 0;
+        int32_t	   burstDur = (rejoin ? SpeechRenderer_kRejoinReleaseMs : Tables_BurstDurationTable[Tables_Analog(s->_curPhon)]) / SpeechRenderer_kFrameTime;
         if(s->_curPhon == _G_) {
             // a weak burst loses the place cue, G reads as B or D
             for(int32_t i = SpeechRenderer_kAp2; i <= SpeechRenderer_kAB; i++) {
@@ -312,7 +314,9 @@ static void SpeechRenderer_InsertBurst(SpeechRendererState* s) {
             burstDur = (int32_t)(((int64_t)burstDur * s->_transRateScaleQ16) >> 16);
             if(burstDur < 1) burstDur = 1;
         }
-        if((s->_curPhonFlags & kStopF) != 0 && (s->_curPhonFlags & kVoicedF) == 0) {
+        if(rejoin) {
+            burstDur = MinI(burstDur, s->_curPhonDur * 2 / 3);
+        } else if((s->_curPhonFlags & kStopF) != 0 && (s->_curPhonFlags & kVoicedF) == 0) {
             if((s->_nextPhonFlags & kNasalF) != 0) {
                 burstDur = (s->_nextPhonCtrl & kPrimOrEmphStress) != 0 ? 0 : burstDur >> 1;
             } else if((s->_nextPhonFlags & kStopF) != 0 && (s->_nextPhonCtrl & kPrimOrEmphStress) != 0) {
@@ -344,11 +348,11 @@ static void SpeechRenderer_InsertBurst(SpeechRendererState* s) {
         s->_cb[SpeechRenderer_kAF].TAIL_offs       = 0;
         s->_cb[SpeechRenderer_kAF].TAIL_step       = 0;
 
-        if((s->_curPhonFlags & kAffricateF) != 0) {
-            // Abrupt onset, flat to 35% (60% voiced), linear decay to zero at the boundary
+        if((s->_curPhonFlags & kAffricateF) != 0 || rejoin) {
+            // Abrupt onset, flat to 35% (60% voiced, one frame for a stop), linear decay to zero at the boundary
             // voiced frication runs on into the vowel onset where its voicing takes over
             int32_t fricFrames = s->_curPhonDur - closureDur;
-            int32_t holdFrames = (fricFrames * ((s->_curPhonFlags & kVoicedF) != 0 ? 60 : 35)) / 100;
+            int32_t holdFrames = rejoin ? 1 : (fricFrames * ((s->_curPhonFlags & kVoicedF) != 0 ? 60 : 35)) / 100;
             int32_t tailFrames = fricFrames - holdFrames;
             if(tailFrames < 1) {
                 tailFrames = 1;

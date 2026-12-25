@@ -50,6 +50,7 @@ extern "C" {
 #define SpeechRenderer_kReleaseFrication ((uint8_t)8)
 #define SpeechRenderer_kAspirationLevel ((uint8_t)38)
 #define SpeechRenderer_kBurstBoost ((uint8_t)6)
+#define SpeechRenderer_kRejoinReleaseMs ((int32_t)60)
 #define SpeechRenderer_kGReleaseLevel ((uint8_t)30)
 #define SpeechRenderer_kGReleaseLagMs ((int32_t)15)
 
