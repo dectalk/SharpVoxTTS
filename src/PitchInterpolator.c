@@ -39,7 +39,7 @@ static const double PitchInterpolator_kUnitsPerSemitone = 256.0 / 12.0 / 1.2; //
 #define PitchInterpolator_kBoundaryLag ((int32_t)9)
 
 // pitch units
-static const double PitchInterpolator_kJapaneseAccent = 130.0, PitchInterpolator_kJapaneseFinalFall = -30.0;
+static const double PitchInterpolator_kJapaneseAccent = 160.0, PitchInterpolator_kJapaneseFinalFall = -30.0;
 static const double PitchInterpolator_kJapaneseQuestion = 180.0; // a third is heard, falling pressure takes the rest
 static const double PitchInterpolator_kPronounAccent = 15.0;
 static const double PitchInterpolator_kQuestionLow = 39.0, PitchInterpolator_kQuestionHigh = 85.0;
@@ -202,7 +202,7 @@ static const double PitchInterpolator_kDefaultRange = 1.2;
 static const double PitchInterpolator_kLivelyGain = 0.76, PitchInterpolator_kLivelyFloor = -2.5;
 static const double PitchInterpolator_kEasyTop = 6.0, PitchInterpolator_kTopRoom = 4.0;
 static const double PitchInterpolator_kEasyBottom = -2.6, PitchInterpolator_kBottomRoom = 0.9;
-static const double PitchInterpolator_kJapaneseEasyBottom = -5.5; // low moras carry accent, need more depth
+static const double PitchInterpolator_kJapaneseEasyBottom = -6.5; // low moras carry accent, need more depth
 
 // semitones at vowel start and end
 typedef struct PitchInterpolator_VowelRule {
@@ -274,6 +274,21 @@ static void PitchInterpolator_AddFact(const DeltaProgram* p, int32_t stream, Del
     t->Features |= holds ? DeltaProgram_Feature(p, stream, name) : 0;
 }
 
+// Words are phrased alone, Japanese ones without an accent of their own join the one before
+static bool PitchInterpolator_StartsPhrase(const PitchInterpolatorState* s, int32_t i) {
+    const int64_t ctrl = PitchInterpolator_GetPhonCtrl(s, i);
+    if((ctrl & kBoundryTypeField) != kWord_Start || (ctrl & kJapaneseMora) == 0) {
+        return (ctrl & kBoundryTypeField) == kWord_Start;
+    }
+    do {
+        if((PitchInterpolator_GetPhonCtrl(s, i) & kPitchRise) != 0) {
+            return true;
+        }
+        i++;
+    } while(PitchInterpolator_GetPhon(s, i) != _SIL_ && (PitchInterpolator_GetPhonCtrl(s, i) & kBoundryTypeField) != kWord_Start);
+    return false;
+}
+
 // Gives words and syllables to the intonation rules, which pick a move for every syllable
 static void PitchInterpolator_BuildLevels(const PitchInterpolatorState* s, const int32_t* start, PitchInterpolator_PitchPoint** levels) {
     const ClausePlan* plan     = s->_plan;
@@ -282,9 +297,9 @@ static void PitchInterpolator_BuildLevels(const PitchInterpolatorState* s, const
     int32_t*	      ends     = NULL; // frames
     int64_t	      language = 0;
     for(int32_t i = 0; i < plan->PhonBufInIndex; i++) {
-        language |= PitchInterpolator_GetPhonCtrl(s, i) & (kSpanishWord | kPortugueseWord);
+        language |= PitchInterpolator_GetPhonCtrl(s, i) & (kSpanishWord | kPortugueseWord | kJapaneseMora);
     }
-    const Asset	 rules = Asset_Find((language & kSpanishWord) != 0 ? "spanish/intonation.delta" : language != 0 ? "portuguese/intonation.delta" : "english/intonation.delta");
+    const Asset	 rules = Asset_Find((language & kJapaneseMora) != 0 ? "japanese/intonation.delta" : (language & kSpanishWord) != 0 ? "spanish/intonation.delta" : language != 0 ? "portuguese/intonation.delta" : "english/intonation.delta");
     DeltaProgram p;
     if(!DeltaProgram_Open(&p, rules.data, rules.size)) {
         return;
@@ -296,18 +311,20 @@ static void PitchInterpolator_BuildLevels(const PitchInterpolatorState* s, const
         const int64_t ctrl     = PitchInterpolator_GetPhonCtrl(s, i);
         const size_t  first    = arrlenu(vowels);
         int32_t	      stressed = -1, last = -1; // first and last full stress
+        int32_t	      fall     = -1;	       // sound a Japanese accent falls after
         bool	      emphatic = false;
         end		       = i;
         do {
             const int64_t c = PitchInterpolator_GetPhonCtrl(s, end);
-            if((c & (kJapaneseMora | kPlosive_Release)) == 0 && PitchInterpolator_IsVowel(s, end)) {
+            if((c & kPlosive_Release) == 0 && PitchInterpolator_IsVowel(s, end)) {
                 last = (c & kPrimOrEmphStress) != 0 ? end : last;
                 stressed = stressed < 0 && (c & kPrimOrEmphStress) != 0 ? end : stressed;
                 emphatic = emphatic || (c & kStressField) == kEmphaticStress;
                 arrput(vowels, end);
             }
+            fall = fall < 0 && (c & kPitchFall) != 0 ? end : fall;
             end++;
-        } while(end < plan->PhonBufInIndex && plan->PhonBuf[end] != _SIL_ && (PitchInterpolator_GetPhonCtrl(s, end) & kBoundryTypeField) != kWord_Start);
+        } while(end < plan->PhonBufInIndex && plan->PhonBuf[end] != _SIL_ && !PitchInterpolator_StartsPhrase(s, end));
 
         const size_t count = arrlenu(vowels) - first;
         if(count == 0) {
@@ -325,6 +342,7 @@ static void PitchInterpolator_BuildLevels(const PitchInterpolatorState* s, const
         PitchInterpolator_AddFact(&p, words, &word, "comma", punct == _Comma_);
         PitchInterpolator_AddFact(&p, words, &word, "question", punct == _Quest_ || punct == _Tilde_);
         PitchInterpolator_AddFact(&p, words, &word, "continued", plan->Pitch.ClauseInSentence > 0);
+        PitchInterpolator_AddFact(&p, words, &word, "accented", fall >= 0 && fall < vowels[first + count - 1]);
         for(size_t k = first; k < first + count; k++) {
             Delta_Token syllable = {0};
             PitchInterpolator_AddFact(&p, syllables, &syllable, "stressed", vowels[k] == stressed);
@@ -364,12 +382,6 @@ static void PitchInterpolator_BuildLevels(const PitchInterpolatorState* s, const
     arrfree(vowels);
     arrfree(ends);
 
-    // Japanese stretches rest at zero, accents shift them
-    for(int32_t i = 0; i < plan->PhonBufInIndex; i++) {
-        if((PitchInterpolator_GetPhonCtrl(s, i) & kJapaneseMora) != 0 && PitchInterpolator_IsVowel(s, i)) {
-            PitchInterpolator_PushPoint(levels, start[i], 0.0);
-        }
-    }
     PitchInterpolator_SortByFrame(*levels, arrlenu(*levels));
 }
 
