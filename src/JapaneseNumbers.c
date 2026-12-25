@@ -179,12 +179,14 @@ static size_t JapaneseNumbers_FoldChar(const char* s, size_t length, size_t i, c
         return 3;
     }
     switch(cp) {
+        case 0xFF01: arrput(*out, '!'); return 3;
         case 0xFF05: arrput(*out, '%'); return 3;
         case 0xFF0C: arrput(*out, ','); return 3;
         case 0xFF0D: arrput(*out, '-'); return 3;
         case 0x2212: arrput(*out, '-'); return 3;
         case 0xFF0E: arrput(*out, '.'); return 3;
         case 0xFF1A: arrput(*out, ':'); return 3;
+        case 0xFF1F: arrput(*out, '?'); return 3;
         case 0xFFE5: Helpers_Append(out, "\xc2\xa5"); return 3;
         default: return 0;
     }
