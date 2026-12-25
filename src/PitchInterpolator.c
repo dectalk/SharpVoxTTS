@@ -34,11 +34,13 @@ static const double PitchInterpolator_kUnitsPerSemitone = 256.0 / 12.0 / 1.2; //
 #define PitchInterpolator_kJapaneseMinHeld ((int32_t)25)
 #define PitchInterpolator_kJapaneseAttack ((int32_t)9)
 #define PitchInterpolator_kJapaneseSinkSteps ((int32_t)6)
+#define PitchInterpolator_kJapaneseRiseLead ((int32_t)20) // question rise is halfway this long before voicing ends
 // boundary tones settle this long after their target time
 #define PitchInterpolator_kBoundaryLag ((int32_t)9)
 
 // pitch units
 static const double PitchInterpolator_kJapaneseAccent = 130.0, PitchInterpolator_kJapaneseFinalFall = -30.0;
+static const double PitchInterpolator_kJapaneseQuestion = 180.0; // a third is heard, falling pressure takes the rest
 static const double PitchInterpolator_kPronounAccent = 15.0;
 static const double PitchInterpolator_kQuestionLow = 39.0, PitchInterpolator_kQuestionHigh = 85.0;
 static const double PitchInterpolator_kTildeStart = 21.0, PitchInterpolator_kTildePeak = 51.0, PitchInterpolator_kTildeEnd = 12.0;
@@ -467,7 +469,13 @@ static void PitchInterpolator_AddTones(const PitchInterpolatorState* s, const in
         }
         if(vowel && (ctrl & kSyllableTypeField & kTerm_End) != 0) {
             const int32_t at = start[i] + PitchInterpolator_kBoundaryLag, dur = start[i + 1] - start[i];
-            if(punct == _Quest_) {
+            if(punct == _Quest_ && mora) {
+                int32_t end = i + 1;
+                while(end < n && plan->PhonBuf[end] != _SIL_) {
+                    end++;
+                }
+                PitchInterpolator_Shift(levels, start[end] - MinI(PitchInterpolator_kJapaneseRiseLead, (start[end] - start[end - 1]) / 2), INT32_MAX, PitchInterpolator_kJapaneseQuestion);
+            } else if(punct == _Quest_) {
                 // rise lands on voicing rather than on a trailing voiceless consonant
                 PitchInterpolator_Shift(levels, at, INT32_MAX, PitchInterpolator_kQuestionLow);
                 PitchInterpolator_Shift(levels, at + dur * 3 / 4, INT32_MAX, PitchInterpolator_kQuestionHigh - PitchInterpolator_kQuestionLow);
@@ -527,6 +535,9 @@ static void PitchInterpolator_BuildContour(PitchInterpolatorState* s) {
         if((PitchInterpolator_GetPhonCtrl(s, i) & (kJapaneseMora | kSpanishWord | kPortugueseWord)) != 0) {
             s->_clauseLevel = PitchInterpolator_kContinuationClauseLevel * MinI((int32_t)plan->Pitch.ClauseInSentence, 2);
         }
+        // question rise does not count towards level
+        const bool rises = plan->EndPunctuation == _Quest_ && (PitchInterpolator_GetPhonCtrl(s, i) & kJapaneseMora) != 0 && i + 2 >= n;
+        const int32_t counted = rises ? (start[i] + start[i + 1]) / 2 : start[i + 1];
         for(int32_t f = start[i]; f < start[i + 1]; f++) {
             while(next < count && levels[next].frame <= f + PitchInterpolator_kGlideLead) {
                 level = levels[next++].level;
@@ -541,7 +552,7 @@ static void PitchInterpolator_BuildContour(PitchInterpolatorState* s) {
             }
             const double tilt = plan->Pitch.BaselineTilt * (1.0 - 2.0 * f / total);
             s->_contour[f]    = (int16_t)lround(to + tilt + PitchInterpolator_PullAt(pulls, f + PitchInterpolator_kPullLead) * PitchInterpolator_kUnitsPerSemitone);
-            if(isVoiced) {
+            if(isVoiced && f < counted) {
                 arrput(voiced, s->_contour[f]);
             }
         }

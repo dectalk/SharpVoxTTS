@@ -13,6 +13,7 @@
 #define AudioProcessor_kNormal_Speech_Rate ((int32_t)(194)) // wpm the unscaled English duration model speaks at
 #define AudioProcessor_kMora_Speech_Rate ((int32_t)(160)) // wpm the Japanese mora targets were tuned at
 #define AudioProcessor_kMinRate ((int32_t)(40))
+#define AudioProcessor_kQuestionHoldMs ((int32_t)(100)) // added to last Japanese mora
 // Portuguese tap vowels, before tap in obstruent clusters and after coda tap
 #define AudioProcessor_kClusterVowelMs ((int32_t)(20))
 #define AudioProcessor_kCodaVowelMs ((int32_t)(30))
@@ -1496,6 +1497,10 @@ static void AudioProcessor_ModDuration(AudioProcessorState* s) {
         // Japanese mora-timed duration (Port et al. 1987)
         if((curCtrl & kJapaneseMora) != 0) {
             int32_t targetMs = s->_userDurBuf2[i];
+            // questions rise on a longer last mora
+            if(s->_endPunctuation == _Quest_ && AudioProcessor_GetPhon2(s, i + 1) == _SIL_ && i + 2 >= s->_phonBuf2InIndex) {
+                targetMs += AudioProcessor_kQuestionHoldMs;
+            }
             if(s->_speechRate != AudioProcessor_kMora_Speech_Rate) {
                 targetMs = (int32_t)((targetMs * AudioProcessor_kMora_Speech_Rate) / s->_speechRate);
             }
