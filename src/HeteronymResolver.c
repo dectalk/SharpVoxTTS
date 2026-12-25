@@ -64,9 +64,9 @@ static const RoleSound HeteronymResolver_RoleSounds[] = {
     {"CONTENT", EnglishWords_kNoun, {_K_, kOpStress1, _AA_, _N_, _T_, _EH_, _N_, _T_, END}},
     {"RESUME", EnglishWords_kNoun, {_R_, kOpStress1, _EH_, _Z_, _AX_, _M_, kOpStress2, _EY_, END}},
     {"RESUME", EnglishWords_kVerb, {_R_, _IX_, _Z_, kOpStress1, _UW_, _M_, END}},
-    {"USED", EnglishWords_kAdjective, {_Y_, kOpStress1, _UW_, _S_, _T_, END}},
+    {"USED", EnglishWords_kAdjective, {_Y_, kOpStress1, _UW_, _S_, END}},
     {"USED", EnglishWords_kPast, {_Y_, kOpStress1, _UW_, _Z_, _D_, END}},
-    {"USED", EnglishWords_kAuxiliary, {_Y_, kOpStress1, _UW_, _S_, _T_, END}},
+    {"USED", EnglishWords_kAuxiliary, {_Y_, kOpStress1, _UW_, _S_, END}},
 };
 
 // True when word appears as a space-separated member of set.

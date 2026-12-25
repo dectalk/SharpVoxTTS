@@ -1406,9 +1406,23 @@ static double AudioProcessor_EnglishDurationMs(AudioProcessorState* s, int32_t i
         }
     }
     // Row from the English analog, as MannerOf uses, so Spanish consonants stay inside the table
-    const int32_t sum = Tables_ConsonantDuration[Tables_Analog(AudioProcessor_GetPhon2(s, i)) - _M_][place] + Tables_ConsonantDurationAfter[group][next] +
+    int32_t sum = Tables_ConsonantDuration[Tables_Analog(AudioProcessor_GetPhon2(s, i)) - _M_][place] + Tables_ConsonantDurationAfter[group][next] +
                 Tables_ConsonantDurationBefore[group][prev] + Tables_ConsonantDurationStress[group][stressNext][stressPrev] +
                 Tables_ConsonantDurationPhrase[phrase][rhyme ? 1 : 0][manner] + Tables_ConsonantDurationWord[wordType];
+    // T or D meeting T across words, the tongue needs time to close again in the same spot
+    const int16_t phon = AudioProcessor_GetPhon2(s, i), prevPhon = AudioProcessor_GetPhon2(s, i - 1);
+    if((phon == _T_ || phon == _D_) && nextNew && AudioProcessor_GetPhon2(s, i + 1) == _T_) {
+        sum += 22;
+    } else if(phon == _T_ && start && (prevPhon == _T_ || prevPhon == _D_)) {
+        sum += 34;
+    }
+    // Stop meeting a word in S plus stop, both last longer or the S joins the word before (keep sticking, keeps ticking)
+    const bool stop = (Tables_GetFeatureFlags(phon) & kStopF) != 0, nextStop = (Tables_GetFeatureFlags(AudioProcessor_GetPhon2(s, i + 1)) & kStopF) != 0;
+    if(stop && nextNew && AudioProcessor_GetPhon2(s, i + 1) == _S_ && !AudioProcessor_WordStartAt(s, i + 2) && (Tables_GetFeatureFlags(AudioProcessor_GetPhon2(s, i + 2)) & kStopF) != 0) {
+        sum += 22;
+    } else if(phon == _S_ && start && (Tables_GetFeatureFlags(prevPhon) & kStopF) != 0 && nextStop && !nextNew) {
+        sum += 28;
+    }
     return exp(Tables_kConsonantDurationBase + sum * 0.01);
 }
 
