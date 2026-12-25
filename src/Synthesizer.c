@@ -83,7 +83,7 @@ static inline float Synthesizer_DbToPower(float db) {
 // All-pole fit of cascade response times correction, via power spectrum autocorrelation and Levinson.
 // Fixed sections arrive as a precomputed power response, trig holds rows of cos w and 1 - cos w over n bins (w 0 to pi), work 3 * (p + 1)
 static void Synthesizer_SolveIdentityLpc(const Synthesizer_LpcPower* sec, int ns, const float* fixPower, const float* corrDb, const float* trig,
-              int n, int p, float* power, float* work, float* kOut, float* gOut, float* gainLog) {
+              int n, int p, float lag, float* power, float* work, float* kOut, float* gOut, float* gainLog) {
     const float *cosw = trig, *versin = trig + n;
     float mx = 0.0f, ec = 0.0f, eu = 0.0f;
     for(int j = 0; j < n; ++j) {
@@ -118,6 +118,8 @@ static void Synthesizer_SolveIdentityLpc(const Synthesizer_LpcPower* sec, int ns
     }
     // 1e-5 noise floor keeps the float recursion stable
     r[0] *= 1.0f + 1e-5f;
+    // Gaussian lag window keeps detailed corrections from sharpening the poles
+    for(int k = 1; lag > 0.0f && k <= p; ++k) r[k] *= expf(-0.5f * lag * lag * k * k);
     a[0]	= 1.0f;
     float e = r[0];
     for(int i = 1; i <= p; ++i) {
@@ -132,6 +134,105 @@ static void Synthesizer_SolveIdentityLpc(const Synthesizer_LpcPower* sec, int ns
         e *= 1.0f - k * k;
     }
     *gOut = sqrtf(mx * fmaxf(e / (n - 1), 1e-30f));
+}
+
+// Inputs of the tone prediction, both sides weigh the same at a phoneme boundary so none of them steps
+static void Synthesizer_PredictorKeys(const Frame* f, const float formant[3], float* x) {
+    enum { kNumMarks = IdentityProfiles_kNumFeatures + 1 }; // features then stress
+    float		      mark[3][kNumMarks];
+    const int16_t phon[3] = {f->Phon, f->PrevPhon, f->NextPhon};
+    for(int i = 0; i < 3; ++i) {
+        const uint16_t bits = phon[i] >= 0 && phon[i] < IdentityProfiles_kNumPhonFeatures ? IdentityProfiles_kPhonFeatures[phon[i]] : 0;
+        for(int k = 0; k < IdentityProfiles_kNumFeatures; ++k) mark[i][k] = (float)((bits >> k) & 1);
+        mark[i][kNumMarks - 1] = (float)((f->StressBits >> i) & 1);
+    }
+    // 40 ms pull of each neighbour
+    const float before = expf(-(f->FramesDone + 0.5f) / 8.0f), after = expf(-(f->FramesLeft + 0.5f) / 8.0f);
+    const float level = log2f(f->Av + 1.0f) / 4.0f;
+    for(int k = 0; k < kNumMarks; ++k) {
+        const float cur = mark[0][k], prev = mark[1][k], next = mark[2][k];
+        const float eased = cur + 0.5f * before * (prev - cur) + 0.5f * after * (next - cur);
+        *x++ = eased;
+        *x++ = eased * formant[1];
+        *x++ = eased * level;
+        *x++ = cur * after + prev * before;
+        *x++ = next * after + cur * before;
+    }
+    for(int i = 0; i < 3; ++i) *x++ = formant[i];
+    *x++ = formant[0] * formant[0];
+    *x++ = formant[1] * formant[1];
+    *x++ = formant[0] * formant[1];
+    *x++ = level;
+    *x++ = level * level;
+    const int16_t amp[7] = {f->Af, f->A2, f->A3, f->A4, f->A5, f->A6, f->AB};
+    for(int i = 0; i < 7; ++i) *x++ = log2f(amp[i] + 1.0f) / 4.0f;
+    *x++ = f->Drive / 100.0f;
+    // pitch in octaves re 100 Hz, held to the trained range so singing does not extrapolate
+    *x++ = f->F0 > 0 ? fminf(0.66f, fmaxf(-0.33f, f->F0 / 256.0f - 2.0f)) : 0.0f;
+    *x = 1.0f;
+}
+
+// Adds the predicted correction to corrDb and keeps it per bin in nepers of power
+static void Synthesizer_AddPrediction(SynthesizerState* s, const IdentityProfiles_Predictor* pred, const Frame* f, const float formant[3], float* corrDb) {
+    float keys[IdentityProfiles_kNumKeys], cep[IdentityProfiles_kNumCepstra] = {0.0f};
+    Synthesizer_PredictorKeys(f, formant, keys);
+    for(int i = 0; i < IdentityProfiles_kNumKeys; ++i)
+        for(int k = 0; k < IdentityProfiles_kNumCepstra; ++k) cep[k] += keys[i] * pred->Weights[i][k];
+    for(int k = 0; k < IdentityProfiles_kNumCepstra; ++k) cep[k] *= pred->Step[k];
+    // Clenshaw sum of the cosine series, a few bins side by side
+    enum { kLanes = 8 };
+    for(int j = 0; j < s->_idN; j += kLanes) {
+        const int m = MinI(kLanes, s->_idN - j);
+        float	  c[kLanes] = {0.0f}, b1[kLanes] = {0.0f}, b2[kLanes] = {0.0f};
+        for(int i = 0; i < m; ++i) c[i] = 2.0f * s->_idWarp[j + i];
+        for(int k = IdentityProfiles_kNumCepstra - 1; k > 0; --k) {
+            for(int i = 0; i < kLanes; ++i) {
+                const float b = cep[k] + c[i] * b1[i] - b2[i];
+                b2[i] = b1[i];
+                b1[i] = b;
+            }
+        }
+        for(int i = 0; i < m; ++i) {
+            s->_idAdd[j + i] = cep[0] + 0.5f * c[i] * b1[i] - b2[i];
+            corrDb[j + i] += 4.343f * s->_idAdd[j + i];
+        }
+    }
+}
+
+// Few poles land under 500 Hz, wide bands with fixed poles make up what the fit misses there
+static void Synthesizer_SetLowBands(SynthesizerState* s, bool voiced, float gain) {
+    static const float kFreq[3] = {110.0f, 225.0f, 390.0f}, kBw[3] = {110.0f, 130.0f, 190.0f};
+    const float*	 a = s->_idWork + s->_idP + 1;
+    for(int b = 0; b < 3; ++b) {
+        const float w = 2.0f * (float)M_PI * kFreq[b] / s->_sampleRate, t = tanf((float)M_PI * kBw[b] / s->_sampleRate);
+        s->_lowC[b][0] = t / (1.0f + t);
+        s->_lowC[b][1] = 2.0f * cosf(w) / (1.0f + t);
+        s->_lowC[b][2] = (1.0f - t) / (1.0f + t);
+        float g = 0.0f;
+        if(voiced) {
+            const float x  = kFreq[b] * 2.0f * (s->_idN - 1) / s->_sampleRate;
+            const int   j  = MinI((int)x, s->_idN - 2);
+            float	    re = 1.0f, im = 0.0f, want = s->_idPower[j] + (x - j) * (s->_idPower[j + 1] - s->_idPower[j]);
+            for(int i = 1; i <= s->_idP; ++i) {
+                re += a[i] * cosf(w * i);
+                im -= a[i] * sinf(w * i);
+            }
+            g = fminf(1.0f, fmaxf(-0.6f, sqrtf(want * (re * re + im * im)) / fmaxf(gain, 1e-9f) - 1.0f));
+        }
+        s->_lowDg[b] = (g - s->_lowG[b]) / (2 * s->SampFrameLen);
+    }
+}
+
+static inline float Synthesizer_LowBands(SynthesizerState* s, float in) {
+    float out = in;
+    for(int b = 0; b < 3; ++b) {
+        const float v  = s->_lowC[b][0] * in + s->_lowZ[b][0];
+        s->_lowZ[b][0] = s->_lowC[b][1] * v + s->_lowZ[b][1];
+        s->_lowZ[b][1] = -s->_lowC[b][0] * in - s->_lowC[b][2] * v;
+        s->_lowG[b] += s->_lowDg[b];
+        out += s->_lowG[b] * v;
+    }
+    return out;
 }
 
 // Sin LUT: 512 entries, Q1
@@ -759,7 +860,9 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
 
     const int8_t(*idProf)[kProfN] = IdentityProfiles_Get(s->IdentityProfile);
     const int8_t* idCap	    = IdentityProfiles_GetCap(s->IdentityProfile);
-    if(idProf) {
+    const IdentityProfiles_Predictor* idPred = IdentityProfiles_GetPredictor(s->IdentityProfile);
+    const bool identity = idProf || idPred;
+    if(identity) {
         float	 a    = expf(-(float)s->SampFrameLen / (s->_sampleRate * 0.04f));
         uint16_t bits = (frame.Phon >= 0 && frame.Phon < IdentityProfiles_kNumPhonFeatures) ? IdentityProfiles_kPhonFeatures[frame.Phon] : 0;
         for(int k = 0; k < IdentityProfiles_kNumFeatures; ++k) s->_idFeat[k] = a * s->_idFeat[k] + (1.0f - a) * (float)((bits >> k) & 1);
@@ -775,6 +878,8 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             s->_idP	    = MaxI(2, (int)lround(IdentityProfiles_kLpcOrder * span));
             Synthesizer_Assign(&s->_idTrig, (size_t)(2 * s->_idN));
             Synthesizer_Assign(&s->_idCorr, (size_t)(s->_idN));
+            Synthesizer_Assign(&s->_idWarp, (size_t)(s->_idN));
+            Synthesizer_Assign(&s->_idAdd, (size_t)(s->_idN));
             Synthesizer_Assign(&s->_idPower, (size_t)(s->_idN));
             Synthesizer_Assign(&s->_idHpc, (size_t)(s->_idN));
             Synthesizer_Assign(&s->_idFixPower, (size_t)(s->_idN));
@@ -786,6 +891,8 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
                 double w = M_PI * j / (s->_idN - 1), h = sin(0.5 * w);
                 s->_idTrig[j]            = (float)cos(w);
                 s->_idTrig[s->_idN + j] = (float)(2.0 * h * h);
+                double v = fmin(M_PI, M_PI * j / (s->_idN - 1) * s->_sampleRate / (2.0 * IdentityProfiles_kMaxHz));
+                s->_idWarp[j] = (float)cos(v + 2.0 * atan2(IdentityProfiles_kWarp * sin(v), 1.0 - IdentityProfiles_kWarp * cos(v)));
             }
             s->_idFixInit = false;
             for(int j = 0; j < s->_idN; ++j) {
@@ -812,7 +919,9 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             const int n = s->_idN;
             for(int j = 0; j < n; ++j) corr[j] = 0.0f;
             // unvoiced frames take no table and no higher-pole correction to offset it
-            if(frame.Av > 0) {
+            if(frame.Av > 0)
+                for(int j = 0; j < n; ++j) corr[j] = s->_idHpc[j];
+            if(idProf && frame.Av > 0) {
                 float tab[kProfN];
                 for(int i = 0; i < kProfN; i += kStep) tab[i] = idProf[IdentityProfiles_kNumFeatures][i];
                 for(int k = 0; k < IdentityProfiles_kNumFeatures; ++k) {
@@ -826,8 +935,16 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
                 for(int j = 0; j < n; ++j) {
                     float x = bins * j;
                     int	  i = (int)x;
-                    corr[j] = s->_idHpc[j] + (i >= kProfS - 1 ? 0.0f : tab[kStep * i] + (x - i) * (tab[kStep * (i + 1)] - tab[kStep * i]));
+                    corr[j] += i >= kProfS - 1 ? 0.0f : tab[kStep * i] + (x - i) * (tab[kStep * (i + 1)] - tab[kStep * i]);
                 }
+            }
+
+            const bool predict = idPred && frame.Av > 0;
+            if(predict) {
+                // octaves re typical F1 F2 F3
+                const float formant[3] = {Synthesizer_AdjFormant(s, (int16_t)(frame.F1 + s->_f1FreqOffset), 1) / 256.0f - 4.32f,
+                              Synthesizer_AdjFormant(s, (int16_t)(frame.F2 + s->_f2FreqOffset), 2) / 256.0f - 5.9f, frame.F3 / 256.0f - 6.64f};
+                Synthesizer_AddPrediction(s, idPred, &frame, formant, corr);
             }
 
             const Synthesizer_LpcPower sec[3] = {Synthesizer_SectionPower(f1T_b0, f1T_b1, -f1TB, -f1TC), Synthesizer_SectionPower(f2T_b0, f2T_b1, -f2TB, -f2TC), Synthesizer_SectionPower(f3T_b0, f3T_b1, -f3TB, -f3TC)};
@@ -847,7 +964,19 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             float* kT = s->_idWork + 3 * (s->_idP + 1);
             for(int i = 0; i <= s->_idP; ++i) kT[i] = 0.0f;
             float  gT = 0.0f, gainLog = 0.0f;
-            Synthesizer_SolveIdentityLpc(sec, 3, s->_idFixPower, corr, s->_idTrig, n, s->_idP, s->_idPower, s->_idWork, kT, &gT, &gainLog);
+            Synthesizer_SolveIdentityLpc(sec, 3, s->_idFixPower, corr, s->_idTrig, n, s->_idP, predict ? 2.0f * (float)M_PI * 60.0f / s->_sampleRate : 0.0f, s->_idPower, s->_idWork, kT, &gT, &gainLog);
+            if(idPred) Synthesizer_SetLowBands(s, predict, gT);
+            if(predict) {
+                // prediction changes tone only, loudness stays what it was without it
+                float with = 0.0f, without = 0.0f;
+                for(int j = 0; j < n; ++j) {
+                    with += s->_idPower[j];
+                    without += s->_idPower[j] * expf(-s->_idAdd[j]);
+                }
+                const float keep = 0.5f * logf(fmaxf(without, 1e-30f) / fmaxf(with, 1e-30f));
+                gT *= expf(keep);
+                gainLog += keep;
+            }
             // the profile shapes timbre, its long-term gain over the plain voice is removed over 1.5 s of voicing
             if(frame.Av > 0) {
                 float ab     = expf(-2.0f * s->SampFrameLen / (s->_sampleRate * 1.5f));
@@ -1134,7 +1263,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
                     cascadeInF += s->_breathExc;
                 }
 
-                if(idProf) {
+                if(identity) {
                     float y = (float)(Synthesizer_NextNoise(s) - 128);
                     for(int q = 0; q < 2; ++q) {
                         float o	       = s->_idNoiseB[0] * y + s->_idNoiseZ[q][0];
@@ -1179,7 +1308,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
                 nasalOut    = cascadeOutF;
 
                 // Identity path replaces F1-F8 with its lattice below
-                if(!idProf) {
+                if(!identity) {
                     // Cascade F1F5: matched one-zero resonators (Vicanek 2016), all-float.
                     cascadeOutF = Synthesizer_fp_iir_zff(s->_f1b0, s->_f1b1, f1Bf, f1Cf, cascadeOutF, &s->_f1X1, &s->_f1D1, &s->_f1D2);
                     cascadeOutF = Synthesizer_fp_iir_zff(s->_f2b0, s->_f2b1, f2Bf, f2Cf, cascadeOutF, &s->_f2X1, &s->_f2D1, &s->_f2D2);
@@ -1207,7 +1336,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
                 }
                 cascadeOutF += hb;
             }
-            if(idProf) {
+            if(identity) {
                 for(int i = 1; i <= s->_idP; ++i) s->_lpcK[i] += s->_lpcDk[i];
                 s->_lpcG += s->_lpcDg;
                 if(hasSound) {
@@ -1217,6 +1346,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
                         s->_lpcSt[i] = s->_lpcK[i] * f + s->_lpcSt[i - 1];
                     }
                     s->_lpcSt[0]   = f;
+                    if(idPred) f = Synthesizer_LowBands(s, f);
                     cascadeOutF = f * IdentityProfiles_GetGain(s->IdentityProfile);
                     {
                         // Piriform fossae, one antiresonance per side at c/4D (Dang & Honda 1997), broad pole keeps DC gain at 1
@@ -1356,6 +1486,8 @@ void Synthesizer_Free(SynthesizerState* s) {
     arrfree(s->_lpcDk);
     arrfree(s->_idTrig);
     arrfree(s->_idCorr);
+    arrfree(s->_idWarp);
+    arrfree(s->_idAdd);
     arrfree(s->_idPower);
     arrfree(s->_idHpc);
     arrfree(s->_idFixPower);

@@ -139,6 +139,10 @@ typedef struct SynthesizerState {
 	bool	_idFixInit;
 	float	_idGainBias; // running gain the identity correction adds, nepers
 	bool	_idBiasInit;
+	// Predicted tone correction
+	float*	_idWarp; // cosine of the warped frequency per bin
+	float*	_idAdd;	 // nepers of power per bin
+	float	_lowC[3][3], _lowZ[3][2], _lowG[3], _lowDg[3];
 	float	_idNoiseZ[2][2];
 	float	_idNoiseB[5];
 	// Cascade input taps x[n-1] for the matched one-zero numerators.

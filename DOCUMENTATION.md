@@ -114,7 +114,7 @@ When you change voices, that voice stays until otherwise changed.
 Note: the name swapping works in both klattsch mode and Text-To-Speech Mode
 The available default voices are:
 `beth, chris, deborah, jack, jess,
-  john, matt, mika, pirate, robot, tommy, and whisper`
+  john, matt, mika, pirate, reader, robot, tommy, and whisper`
   
 Additionally, you can design custom voices inline if a preset does not fit your needs, you may notice that the WebUI has a `[:custom]` button that copies a string of text to your clipboard, this string contains your current voice config in text format, it follows the pattern of:
 ```

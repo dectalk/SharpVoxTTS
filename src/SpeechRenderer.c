@@ -1,4 +1,5 @@
 #include "../include/SpeechRenderer.h"
+#include "../include/IdentityProfiles.h"
 #include "../include/stb_ds.h"
 
 #include <math.h>
@@ -555,9 +556,19 @@ static Frame SpeechRenderer_SaveFrame(SpeechRendererState* s, int16_t f0) {
     Frame_Init(&f);
     f.F0 = f0;
 
-    int16_t curF1 = (int16_t)(s->_controlData[SpeechRenderer_kF1] * s->_tractScale);
-    int16_t curF2 = (int16_t)(s->_controlData[SpeechRenderer_kF2] * s->_tractScale);
-    int16_t curF3 = (int16_t)(s->_controlData[SpeechRenderer_kF3] * s->_tractScale);
+    float shift[3] = {1.0f, 1.0f, 1.0f};
+    const IdentityProfiles_Predictor* pred = IdentityProfiles_GetPredictor(s->_voice.IdentityProfile);
+    if(pred) {
+        const bool known = s->_curPhon >= 0 && s->_curPhon < IdentityProfiles_kNumShifts;
+        for(int i = 0; i < 3; ++i) {
+            // eases over about 15 ms
+            s->_formantShift[i] += 0.28f * ((known ? pred->FormantShift[s->_curPhon][i] / 256.0f : 0.0f) - s->_formantShift[i]);
+            shift[i] = exp2f(s->_formantShift[i]);
+        }
+    }
+    int16_t curF1 = (int16_t)(s->_controlData[SpeechRenderer_kF1] * shift[0] * s->_tractScale);
+    int16_t curF2 = (int16_t)(s->_controlData[SpeechRenderer_kF2] * shift[1] * s->_tractScale);
+    int16_t curF3 = (int16_t)(s->_controlData[SpeechRenderer_kF3] * shift[2] * s->_tractScale);
     bool    singing = s->_plan && s->_plan->Pitch.Singing != 0;
 
     // Singers raise F1 with the note once pitch passes it (Joliveau et al. 2004), just below keeps loudness even
@@ -590,6 +601,11 @@ static Frame SpeechRenderer_SaveFrame(SpeechRendererState* s, int16_t f0) {
     f.AB	   = SpeechRenderer_LogToLin(s->_controlData[SpeechRenderer_kAB]);
     f.PhonEdge = (int16_t)(s->_durDoneInPhon == 0 ? 1 : 0);
     f.Phon	   = s->_curPhon;
+    f.PrevPhon   = s->_prevPhon;
+    f.NextPhon   = s->_nextPhon;
+    f.FramesDone = (int16_t)s->_durDoneInPhon;
+    f.FramesLeft = (int16_t)MaxI(0, s->_curPhonDur - s->_durDoneInPhon - 1);
+    f.StressBits = (uint8_t)(((s->_curPhonCtrl & kPrimOrEmphStress) != 0) | ((s->_prevPhonCtrl & kPrimOrEmphStress) != 0) << 1 | ((s->_nextPhonCtrl & kPrimOrEmphStress) != 0) << 2);
 
     f.Aspiration = (uint8_t)(s->_curKlattsch[SpeechRenderer_kAspIdx] >> 16);
     f.Tilt	     = (uint8_t)(s->_curKlattsch[SpeechRenderer_kTiltIdx] >> 16);

@@ -46,6 +46,11 @@ typedef struct Frame {
 	int16_t Bw3;
 	int16_t PhonEdge;
 	int16_t Phon;
+	int16_t PrevPhon;
+	int16_t NextPhon;
+	int16_t FramesDone; // position in the phoneme
+	int16_t FramesLeft;
+	uint8_t StressBits; // this, previous, next phoneme from bit 0
 	int64_t Marker;
 
 	// Klattsch parameters

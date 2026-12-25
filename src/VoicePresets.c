@@ -65,6 +65,13 @@ bool VoicePresets_TryGet(const char* name, VoiceData* outVoice) {
         outVoice->F4Freq = 3550;
         outVoice->F5Freq = 5500;
         return true;
+    } else if(strcmp(key, "reader") == 0) {
+        VoiceData_Init(outVoice);
+        outVoice->IdentityProfile = 3;
+        outVoice->PitchHz = 102;
+        outVoice->F4Freq = 3550;
+        outVoice->F5Freq = 5500;
+        return true;
     } else if(strcmp(key, "v") == 0 || strcmp(key, "val") == 0) {
         VoiceData_Init(outVoice);
         return true;

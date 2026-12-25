@@ -144,6 +144,7 @@ typedef struct SpeechRendererState {
     int32_t	   _voiceBWgain2;
     int32_t	   _voiceBWgain3;
     float	   _tractScale;
+    float	   _formantShift[3]; // octaves, eased toward the current phoneme
     uint8_t	   _voiceTremDepth;
     uint8_t	   _voiceTremRate;
     bool	   _male;
