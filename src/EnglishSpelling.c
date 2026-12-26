@@ -109,7 +109,7 @@ static const uint8_t EnglishSpelling_kWord_MILLION[]  = {0x18, 0x38, 0x01, 0x1E,
 static const uint8_t EnglishSpelling_kWord_BILLION[]  = {0x2D, 0x38, 0x01, 0x1E, 0x1C, 0x05, 0x19};
 static const uint8_t EnglishSpelling_kWord_OH[]	      = {0x38, 0x10};
 static const uint8_t EnglishSpelling_kWord_POINT[]    = {0x2C, 0x38, 0x0E, 0x19, 0x2E};
-static const uint8_t EnglishSpelling_kWord_AND[]      = {0x05, 0x19, 0x2F};
+static const uint8_t EnglishSpelling_kWord_AND[]      = {0x03, 0x19, 0x2F};
 //    Currency / percent
 static const uint8_t EnglishSpelling_kWord_DOLLAR[]  = {0x2F, 0x38, 0x08, 0x1E, 0x06};
 static const uint8_t EnglishSpelling_kWord_DOLLARS[] = {0x2F, 0x38, 0x08, 0x1E, 0x06, 0x28};

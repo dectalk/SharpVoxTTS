@@ -1627,7 +1627,7 @@ static void SpeechRenderer_InitCtrlsForNewPhon(SpeechRendererState* s) {
                     // F1 drops with the contact
                     headTime = 10 / SpeechRenderer_kFrameTime;
                 }
-                if((s->_curPhonFlags & kNasalF) != 0 && (s->_prevPhonFlags & kVowelF) != 0 && headTime > 20 / SpeechRenderer_kFrameTime) {
+                if((s->_curPhonFlags & kNasalF) != 0 && ((s->_prevPhonFlags & kVowelF) != 0 || ((s->_prevPhonFlags & kNasalF) != 0 && (s->_curPhonCtrl & kJapaneseMora) == 0)) && headTime > 20 / SpeechRenderer_kFrameTime) {
                     // oral closure is abrupt, a slow F2 glide through the murmur reads as NG
                     headTime = 20 / SpeechRenderer_kFrameTime;
                 }

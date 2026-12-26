@@ -1391,9 +1391,13 @@ static double AudioProcessor_EnglishDurationMs(AudioProcessorState* s, int32_t i
             }
         }
         const int32_t stress = AudioProcessor_StressOf(AudioProcessor_GetCtrl2(s, i));
-        const int32_t sum    = Tables_VowelDuration[AudioProcessor_GetPhon2(s, i)][wordType][stress] +
+        int32_t	      sum    = Tables_VowelDuration[AudioProcessor_GetPhon2(s, i)][wordType][stress] +
                     Tables_VowelDurationStress[wordType][stress][vowels == 1 ? 1 : 0] + Tables_VowelDurationBefore[before] +
                     Tables_VowelDurationSyllable[MinI(after, (int32_t)2)][closed ? 1 : 0] + Tables_VowelDurationAfter[phrase][follow];
+        if(AudioProcessor_GetPhon2(s, i) == _AX_ && before == 0 && !nextNew && AudioProcessor_GetPhon2(s, i + 1) == _M_) {
+            // schwa opening a phrase (among, amazing), a short one is lost in the M
+            sum += 27;
+        }
         return exp(Tables_kVowelDurationBase + sum * 0.01);
     }
 
