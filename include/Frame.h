@@ -64,6 +64,7 @@ typedef struct Frame {
 	uint16_t Drive; // subglottal pressure, percent of a full breath
 	uint16_t DriveRef; // pressure the pitch was planned at, same units
 	uint8_t Singing; // 1 for TextCommands singing and Klattsch frames
+	uint16_t TimeScale; // frame length scale, Q12: speech planned at a natural pace plays faster or slower (4096 = as planned)
 } Frame;
 
 // Zeroes every field, Drive and DriveRef start at a full breath

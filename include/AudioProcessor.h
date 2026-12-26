@@ -75,6 +75,7 @@ typedef struct AudioProcessorState {
     uint8_t* _tremRateBuf2; // stb_ds
 
     int32_t* _durBuf; // stb_ds
+    uint16_t* _rateScaleBuf; // stb_ds, Q12 frame-length scale per phoneme
 
     // Per-call buffer limits: set by ClearBuffers(), replace the old static
     // kPhonBuf_Red_Zone guards.
@@ -82,7 +83,8 @@ typedef struct AudioProcessorState {
     int32_t _phonBuf2Limit;
 
     // Voice params, set from VoiceData
-    int16_t _speechRate;
+    int16_t _speechRate;    // pace the planner works at (clamped to the natural band)
+    int16_t _speechRateReq; // pace that was asked for
     int64_t _vpPitchRange; // 16.16 fixed
     int16_t _baselineTilt;
     int64_t _vibratoDepth;

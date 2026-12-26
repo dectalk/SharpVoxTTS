@@ -13,6 +13,14 @@
 #define AudioProcessor_kNormal_Speech_Rate ((int32_t)(194)) // wpm the unscaled English duration model speaks at
 #define AudioProcessor_kMora_Speech_Rate ((int32_t)(160)) // wpm the Japanese mora targets were tuned at
 #define AudioProcessor_kMinRate ((int32_t)(40))
+// Speed split: the planner always works inside the natural band [kSplitLo, kSplitHi];
+// paces outside it keep the planned frames and play them shorter or longer
+// (pitch and formants unchanged), so fast speech keeps its targets and slow
+// speech keeps its phrasing instead of stretching every phoneme apart.
+#define AudioProcessor_kSplitLo ((int32_t)(75))
+#define AudioProcessor_kSplitHi AudioProcessor_kNormal_Speech_Rate
+#define AudioProcessor_kReqMin ((int32_t)(20))
+#define AudioProcessor_kReqMax ((int32_t)(1200))
 #define AudioProcessor_kQuestionHoldMs ((int32_t)(100)) // added to last Japanese mora
 // Portuguese tap vowels, before tap in obstruent clusters and after coda tap
 #define AudioProcessor_kClusterVowelMs ((int32_t)(20))
@@ -71,9 +79,7 @@ static bool AudioProcessor_WordStartAt(AudioProcessorState* s, int32_t i);
 static double AudioProcessor_EnglishDurationMs(AudioProcessorState* s, int32_t i);
 static double AudioProcessor_PortugueseVowelMs(int16_t phon, bool stressed, int32_t phrase, int32_t toPause);
 static void AudioProcessor_ModDuration(AudioProcessorState* s);
-static bool AudioProcessor_UseRateTimeline(AudioProcessorState* s);
 static void AudioProcessor_Rescale(AudioProcessorState* s, bool pauses, int32_t target, int32_t source);
-static void AudioProcessor_ApplyRateTimeline(AudioProcessorState* s);
 static void AudioProcessor_FlushJapaneseClause(AudioProcessorState* s, const int32_t* vowelIdx, int32_t* vowelCount, bool* inJp, bool* assigned);
 static void AudioProcessor_JapanesePitchAssign(AudioProcessorState* s);
 static void AudioProcessor_StretchLastWordForTilde(AudioProcessorState* s);
@@ -272,9 +278,11 @@ void AudioProcessor_Free(AudioProcessorState* s) {
     arrfree(s->_tremDepthBuf2);
     arrfree(s->_tremRateBuf2);
     arrfree(s->_durBuf);
+    arrfree(s->_rateScaleBuf);
 }
 
 static void AudioProcessor_InitFromVoice(AudioProcessorState* s, const VoiceData* vd) {
+    s->_speechRateReq	   = vd->Rate;
     s->_speechRate	   = vd->Rate;
     VoiceData base;
     VoiceData_Init(&base);
@@ -360,12 +368,12 @@ static void AudioProcessor_ClearBuffers(AudioProcessorState* s, int32_t tokenCou
     AudioProcessor_Assign(s->_tremRateBuf2, buf2N, (uint8_t)0);
 
     AudioProcessor_Assign(s->_durBuf, buf2N, (int32_t)0);
+    AudioProcessor_Assign(s->_rateScaleBuf, buf2N, (uint16_t)4096);
 }
 
 static void AudioProcessor_InitRateParams(AudioProcessorState* s) {
-    if(s->_speechRate < AudioProcessor_kMinRate) {
-        s->_speechRate = AudioProcessor_kMinRate;
-    }
+    s->_speechRateReq = (int16_t)ClampI(s->_speechRateReq, AudioProcessor_kReqMin, AudioProcessor_kReqMax);
+    s->_speechRate    = (int16_t)ClampI(s->_speechRateReq, AudioProcessor_kSplitLo, AudioProcessor_kSplitHi);
     // _rateRatio: how much to scale durations relative to the normal rate (16.16 fixed).
     s->_rateRatio = ((int64_t)AudioProcessor_kNormal_Speech_Rate << 16) / s->_speechRate;
     if(s->_speechRate <= AudioProcessor_kNormal_Speech_Rate) {
@@ -395,6 +403,7 @@ static void AudioProcessor_BuildClausePlan(AudioProcessorState* s, ClausePlan* o
     AudioProcessor_Move(out->PhonBuf, s->_phonBuf2, count);
     AudioProcessor_Move(out->PhonCtrlBuf, s->_phonCtrlBuf2, count);
     AudioProcessor_Move(out->DurBuf, s->_durBuf, count);
+    AudioProcessor_Move(out->RateScaleBuf, s->_rateScaleBuf, count);
     AudioProcessor_Move(out->UserPitchBuf, s->_userPitchBuf2, count);
     AudioProcessor_Move(out->UserNoteBuf, s->_userNoteBuf2, count);
     AudioProcessor_Move(out->AspirationBuf, s->_aspirationBuf2, count);
@@ -1453,16 +1462,71 @@ static double AudioProcessor_PortugueseVowelMs(int16_t phon, bool stressed, int3
     return ms;
 }
 
+static int32_t AudioProcessor_RateSplitQ12(int32_t req) {
+    int32_t eff = ClampI(req, AudioProcessor_kSplitLo, AudioProcessor_kSplitHi);
+    return (int32_t)(((int64_t)eff * 4096 + req / 2) / req);
+}
+
+// Speed split: durations were planned at the clamped pace; outside the natural band each
+// phoneme keeps its frames and plays them shorter (fast) or longer (slow). Above the band
+// pauses still take their extra squeeze in whole frames (they are silent, so nothing is
+// lost) and the words share the time that is left, the same split of time the planner used before.
+static void AudioProcessor_ApplyRateSplit(AudioProcessorState* s, int16_t reqAtStart) {
+    const int32_t n	  = s->_phonBuf2InIndex;
+    bool	      timed   = s->_singing;
+    bool	      changes = false;
+    int32_t	      req     = reqAtStart;
+    for(int32_t i = 0; i < n; i++) {
+        if(s->_userRateBuf2[i] != 0) {
+            req	    = ClampI(s->_userRateBuf2[i], AudioProcessor_kReqMin, AudioProcessor_kReqMax);
+            changes = true;
+        }
+        bool sung	     = (s->_phonCtrlBuf2[i] & (kSingingPhon | kSingingDuration)) != 0;
+        s->_rateScaleBuf[i] = (uint16_t)(timed || sung ? 4096 : AudioProcessor_RateSplitQ12(req));
+        if(sung) timed = true;
+    }
+    req = reqAtStart;
+    if(timed || changes || req <= AudioProcessor_kSplitHi) {
+        return;
+    }
+    // Above the band: words and pauses as one clause.
+    int32_t speechFrames = 0, pauseFrames = 0, pauseCount = 0;
+    for(int32_t i = 0; i < n; i++) {
+        if(s->_phonBuf2[i] == _SIL_) {
+            pauseFrames += s->_durBuf[i];
+            pauseCount++;
+        } else {
+            speechFrames += s->_durBuf[i];
+        }
+    }
+    if(speechFrames <= 0) {
+        return;
+    }
+    const int64_t ratioQ16     = ((int64_t)AudioProcessor_kSplitHi << 16) / req;
+    const int64_t pauseKeepQ16 = (ratioQ16 * RateLin_PauseKeepQ16(req)) >> 16;
+    int32_t	      pauseAfter   = (int32_t)(((int64_t)pauseFrames * pauseKeepQ16) >> 16);
+    if(pauseAfter < pauseCount) {
+        pauseAfter = pauseCount; // a frame each, so clause breaks stay audible
+    }
+    int64_t lengthQ16 = (int64_t)(speechFrames + pauseFrames) * ratioQ16; // frames at the asked pace, Q16
+    int64_t speechQ16 = lengthQ16 - ((int64_t)pauseAfter << 16);
+    if(speechQ16 < ((int64_t)speechFrames << 16) / 64) {
+        speechQ16 = ((int64_t)speechFrames << 16) / 64;
+    }
+    int32_t speechScale = (int32_t)((speechQ16 * 4096 / speechFrames) >> 16);
+    if(speechScale < 1) speechScale = 1;
+    AudioProcessor_Rescale(s, true, pauseAfter, pauseFrames);
+    for(int32_t i = 0; i < n; i++) {
+        s->_rateScaleBuf[i] = (uint16_t)(s->_phonBuf2[i] == _SIL_ ? 4096 : speechScale);
+    }
+}
+
 static void AudioProcessor_ModDuration(AudioProcessorState* s) {
     s->_durBuf[0] = 1; // initial SIL = 5ms (1 frame)
+    const int16_t reqAtStart = s->_speechRateReq;
 
-    const bool    timeline	     = AudioProcessor_UseRateTimeline(s);
     const int64_t savedRateRatio = s->_rateRatio;
     const int64_t savedLowGain   = s->_rateRatioLowGain;
-    if(timeline) {
-        s->_rateRatio	  = 65536;
-        s->_rateRatioLowGain = 65536;
-    }
 
     bool    emphatic = false;
     int32_t singMs = 0, singFrames = 0;
@@ -1559,7 +1623,7 @@ static void AudioProcessor_ModDuration(AudioProcessorState* s) {
         {
             int16_t rateVal = s->_userRateBuf2[i];
             if(rateVal != 0) {
-                s->_speechRate = rateVal;
+                s->_speechRateReq = rateVal;
                 AudioProcessor_InitRateParams(s);
             }
         }
@@ -1614,22 +1678,7 @@ static void AudioProcessor_ModDuration(AudioProcessorState* s) {
 
     s->_rateRatio	  = savedRateRatio;
     s->_rateRatioLowGain = savedLowGain;
-    AudioProcessor_ApplyRateTimeline(s);
-}
-
-static bool AudioProcessor_UseRateTimeline(AudioProcessorState* s) {
-    if(s->_singing || s->_speechRate <= AudioProcessor_kNormal_Speech_Rate) {
-        return false;
-    }
-    for(int32_t i = 0; i < s->_phonBuf2InIndex; i++) {
-        if((s->_phonCtrlBuf2[i] & (kSingingPhon | kJapaneseMora)) != 0) {
-            return false;
-        }
-        if(s->_userRateBuf2[i] != 0) {
-            return false;
-        }
-    }
-    return true;
+    AudioProcessor_ApplyRateSplit(s, reqAtStart);
 }
 
 static void AudioProcessor_Rescale(AudioProcessorState* s, bool pauses, int32_t target, int32_t source) {
@@ -1646,46 +1695,6 @@ static void AudioProcessor_Rescale(AudioProcessorState* s, bool pauses, int32_t 
         s->_durBuf[i]   = MaxI(want - done, (int32_t)1);
         done	     = want;
     }
-}
-
-static void AudioProcessor_ApplyRateTimeline(AudioProcessorState* s) {
-    if(!AudioProcessor_UseRateTimeline(s)) {
-        return;
-    }
-
-    int32_t speechFrames = 0;
-    int32_t pauseFrames  = 0;
-    int32_t pauseCount   = 0;
-    for(int32_t i = 0; i < s->_phonBuf2InIndex; i++) {
-        if(s->_phonBuf2[i] == _SIL_) {
-            pauseFrames += s->_durBuf[i];
-            pauseCount++;
-        } else {
-            speechFrames += s->_durBuf[i];
-        }
-    }
-    if(speechFrames <= 0) {
-        return;
-    }
-
-    const int64_t ratioQ16 = ((int64_t)AudioProcessor_kNormal_Speech_Rate << 16) / s->_speechRate;
-    // Pauses take one further rate^-0.5 squeeze, so the words gain that time.
-    const int64_t pauseKeepQ16 = (ratioQ16 * RateLin_PauseKeepQ16(s->_speechRate)) >> 16;
-    int32_t	      pauseAfter   = (int32_t)(((int64_t)pauseFrames * pauseKeepQ16) >> 16);
-    if(pauseAfter < pauseCount) {
-        pauseAfter = pauseCount; // a frame each, so clause breaks stay audible
-    }
-
-    int32_t length = (int32_t)(((int64_t)(speechFrames + pauseFrames) * ratioQ16) >> 16);
-    if(length <= pauseAfter) {
-        length = pauseAfter + 1;
-    }
-    const int32_t speechAfter = length - pauseAfter;
-
-    // Rescale each group against its running total, so integer rounding cannot
-    // drift the clause away from the pace that was asked for.
-    AudioProcessor_Rescale(s, true, pauseAfter, pauseFrames);
-    AudioProcessor_Rescale(s, false, speechAfter, speechFrames);
 }
 
 // Heiban (flat) default for Japanese mora-timed clauses:

@@ -106,6 +106,7 @@ typedef struct ClausePlan {
     int16_t* PhonBuf;
     int64_t* PhonCtrlBuf;
     int32_t* DurBuf;
+    uint16_t* RateScaleBuf; // per phoneme frame-length scale, Q12 (4096 = planned pace); NULL = 4096
     int16_t* UserPitchBuf;
     int16_t* UserNoteBuf;
     uint8_t* AspirationBuf;

@@ -16,6 +16,7 @@ void ClausePlan_Free(ClausePlan* plan) {
     arrfree(plan->PhonBuf);
     arrfree(plan->PhonCtrlBuf);
     arrfree(plan->DurBuf);
+    arrfree(plan->RateScaleBuf);
     arrfree(plan->UserPitchBuf);
     arrfree(plan->UserNoteBuf);
     arrfree(plan->AspirationBuf);
