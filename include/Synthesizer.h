@@ -123,6 +123,7 @@ typedef struct SynthesizerState {
 	int32_t _pfRate;
 	float	_idTract; // tract scale the cached identity filters were built for
 	float	_lpcDg;
+	int32_t _idRampLen; // samples per frame the filter ramp was planned for
 	int32_t _idSolveCount;
 	float	_idFeat[IdentityProfiles_kNumFeatures];
 	// solve grid size and LPC order follow the rate, buffers sized to match

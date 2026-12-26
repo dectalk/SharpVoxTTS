@@ -986,6 +986,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             gT *= expf(-s->_idGainBias);
             for(int i = 1; i <= s->_idP; ++i) s->_lpcDk[i] = (kT[i] - s->_lpcK[i]) / (2 * s->SampFrameLen);
             s->_lpcDg = (gT - s->_lpcG) / (2 * s->SampFrameLen);
+            s->_idRampLen = s->SampFrameLen;
         }
     }
 
@@ -1078,6 +1079,15 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             h->a2	      = (1.0f - al) / a0;
             h->gain	      = gain;
         }
+    }
+
+    // second frame of the filter ramp may be longer or shorter than the first
+    if(identity && s->_idRampLen > 0 && s->_idRampLen != s->SampFrameLen) {
+        const float r = (float)s->_idRampLen / s->SampFrameLen;
+        for(int i = 1; i <= s->_idP; ++i) s->_lpcDk[i] *= r;
+        for(int k = 0; k < 3; ++k) s->_lowDg[k] *= r;
+        s->_lpcDg *= r;
+        s->_idRampLen = s->SampFrameLen;
     }
 
     //  Per-sample loop
@@ -1433,6 +1443,13 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         } else {
             s->_glotPhase	       = 0;
             s->_preemphPrev	       = 0;
+            // sound left in the filters would click when speech restarts
+            if(identity) {
+                for(int i = 0; i <= s->_idP; ++i) s->_lpcSt[i] = 0.0f;
+                memset(s->_lowZ, 0, sizeof(s->_lowZ));
+                memset(s->_pfS, 0, sizeof(s->_pfS));
+                s->_npD1 = s->_npD2 = s->_nzD1 = s->_nzD2 = 0.0f;
+            }
             outputBuffer[offset++] = 0;
         }
     }
