@@ -917,6 +917,15 @@ static int16_t SpeechRenderer_GetTargetRaw(SpeechRendererState* s, int32_t index
 
     if(bt == SpeechRenderer_kFreqType || bt == SpeechRenderer_kBWType) {
         tv = SpeechRenderer_GetVoiceFormantValue(s, s->_curBlockIndex, cur);
+        if(s->_curBlockIndex == SpeechRenderer_kF1 && tv > 0) {
+            if(cur == _AE_ && next == _NG_) {
+                // raised before a velar nasal
+                tv = tv * 80 / 100;
+            } else if(cur == _AX_ && prev == _SIL_) {
+                // opens more after a pause, a close one melts into a following nasal
+                tv = tv * 125 / 100;
+            }
+        }
 
         // Negative below kNoValue means diphthong envelope; return raw index
         if(tv < SpeechRenderer_kNoValue) {
@@ -1472,8 +1481,8 @@ static void SpeechRenderer_InitCtrlsForNewPhon(SpeechRendererState* s) {
                     // nasal release is abrupt, F1 jumps to the vowel as the velum closes
                     headLevel = cb->curP_START_Targ;
                 }
-                if((s->_prevPhonFlags & kNasalF) != 0 && s->_curBlockIndex == SpeechRenderer_kF2) {
-                    // F2 moves during the murmur, the vowel starts partway to its target
+                if((s->_prevPhonFlags & kNasalF) != 0 && (s->_curBlockIndex == SpeechRenderer_kF2 || (s->_curBlockIndex == SpeechRenderer_kF3 && s->_curPhon < _AYX_))) {
+                    // F2 and F3 move during the murmur, the vowel starts partway to its target
                     headLevel = (last + cb->curP_START_Targ) / 2;
                 }
                 if(s->_prevPhon == _N_ && s->_curBlockIndex == SpeechRenderer_kF2 && cb->curP_START_Targ > 1900) {
@@ -1547,6 +1556,16 @@ static void SpeechRenderer_InitCtrlsForNewPhon(SpeechRendererState* s) {
                         int32_t vcMs = (s->_curBlockIndex == SpeechRenderer_kF1) ? 10 : (s->_curBlockIndex == SpeechRenderer_kF2) ? 30 : 25;
                         tailTime     = MinI(tailTime, vcMs / SpeechRenderer_kFrameTime);
                         tailLevel    = cb->curP_END_Targ + (tailLevel - cb->curP_END_Targ) / 2;
+                    }
+                    if(s->_nextPhon == _NG_ && s->_curBlockIndex == SpeechRenderer_kF1 && (s->_curPhon == _AH_ || s->_curPhon == _AO_ || s->_curPhon == _AA_)) {
+                        // back vowels close gradually, a snap hides the place of the nasal
+                        tailLevel = cb->curP_END_Targ + (cb->nextP_START_Targ - cb->curP_END_Targ) * 75 / 100;
+                        tailTime  = MinI(s->_curPhonDur / 2, 70 / SpeechRenderer_kFrameTime);
+                    } else if(s->_nextPhon == _NG_ && s->_curBlockIndex == SpeechRenderer_kF2 && s->_curPhon == _AE_) {
+                        // tongue slides forward through the vowel
+                        tailLevel = cb->curP_END_Targ * 118 / 100;
+                        tailTime  = MinI(s->_curPhonDur * 3 / 4, 150 / SpeechRenderer_kFrameTime);
+                        headTime  = MinI(headTime, s->_curPhonDur - tailTime);
                     }
                     if((s->_nextPhon == _DX_ || Tables_Analog(s->_nextPhon) == _PT_DX_) && s->_curBlockIndex == SpeechRenderer_kF1) {
                         // a tap barely disturbs the vowel, F1 holds until contact
