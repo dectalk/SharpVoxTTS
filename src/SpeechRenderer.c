@@ -615,6 +615,10 @@ static Frame SpeechRenderer_SaveFrame(SpeechRendererState* s, int16_t f0) {
     f.TremDepth  = (uint8_t)(s->_curKlattsch[SpeechRenderer_kTremDIdx] >> 16);
     f.TremRate   = (uint8_t)(s->_curKlattsch[SpeechRenderer_kTremRIdx] >> 16);
     f.Singing    = singing ? 1 : 0;
+    f.TimeScale  = 4096;
+    if(!singing && s->_plan->RateScaleBuf && s->_curPhonBufIndex < (int32_t)arrlenu(s->_plan->RateScaleBuf)) {
+        f.TimeScale = s->_plan->RateScaleBuf[s->_curPhonBufIndex];
+    }
 
     // Pressure decays 0.3 dB/s of level while speaking. A pause long enough to inhale refills it, a shorter one
     // lets the speaker rebuild it to 97%. It is released over the last 150 ms before a breath pause, down to 36%

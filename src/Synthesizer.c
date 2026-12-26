@@ -399,6 +399,7 @@ void Synthesizer_Init(SynthesizerState* s, int32_t sampleRate) {
     int32_t len    = (int32_t)floor(rawLen + 0.5);
     if(len < 2) len = 2;
     s->SampFrameLen = len;
+    s->BaseFrameLen = len;
 
     // Fixed subglottal resonator ~350 Hz / BW 80.
     {
@@ -863,7 +864,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     const IdentityProfiles_Predictor* idPred = IdentityProfiles_GetPredictor(s->IdentityProfile);
     const bool identity = idProf || idPred;
     if(identity) {
-        float	 a    = expf(-(float)s->SampFrameLen / (s->_sampleRate * 0.04f));
+        float	 a    = expf(-(float)s->BaseFrameLen / (s->_sampleRate * 0.04f));
         uint16_t bits = (frame.Phon >= 0 && frame.Phon < IdentityProfiles_kNumPhonFeatures) ? IdentityProfiles_kPhonFeatures[frame.Phon] : 0;
         for(int k = 0; k < IdentityProfiles_kNumFeatures; ++k) s->_idFeat[k] = a * s->_idFeat[k] + (1.0f - a) * (float)((bits >> k) & 1);
 

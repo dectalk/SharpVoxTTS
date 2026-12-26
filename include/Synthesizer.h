@@ -52,7 +52,8 @@ typedef struct Synthesizer_BreathBand {
 } Synthesizer_BreathBand;
 
 typedef struct SynthesizerState {
-	int32_t SampFrameLen;
+	int32_t SampFrameLen;  // samples in the frame being rendered (the speed split may shorten or lengthen it)
+	int32_t BaseFrameLen;  // samples in a planned 5 ms frame
 
 	int16_t Jitter;
 	int16_t Shimmer;

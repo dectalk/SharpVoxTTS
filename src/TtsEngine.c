@@ -84,7 +84,7 @@ void TtsEngine_SetVoice(TtsEngineState* s, const VoiceData* voice) {
 static void TtsEngine_ApplyCommand(TtsEngineState* s, const TextCommands_Command* cmd) {
 	switch(cmd->Type) {
 		case TextCommands_kRate:
-			s->Voice.Rate = (int16_t)ClampI(cmd->Value, 40, 600);
+			s->Voice.Rate = (int16_t)ClampI(cmd->Value, 20, 960);
 			TtsEngine_ResetAudioProcessor(s);
 			KlattschParser_ResetVoice(&s->Klattsch, &s->Voice);
 			break;
@@ -147,10 +147,14 @@ typedef struct TtsEngine_SpeakCtx {
 	size_t			formantCursor;
 	int16_t*		chunk;
 	int32_t			frameInChunk;
+	int32_t			chunkFill; // samples rendered into the current chunk
+	int64_t			scaleAcc;  // speed-split remainder, Q12 samples
 	bool			stopped;
 } TtsEngine_SpeakCtx;
 
 #define TtsEngine_kFramesPerChunk 10
+#define TtsEngine_kMinFrameSamples 4 // shortest speed-split frame
+#define TtsEngine_kMaxFrameScale 5   // longest speed-split frame, in planned frames (75/20 wpm = 3.75)
 
 // Sample position of a 60 Hz formant tick
 static int32_t TtsEngine_TickSample(const TtsEngine_SpeakCtx* c) {
@@ -295,10 +299,22 @@ static bool TtsEngine_SendChunk(TtsEngine_SpeakCtx* c, int32_t len) {
 	return ok;
 }
 
+// Samples for one frame at its speed-split scale; the remainder carries so the pace stays exact.
+static int32_t TtsEngine_FrameSamples(TtsEngine_SpeakCtx* c, const Frame* frame) {
+	int32_t scale = frame->TimeScale ? frame->TimeScale : 4096;
+	if(frame->Singing) scale = 4096;
+	c->scaleAcc += (int64_t)c->s->Synth.BaseFrameLen * scale;
+	int32_t n = (int32_t)(c->scaleAcc >> 12);
+	c->scaleAcc -= (int64_t)n << 12;
+	if(n < TtsEngine_kMinFrameSamples) n = TtsEngine_kMinFrameSamples;
+	if(n > c->s->Synth.BaseFrameLen * TtsEngine_kMaxFrameScale) n = c->s->Synth.BaseFrameLen * TtsEngine_kMaxFrameScale;
+	return n;
+}
+
 static bool TtsEngine_OnFrame(const Frame* frame, void* user) {
 	TtsEngine_SpeakCtx* c	     = (TtsEngine_SpeakCtx*)user;
-	const int32_t	    frameLen = c->s->Synth.SampFrameLen;
-	int32_t		    frameEnd = c->sampleOffset + (c->frameInChunk + 1) * frameLen;
+	const int32_t	    frameLen = TtsEngine_FrameSamples(c, frame);
+	int32_t		    frameEnd = c->sampleOffset + c->chunkFill + frameLen;
 	while(TtsEngine_TickSample(c) < frameEnd) {
 		TtsEngine_FormantEvent fe = {c->tickIndex / 60.0f, (float)Frame_PitchToHz(frame->F1),
 					     (float)Frame_PitchToHz(frame->F2), (float)Frame_PitchToHz(frame->F3)};
@@ -307,13 +323,17 @@ static bool TtsEngine_OnFrame(const Frame* frame, void* user) {
 		c->tickIndex++;
 	}
 
-	Synthesizer_SynthesizeFrame(&c->s->Synth, *frame, c->chunk, c->frameInChunk * frameLen);
+	c->s->Synth.SampFrameLen = frameLen;
+	Synthesizer_SynthesizeFrame(&c->s->Synth, *frame, c->chunk, c->chunkFill);
+	c->s->Synth.SampFrameLen = c->s->Synth.BaseFrameLen;
+	c->chunkFill += frameLen;
 	if(++c->frameInChunk < TtsEngine_kFramesPerChunk) {
 		return true;
 	}
-	c->stopped = !TtsEngine_SendChunk(c, TtsEngine_kFramesPerChunk * frameLen);
-	memset(c->chunk, 0, (size_t)(TtsEngine_kFramesPerChunk * frameLen) * sizeof(int16_t));
+	c->stopped = !TtsEngine_SendChunk(c, c->chunkFill);
+	memset(c->chunk, 0, (size_t)c->chunkFill * sizeof(int16_t));
 	c->frameInChunk = 0;
+	c->chunkFill	= 0;
 	return !c->stopped;
 }
 
@@ -321,11 +341,14 @@ static bool TtsEngine_OnFrame(const Frame* frame, void* user) {
 static bool TtsEngine_SpeakPlan(TtsEngine_SpeakCtx* c, const ClausePlan* plan, bool wordStarts) {
 	TtsEngineState* s = c->s;
 	int32_t		frameOff = 0;
+	int64_t		sampQ12	 = 0; // planned position in output samples, Q12, following the speed split
+	const int32_t	base	 = s->Synth.BaseFrameLen;
+	const bool	sung	 = plan->Pitch.Singing != 0;
 	for(int32_t i = 0; i < plan->PhonBufInIndex; i++) {
 		int16_t phon	= plan->PhonBuf[i];
 		bool	emitSil = phon == _SIL_ && (i == 0 || plan->PhonBuf[i - 1] != _SIL_);
 		if(phon != _SIL_ || emitSil) {
-			int32_t		       onset  = c->sampleOffset + frameOff * s->Synth.SampFrameLen;
+			int32_t		       onset  = c->sampleOffset + (int32_t)(sampQ12 >> 12);
 			bool		       ws     = wordStarts && phon != _SIL_ &&
 							(plan->PhonCtrlBuf[i] & kWord_Start) != 0;
 			int64_t		       ctl    = plan->PhonCtrlBuf[i];
@@ -336,17 +359,22 @@ static bool TtsEngine_SpeakPlan(TtsEngine_SpeakCtx* c, const ClausePlan* plan, b
 			arrput(c->onsets, onset);
 		}
 		frameOff += plan->DurBuf[i];
+		int32_t scale = (!sung && plan->RateScaleBuf) ? plan->RateScaleBuf[i] : 4096;
+		sampQ12 += (int64_t)plan->DurBuf[i] * base * scale;
 	}
-	c->planEnd	 = c->sampleOffset + frameOff * s->Synth.SampFrameLen;
+	(void)frameOff;
+	c->planEnd	 = c->sampleOffset + (int32_t)(sampQ12 >> 12);
 	c->cursor	 = 0;
 	c->formantCursor = 0;
 	c->frameInChunk	 = 0;
-	c->chunk	 = (int16_t*)calloc((size_t)(TtsEngine_kFramesPerChunk * s->Synth.SampFrameLen), sizeof(int16_t));
+	c->chunkFill	 = 0;
+	c->scaleAcc	 = 0;
+	c->chunk	 = (int16_t*)calloc((size_t)(TtsEngine_kFramesPerChunk * base * TtsEngine_kMaxFrameScale), sizeof(int16_t));
 
 	SpeechRenderer_RenderStreaming(&s->Renderer, plan, TtsEngine_OnFrame, c);
 	bool ok = !c->stopped;
 	if(ok && c->frameInChunk > 0) {
-		ok = TtsEngine_SendChunk(c, c->frameInChunk * s->Synth.SampFrameLen);
+		ok = TtsEngine_SendChunk(c, c->chunkFill);
 	}
 	if(ok && (c->cursor < arrlenu(c->onsets) || c->formantCursor < arrlenu(c->formantSamples))) {
 		// plan produced no audio frames; deliver its events with an empty chunk
