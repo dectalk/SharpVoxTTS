@@ -104,7 +104,7 @@ typedef struct SpeechRendererState {
     bool     _singStarted;
     float    _singCmd, _singPs, _singVel, _singRef; // sung pressure, intended, actual and its rate (drive units), last note's intent
     uint32_t _curPhonFlags, _prevPhonFlags, _nextPhonFlags, _prev2PhonFlags;
-    int32_t  _curPhonCtrl, _prevPhonCtrl, _nextPhonCtrl, _prev2PhonCtrl;
+    int64_t  _curPhonCtrl, _prevPhonCtrl, _nextPhonCtrl, _prev2PhonCtrl;
     int32_t  _curPhonDur;
     int32_t  _curPhonMaxDur;
     int64_t  _curPhonPctOfMaxDur;

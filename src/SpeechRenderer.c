@@ -37,6 +37,7 @@
 #define SpeechRenderer_kSingPrepMs	100
 #define SpeechRenderer_kFormantHeadMs ((int32_t)30) // vowel formant transition length
 #define SpeechRenderer_kVowelDriftPct ((int32_t)30) // vowel drift toward the next segment
+#define SpeechRenderer_kBreathLevel ((int16_t)36) // HH noise, well under the vowel or it hisses
 #define SpeechRenderer_kPullMs (20.0f) // fade of a neighbour's pull across a glide or liquid join
 #define SpeechRenderer_kGlideReachMs (80.0f) // AY covers 63% of its movement in this time
 #define SpeechRenderer_kVCLocusPct ((int32_t)85) // share of the V-C locus excursion reached at closure
@@ -69,7 +70,7 @@ static void SpeechRenderer_SetPhonContext(SpeechRendererState* s, int32_t index)
 static bool SpeechRenderer_IsBreathPause(int32_t pauseFrames);
 static int32_t SpeechRenderer_GP(const SpeechRendererState* s, int32_t i);
 static uint32_t SpeechRenderer_PF(int32_t p);
-static int32_t SpeechRenderer_PC(const SpeechRendererState* s, int32_t i);
+static int64_t SpeechRenderer_PC(const SpeechRendererState* s, int32_t i);
 static int32_t SpeechRenderer_OvX(int32_t x);
 static void SpeechRenderer_InsertBurst(SpeechRendererState* s);
 static void SpeechRenderer_InterpolateControls(SpeechRendererState* s);
@@ -243,9 +244,9 @@ static uint32_t SpeechRenderer_PF(int32_t p) {
 }
 
 // Phoneme control field; returns 0 for out-of-range indices
-static int32_t SpeechRenderer_PC(const SpeechRendererState* s, int32_t i) {
+static int64_t SpeechRenderer_PC(const SpeechRendererState* s, int32_t i) {
     if(i >= 0 && i < (int32_t)arrlenu(s->_plan->PhonCtrlBuf)) {
-        return (int32_t)s->_plan->PhonCtrlBuf[i];
+        return s->_plan->PhonCtrlBuf[i];
     }
     return 0;
 }
@@ -907,7 +908,7 @@ static int16_t SpeechRenderer_GetTargetRaw(SpeechRendererState* s, int32_t index
     int32_t	 bt   = Tables_ControlBlockTypeTable[s->_curBlockIndex];
     int32_t	 cur  = SpeechRenderer_GP(s, index);
     uint32_t cf   = SpeechRenderer_PF(cur);
-    int32_t	 ctrl = SpeechRenderer_PC(s, index);
+    int64_t	 ctrl = SpeechRenderer_PC(s, index);
     int32_t	 next = SpeechRenderer_GP(s, index + 1);
     uint32_t nf   = SpeechRenderer_PF(next);
     int32_t	 prev = SpeechRenderer_GP(s, index - 1);
@@ -1023,7 +1024,10 @@ static int16_t SpeechRenderer_GetTargetRaw(SpeechRendererState* s, int32_t index
                 tv = 40;
             }
         } else if(cur == _HH_) {
-            tv = (int16_t)(Tables_GetForwardRank(next) == SpeechRenderer_kFrontR ? 48 : 62);
+            tv = SpeechRenderer_kBreathLevel;
+            if((ctrl & kJapaneseMora) != 0) {
+                tv = (int16_t)(Tables_GetForwardRank(next) == SpeechRenderer_kFrontR ? 48 : 62);
+            }
             if((ctrl & kStressField) == 0) {
                 tv -= 1;
             }
@@ -1218,7 +1222,7 @@ static int32_t SpeechRenderer_AdjustColored(SpeechRendererState* s, int32_t inde
     uint32_t cf   = SpeechRenderer_PF(cur);
     uint32_t nf   = SpeechRenderer_PF(next);
     uint32_t pf   = SpeechRenderer_PF(prev);
-    int32_t	 ctrl = SpeechRenderer_PC(s, index);
+    int64_t	 ctrl = SpeechRenderer_PC(s, index);
     int32_t	 adj  = 0;
 
     if(s->_curBlockIndex == SpeechRenderer_kF3) {
