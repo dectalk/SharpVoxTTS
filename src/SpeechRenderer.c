@@ -37,6 +37,8 @@
 #define SpeechRenderer_kSingPrepMs	100
 #define SpeechRenderer_kFormantHeadMs ((int32_t)30) // vowel formant transition length
 #define SpeechRenderer_kVowelDriftPct ((int32_t)30) // vowel drift toward the next segment
+#define SpeechRenderer_kPullMs (20.0f) // fade of a neighbour's pull across a glide or liquid join
+#define SpeechRenderer_kGlideReachMs (80.0f) // AY covers 63% of its movement in this time
 #define SpeechRenderer_kVCLocusPct ((int32_t)85) // share of the V-C locus excursion reached at closure
 #define SpeechRenderer_kVCTransMs ((int32_t)50) // minimum V-C transition length
 #define SpeechRenderer_kVCLabialPct ((int32_t)60) // share of the way to a labial target reached at closure
@@ -78,6 +80,17 @@ static int16_t SpeechRenderer_GetTargetRaw(SpeechRendererState* s, int32_t index
 static int32_t SpeechRenderer_GetFirstTarget(SpeechRendererState* s, int32_t index);
 static int32_t SpeechRenderer_GetLastTarget(SpeechRendererState* s, int32_t index);
 static int16_t SpeechRenderer_GetVoiceFormantValue(const SpeechRendererState* s, int32_t bi, int32_t phonemeId);
+static bool SpeechRenderer_IsLiquidOrGlide(int32_t p) {
+    return p == _R_ || p == _RX_ || p == _L_ || p == _LX_ || p == _EL_ || p == _W_ || p == _Y_ || p == _ER_;
+}
+
+// English oral sonorants meeting with a liquid or glide on either side
+static bool SpeechRenderer_IsGlideJoin(int32_t a, int32_t b) {
+    if(a < 0 || b < 0 || a >= _AYX_ || b >= _AYX_ || a == _HH_ || b == _HH_ || a == _SIL_ || b == _SIL_) return false;
+    const uint32_t fa = SpeechRenderer_PF(a), fb = SpeechRenderer_PF(b);
+    return (fa & fb & kSonorant1F) != 0 && ((fa | fb) & kNasalF) == 0 && (SpeechRenderer_IsLiquidOrGlide(a) || SpeechRenderer_IsLiquidOrGlide(b));
+}
+
 static void SpeechRenderer_GetDiphthongs(SpeechRendererState* s, int32_t index);
 static int32_t SpeechRenderer_ScalePrcnt(SpeechRendererState* s, int32_t pct);
 static int32_t SpeechRenderer_LinearizeTransTime(SpeechRendererState* s, int32_t t);
@@ -98,6 +111,7 @@ void SpeechRenderer_Init(SpeechRendererState* s, const VoiceData* voice) {
     s->_singRef = 1.0f;
     s->_singStarted = false;
     s->_transRateScaleQ16 = 65536;
+    s->_pullFade	  = expf(-SpeechRenderer_kFrameTime / SpeechRenderer_kPullMs);
     s->_startingNewPhon   = true;
     s->_bigBang	   = true;
     s->_tractScale	   = 1.0f;
@@ -429,7 +443,12 @@ static void SpeechRenderer_InsertBurst(SpeechRendererState* s) {
                 }
             }
         } else if((s->_curPhonFlags & kVowelF) == 0) {
-            rel += 60 / SpeechRenderer_kFrameTime;
+            if((s->_curPhonFlags & kLiqGlideF) != 0 && s->_curPhon < _AYX_ && s->_nextPhon < _AYX_) {
+                // most of the aspiration is in the stop, voicing has to start before the vowel or L and R sound whispered
+                rel = 20 / SpeechRenderer_kFrameTime;
+            } else {
+                rel += 60 / SpeechRenderer_kFrameTime;
+            }
         }
         if((s->_curPhonCtrl & kBoundryTypeField) != 0) {
             // word-final stop into the next word is unaspirated
@@ -503,7 +522,9 @@ static void SpeechRenderer_InterpolateControls(SpeechRendererState* s) {
             cb->TAIL_offs += cb->TAIL_step;
         }
 
-        s->_controlData[i] = (int16_t)(cb->curP_START_Targ + (offset >> SpeechRenderer_kStepSizeRes));
+        s->_controlData[i] = (int16_t)(cb->curP_START_Targ + (offset >> SpeechRenderer_kStepSizeRes) + cb->pullPrev + cb->pullNext);
+        cb->pullPrev *= s->_pullFade;
+        cb->pullNext /= s->_pullFade;
     }
 
     // Amplitude blocks: HEAD and TAIL applied independently
@@ -1125,6 +1146,11 @@ static void SpeechRenderer_GetDiphthongs(SpeechRendererState* s, int32_t index) 
         p2 += (int16_t)SpeechRenderer_AdjustColored(s, s->_curPhonBufIndex, 1);
     }
 
+    if(bt == SpeechRenderer_kFreqType && s->_curPhon == _AY_) {
+        // a short glide falls short of its end [Lindblom 1963]
+        p2 = (int16_t)(p1 + (p2 - p1) * (1.0f - expf(-s->_curPhonDur * (float)SpeechRenderer_kFrameTime / SpeechRenderer_kGlideReachMs)));
+    }
+
     int32_t rampTime = t2 - t1;
     int32_t diff	 = (p2 - p1) * (1 << SpeechRenderer_kStepSizeRes); // multiply, the step can fall
     int32_t step	 = rampTime > 0
@@ -1592,6 +1618,19 @@ static void SpeechRenderer_InitCtrlsForNewPhon(SpeechRendererState* s) {
                     tailLevel = cb->curP_END_Targ + (cb->nextP_START_Targ - cb->curP_END_Targ) / 2;
                     tailTime  = MinI((int32_t)(25 / SpeechRenderer_kFrameTime), s->_curPhonDur / 2);
                 }
+            }
+        }
+
+        cb->pullPrev = cb->pullNext = 0.0f;
+        if(s->_curBlockIndex >= SpeechRenderer_kF1 && s->_curBlockIndex <= SpeechRenderer_kF3) {
+            // each side leans halfway to the other at the join, fading over a fixed time, pulls add [Broad & Clermont 2014]
+            if(SpeechRenderer_IsGlideJoin(s->_curPhon, s->_nextPhon)) {
+                tailTime     = 0;
+                cb->pullNext = 0.5f * (cb->nextP_START_Targ - cb->curP_END_Targ) * powf(s->_pullFade, s->_curPhonDur - 0.5f);
+            }
+            if(SpeechRenderer_IsGlideJoin(s->_prevPhon, s->_curPhon)) {
+                headTime     = 0;
+                cb->pullPrev = (s->_controlData[s->_curBlockIndex] - cb->curP_START_Targ - cb->pullNext) * s->_pullFade;
             }
         }
 

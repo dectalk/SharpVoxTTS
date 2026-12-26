@@ -73,6 +73,7 @@ typedef struct SpeechRenderer_ControlBlock {
     int16_t prevP_END_Targ;
     int16_t nextP_START_Targ;
     int32_t prevTailLevel;
+    float   pullPrev, pullNext; // Hz the neighbours add at this frame
     int32_t curTarget_TIME;
     int32_t curTarget_STEP;
     int32_t curTarget_OFFS;
@@ -119,6 +120,7 @@ typedef struct SpeechRendererState {
     // bursts) so they shrink toward the linear tempo at high rates instead of
     // holding their textbook length. 1.0 (65536) below the linearization threshold.
     int32_t _transRateScaleQ16;
+    float   _pullFade; // per frame
 
     int32_t _vowCoreFrames;
 

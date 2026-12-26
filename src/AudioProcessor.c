@@ -70,6 +70,7 @@ static void AudioProcessor_MarkBoundry(AudioProcessorState* s);
 static void AudioProcessor_MarkSyllableStart(AudioProcessorState* s);
 static int32_t AudioProcessor_FindNextWordBound(AudioProcessorState* s, int32_t index);
 static bool AudioProcessor_IfConsonantCluster(int16_t c1, int16_t c2);
+static bool AudioProcessor_IsFullVowel(int16_t p);
 static void AudioProcessor_FillPhonBuf2(AudioProcessorState* s);
 static AudioProcessor_Manner AudioProcessor_MannerOf(int16_t p);
 static int32_t AudioProcessor_StressOf(int64_t ctrl);
@@ -888,6 +889,11 @@ static int32_t AudioProcessor_FindNextWordBound(AudioProcessorState* s, int32_t 
     return s->_phonBuf1InIndex;
 }
 
+// Unreduced vowel, an R before one starts its syllable (pyrite)
+static bool AudioProcessor_IsFullVowel(int16_t p) {
+    return (Tables_GetFeatureFlags(p) & kVowelF) != 0 && p != _AX_ && p != _IX_ && p != _IY_ && p != _IH_ && p != _ER_;
+}
+
 static bool AudioProcessor_IfConsonantCluster(int16_t c1, int16_t c2) {
     if(c1 == _F_ && (c2 == _R_ || c2 == _L_)) {
         return true;
@@ -1041,7 +1047,7 @@ static void AudioProcessor_FillPhonBuf2(AudioProcessorState* s) {
         // vowel (UR, OR, AR, ER, IR, XR) so the resulting segment has a single set of formant targets.
         if(!isSinging &&
            (curCtrl & (kPrimOrEmphStress | kWord_Initial_Consonant)) == 0 &&
-           (prevFlags & kVowel1F) != 0) {
+           (prevFlags & kVowel1F) != 0 && !(curPhon == _R_ && AudioProcessor_IsFullVowel(nextPhon))) {
             if(curPhon == _L_ && ((nextFlags & kVowelF) == 0 ||
                           Tables_GetForwardRank(nextPhon) >= Tables_kBackR)) {
                 targetPhon = _LX_;
@@ -1432,6 +1438,10 @@ static double AudioProcessor_EnglishDurationMs(AudioProcessorState* s, int32_t i
         sum += 22;
     } else if(phon == _S_ && start && (Tables_GetFeatureFlags(prevPhon) & kStopF) != 0 && nextStop && !nextNew) {
         sum += 28;
+    }
+    // L R W in a voiced stop cluster (green, blanket), readers hold them half as long again
+    if((manner == AudioProcessor_kLiquid || manner == AudioProcessor_kGlide) && prevM == AudioProcessor_kVoicedStop && !start && nextV && !nextNew && phon < _AYX_) {
+        sum += 40;
     }
     return exp(Tables_kConsonantDurationBase + sum * 0.01);
 }
