@@ -166,7 +166,7 @@ static void Synthesizer_PredictorKeys(const Frame* f, const float formant[3], fl
     *x++ = level * level;
     const int16_t amp[7] = {f->Af, f->A2, f->A3, f->A4, f->A5, f->A6, f->AB};
     for(int i = 0; i < 7; ++i) *x++ = log2f(amp[i] + 1.0f) / 4.0f;
-    *x++ = f->Drive / 100.0f;
+    *x++ = fminf(1.0f, f->Drive / 100.0f);
     // pitch in octaves re 100 Hz, held to the trained range so singing does not extrapolate
     *x++ = f->F0 > 0 ? fminf(0.66f, fmaxf(-0.33f, f->F0 / 256.0f - 2.0f)) : 0.0f;
     *x = 1.0f;
