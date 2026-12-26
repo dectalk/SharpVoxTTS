@@ -324,7 +324,7 @@ bool VoicePresets_SetParam(VoiceData* v, const char* name, float value) {
     if(strcmp(name, "pitch") == 0 || strcmp(name, "ap") == 0) {
         v->PitchHz = VoicePresets_Clamp(value, 40, 1000);
     } else if(strcmp(name, "rate") == 0) {
-        v->Rate = VoicePresets_Clamp(value, 40, 600);
+        v->Rate = VoicePresets_Clamp(value, 40, 960);
     } else if(strcmp(name, "volume") == 0 || strcmp(name, "vgain") == 0) {
         v->VGain = VoicePresets_Clamp(value, 0, 100);
     } else if(strcmp(name, "again") == 0) {

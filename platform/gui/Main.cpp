@@ -707,7 +707,7 @@ public:
 		bottomSizer->Add(speak, 0, wxALL, 6);
 		bottomSizer->Add(stop, 0, wxTOP | wxBOTTOM | wxRIGHT, 6);
 		bottomSizer->Add(new wxStaticText(bottom, wxID_ANY, "Speaking Rate"), 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 12);
-		_rate = new wxSlider(bottom, wxID_ANY, settings.rate, 75, 600, wxDefaultPosition, wxSize(200, -1), wxSL_HORIZONTAL);
+		_rate = new wxSlider(bottom, wxID_ANY, settings.rate, 75, 960, wxDefaultPosition, wxSize(200, -1), wxSL_HORIZONTAL);
 		_rate->SetName("Speaking rate");
 		_rate->SetHelpText("Set the speaking rate in words per minute");
 		bottomSizer->Add(_rate, 0, wxALIGN_CENTER_VERTICAL | wxLEFT, 6);

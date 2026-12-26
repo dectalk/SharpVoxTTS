@@ -21,6 +21,7 @@ AUDIO_CB = ctypes.CFUNCTYPE(
 
 _MIN_RATE = 40
 _MAX_RATE = 600
+_MAX_RATE_BOOST = 960
 _MIN_PITCH = 40
 _MAX_PITCH = 800
 
@@ -72,6 +73,7 @@ class SynthDriver(synthDriverHandler.SynthDriver):
 		DriverSetting("lang", _("&Language"), availableInSettingsRing=True),
 		synthDriverHandler.SynthDriver.VoiceSetting(),
 		synthDriverHandler.SynthDriver.RateSetting(),
+		synthDriverHandler.SynthDriver.RateBoostSetting(),
 		synthDriverHandler.SynthDriver.PitchSetting(),
 		synthDriverHandler.SynthDriver.VolumeSetting(),
 		synthDriverHandler.SynthDriver.InflectionSetting(),
@@ -143,6 +145,7 @@ class SynthDriver(synthDriverHandler.SynthDriver):
 		self._voice = _VOICES[0]
 		self._lang = _LANGS[0][0]
 		self._rate = 50
+		self._rateBoost = False
 		self._pitch = 50
 		self._volume = 100
 		self._params = {}
@@ -303,9 +306,17 @@ class SynthDriver(synthDriverHandler.SynthDriver):
 		self._rate = max(0, min(100, int(v)))
 		self._applyRate()
 
+	def _get_rateBoost(self):
+		return self._rateBoost
+
+	def _set_rateBoost(self, v):
+		self._rateBoost = bool(v)
+		self._applyRate()
+
 	def _applyRate(self):
 		frac = self._rate / 100.0
-		wpm = int(round(_MIN_RATE + frac * (_MAX_RATE - _MIN_RATE)))
+		top = _MAX_RATE_BOOST if self._rateBoost else _MAX_RATE
+		wpm = int(round(_MIN_RATE + frac * (top - _MIN_RATE)))
 		self._dll.sharpvox_set_rate(self._handle, wpm)
 
 	def _get_pitch(self):
