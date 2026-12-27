@@ -593,6 +593,16 @@ static Frame SpeechRenderer_SaveFrame(SpeechRendererState* s, int16_t f0) {
     int16_t curF3 = (int16_t)(s->_controlData[SpeechRenderer_kF3] * shift[2] * s->_tractScale);
     bool    singing = s->_plan && s->_plan->Pitch.Singing != 0;
 
+    if(s->_curPhon == _NG_ && (s->_curPhonCtrl & kJapaneseMora) == 0) {
+        // tongue seals high, then mouth resonances sink into the hum until just before release
+        float in  = s->_durDoneInPhon * (float)SpeechRenderer_kFrameTime / 45.0f;
+        float out = (s->_curPhonDur - s->_durDoneInPhon - 1) * (float)SpeechRenderer_kFrameTime / 20.0f;
+        float w	  = fmaxf(0.0f, fminf(1.0f, fminf(in, out)));
+        w *= w * (3.0f - 2.0f * w);
+        curF2 += (int16_t)((1250.0f * s->_tractScale - curF2) * w);
+        curF3 += (int16_t)((2380.0f * s->_tractScale - curF3) * w);
+    }
+
     // Singers raise F1 with the note once pitch passes it (Joliveau et al. 2004), just below keeps loudness even
     if(singing && f0 > 0) {
         curF1 = (int16_t)MaxI(curF1, (int32_t)(0.9f * Frame_PitchToHz(f0)));
