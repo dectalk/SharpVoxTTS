@@ -195,8 +195,6 @@ typedef struct SynthesizerState {
 
 	//  Source perturbation (updated at glottal cycle boundary)
 	float	_shimmerScale;
-	float	_diploScale;
-	int32_t _cycleCount;
 	int32_t _fryStallSamples;
 	int32_t _diploPhase;
 	// subglottal drive and fold instability, period and level deviations carry over cycle to cycle

@@ -432,7 +432,6 @@ void Synthesizer_Init(SynthesizerState* s, int32_t sampleRate) {
     s->_hfEmph	      = true;
 
     s->_outputGain_q15 = (int32_t)(s->_outputGain * 32768.0f);
-    s->_noiseGain_q0	= 0; // set in SetVoice
 
     // Pre-emphasis zero, rate-compensated so its corner stays at ~107 Hz.
     // A fixed 0.97 puts the zero at a fixed fraction of Nyquist, which costs
@@ -461,86 +460,19 @@ void Synthesizer_Init(SynthesizerState* s, int32_t sampleRate) {
         Synthesizer_ToQ15(A, B, C, &s->_sgA, &s->_sgB, &s->_sgC);
     }
 
-    // Zero-initialise IIR coefficients.
-    s->_f2A = s->_f2B = s->_f2C = 0;
-    s->_f3A = s->_f3B = s->_f3C = 0;
-    s->_f4b0 = s->_f4b1 = s->_f4B = s->_f4C = 0.0f;
-    s->_f5cb0 = s->_f5cb1 = s->_f5cB = s->_f5cC = 0.0f;
-    s->_f6cb0 = s->_f6cb1 = s->_f6cB = s->_f6cC = 0.0f;
-    s->_f7cb0 = s->_f7cb1 = s->_f7cB = s->_f7cC = 0.0f;
-    s->_f8cb0 = s->_f8cb1 = s->_f8cB = s->_f8cC = 0.0f;
-    s->_f4pA = s->_f4pB = s->_f4pC = 0;
-    s->_f5pA = s->_f5pB = s->_f5pC = 0;
-    s->_f6pA = s->_f6pB = s->_f6pC = 0;
-    s->_nzA = s->_nzB = s->_nzC = 0;
-    s->_npA = s->_npB = s->_npC = 0;
-
-    // Cascade F1-F3 physical interpolation state: neutral (pole at origin, unity numerator).
-    s->_f1r	= 0.0f;
+    // Cascade F1-F3 start neutral, pole at origin and unity numerator
     s->_f1cosw = 1.0f;
-    s->_f2r	= 0.0f;
     s->_f2cosw = 1.0f;
-    s->_f3r	= 0.0f;
     s->_f3cosw = 1.0f;
     s->_f1b0	= 1.0f;
-    s->_f1b1	= 0.0f;
     s->_f2b0	= 1.0f;
-    s->_f2b1	= 0.0f;
     s->_f3b0	= 1.0f;
-    s->_f3b1	= 0.0f;
 
-    // Zero-initialise delay taps and filter state.
-    s->_f1D1 = s->_f1D2 = 0;
-    s->_f2D1 = s->_f2D2 = 0;
-    s->_f3D1 = s->_f3D2 = 0;
-    s->_f4D1 = s->_f4D2 = 0;
-    s->_f5cD1 = s->_f5cD2 = 0;
-    s->_f6cD1 = s->_f6cD2 = 0;
-    s->_f7cD1 = s->_f7cD2 = 0;
-    s->_f8cD1 = s->_f8cD2 = 0;
-    s->_f1X1 = s->_f2X1 = s->_f3X1 = s->_f4X1 = s->_f5cX1 = s->_f6cX1 = s->_f7cX1 = s->_f8cX1 = 0.0f;
-    s->_f2pD1 = s->_f2pD2 = 0;
-    s->_f3pD1 = s->_f3pD2 = 0;
-    s->_f4pD1 = s->_f4pD2 = 0;
-    s->_f5pD1 = s->_f5pD2 = 0;
-    s->_f6pD1 = s->_f6pD2 = 0;
-    s->_nzD1 = s->_nzD2 = 0;
-    s->_npD1 = s->_npD2 = 0;
-    s->_sgD1 = s->_sgD2 = 0;
-    s->_preemphPrev  = 0;
-    s->_tiltPrev     = 0;
-    s->_breathPrev   = 0.0f;
-    s->_breathExc    = 0.0f;
-    s->_breathBankN  = 0;
-    memset(s->_breathBank, 0, sizeof(s->_breathBank));
-
-    s->_voiceAmp_q8 = s->_fricAmp_q8 = s->_abAmp_q8 = 0;
-    s->_hissPlace = 0;
-    s->_hissAmp = s->_hissD1 = s->_hissD2 = s->_hissX1 = s->_hissX2 = 0;
-    s->_pAmp2_q8 = s->_pAmp3_q8 = s->_pAmp4_q8 = s->_pAmp5_q8 = s->_pAmp6_q8 = 0;
     s->_nasalNorm_q15						  = 32768;
 
-    s->_glotPhase = s->_glotPhaseInc = 0;
-    s->_voiceGain_f	      = 0.0f;
-
     s->_shimmerScale	 = 1.0f;
-    s->_diploScale	 = 1.0f;
-    s->_cycleCount	 = 0;
-    s->_fryStallSamples = 0;
-    s->_diploPhase	 = 0;
-    s->_psDrive = 1.0f, s->_f0Ref = 0.0f, s->_instT = 0.0f, s->_instA = 0.0f, s->_instMul = 1.0f;
-    s->_emphLp = 0.0f, s->_emphG = 1.0f, s->_emphComp = 1.0f;
-
-    s->_vibratoPhase_fp = 0;
-    s->_tremoloPhase_fp = 0;
-    s->_vibDepth_q8	 = 0;
-    s->_vibRate_q8	 = 0;
-    s->_tremDepth_q15	 = 0;
-    s->_tremRate_q8	 = 0;
-    s->_asp_q15	 = 0;
-    s->_tilt_q15	 = 0;
-
-    s->_pink0 = s->_pink1 = s->_pink2 = s->_pink3 = s->_pink4 = s->_pink5 = s->_pink6 = 0;
+    s->_psDrive = s->_instMul = 1.0f;
+    s->_emphG = s->_emphComp = 1.0f;
 
     {
         // pink filter poles (Hz) and gains, the gain is scaled by sqrt(1-p^2) to hold each band's power
@@ -562,17 +494,6 @@ void Synthesizer_Init(SynthesizerState* s, int32_t sampleRate) {
     }
 
     s->_noiseSeed = 0x12345;
-
-    s->_noiseAmp      = 0.0f;
-    s->_breathGain    = 0.0f;
-    s->_breathCycle   = 0;
-    s->_nasalPoleFreq = 0;
-    s->_f4cFreq = s->_f4cBW = 0;
-    s->_f5cFreq = s->_f5cBW = 0;
-    s->_f4pFreq = s->_f4pBW = 0;
-    s->_f5pFreq = s->_f5pBW = 0;
-    s->_f6pFreq = s->_f6pBW = 0;
-
 }
 
 //  SetVoice
@@ -875,8 +796,6 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     if(s->_voiceAmp_q8 == 0 && s->_fricAmp_q8 == 0 && (tVoiceAmp > 0 || tFricAmp > 0)) {
         s->_glotPhase	 = 0;
         s->_shimmerScale	 = 1.0f;
-        s->_diploScale	 = 1.0f;
-        s->_cycleCount	 = 0;
         s->_fryStallSamples = 0;
         s->_diploPhase	 = 0;
         s->_sgD1 = s->_sgD2 = 0;
