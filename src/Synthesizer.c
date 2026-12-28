@@ -39,13 +39,7 @@ static bool Synthesizer_KeyEqual(const float* a, const float* b) {
     return true;
 }
 
-static float Synthesizer_ResonatorNoiseGain(float hz, float bw, float fs);
 static void Synthesizer_InitFixedFormants(SynthesizerState* s);
-
-static float Synthesizer_NoiseComp(const SynthesizerState* s, int16_t pitchCode, int16_t bwv, float levelDb) {
-    float hz = (float)Frame_PitchToHz(pitchCode);
-    return powf(10.0f, levelDb / 20.0f) * hz * sqrtf((float)M_PI / (float)bwv) / Synthesizer_ResonatorNoiseGain(hz, (float)bwv, (float)s->_internalRate);
-}
 
 // tilt values map to the source lowpass corner, fc = -kTiltCornerScaleHz * ln(value)
 static float Synthesizer_TiltPole(const SynthesizerState* s, int32_t q) {
@@ -442,6 +436,13 @@ void Synthesizer_Init(SynthesizerState* s, int32_t sampleRate) {
     // in Hz, normalising to unity gain at a fixed frequency makes the output level rate-invariant.
     s->_preemphScale_q12 = (int32_t)(4096.0 * sampleRate / (2.0 * M_PI * Synthesizer_kPreemphUnityHz) + 0.5);
 
+    // It also rolls off as sinc(f / fs), one pole brings that back to the 24 kHz curve, exact at DC and 3500 Hz
+    {
+        const double x = M_PI * 3500.0 / sampleRate, ref = M_PI * 3500.0 / Synthesizer_kDefaultSampleRate;
+        const double ratio = sin(ref) / ref * x / sin(x), r2 = ratio * ratio, b = 2.0 - 2.0 * r2 * cos(2.0 * x), d = 1.0 - r2;
+        s->_droopPole = (float)(-2.0 * d / (b + sqrt(b * b - 4.0 * d * d)));
+    }
+
     for(int k = 0; k < 3; ++k) {
         s->_flutterInc[k]   = (uint32_t)(Synthesizer_kFlutterHz[k] * 4294967296.0 / sampleRate);
         s->_flutterPhase[k] = (uint32_t)k * 0x55555555u;
@@ -540,31 +541,117 @@ void Synthesizer_SetVoice(SynthesizerState* s, int16_t nGain, bool bit16,
     Synthesizer_InitFixedFormants(s);
 }
 
-// White-noise RMS gain of the DC-normalized two-pole resonator, applying
-// the same near-Nyquist clamp as Calc_Pole_Coefficients. Ratio against the
-// analog limit hz*sqrt(pi/bw) holds a branch's loudness rate-invariant.
-static float Synthesizer_ResonatorNoiseGain(float hz, float bw, float fs) {
-    float nyq = fs * 0.5f;
-    if(hz >= nyq * 0.85f) {
-        hz = nyq * 0.80f;
-        bw = fmaxf(bw, 2000.0f);
+// Power denominator of the analog resonance f0^2 / (f0^2 - f^2 + j f bw)
+static float Synthesizer_ResonanceDen(float f, float f0, float bw) {
+    const float x = f / f0, y = (1.0f - x) * (1.0f + x), z = x * bw / f0;
+    return y * y + z * z;
+}
+
+// Filter with power num / top at Nyquist, 1 at DC, and denominator power level at p = sin^2(w/2).
+// |A|^2 = (1 - (1 + sqrt(top)) p)^2 + 4 d^2 p (1 - p), solving the damping d near the peak never subtracts
+// large near equal terms, and any d^2 > 0 is stable.
+static bool Synthesizer_FactorPower(float p, float level, float top, float num, float* b0, float* b1, float* B, float* C) {
+    const float root = sqrtf(top), e = 1.0f - (1.0f + root) * p, d2 = (level - e * e) / (4.0f * p * (1.0f - p));
+    if(!(d2 > 0.0f)) return false;
+    const float d = sqrtf(d2), sum = 0.5f * (1.0f + root), scale = 1.0f / (sum + d), zero = sqrtf(num);
+    *b0 = (1.0f + zero) * scale;
+    *b1 = (1.0f - zero) * scale;
+    *B  = (root - 1.0f) * scale;
+    *C  = (d - sum) * scale;
+    return true;
+}
+
+// Matches the analog resonance (after Vicanek 2016) in level at DC and Nyquist, in level and slope at the peak
+// or just under Nyquist when the peak lies higher, so the resonance keeps its true frequency at any rate.
+static void Synthesizer_MatchResonance(float fs, float hz, float bw, float* b0, float* b1, float* B, float* C) {
+    const float ny = 0.5f * fs, f0 = sqrtf(hz * hz + 0.25f * bw * bw);
+    const float f = f0 / powf(1.0f + powf(f0 / (0.99f * ny), 64.0f), 1.0f / 64.0f), x = f / f0, q2 = bw * bw / (f0 * f0);
+    const float den = Synthesizer_ResonanceDen(f, f0, bw), top = Synthesizer_ResonanceDen(ny, f0, bw);
+    const float h = (float)M_PI * f / fs, p = sinf(h) * sinf(h), u = 1.0f - p;
+    const float slope = (2.0f * x * q2 - 4.0f * x * (1.0f - x) * (1.0f + x)) / f0 * fs / ((float)M_PI * sinf(2.0f * h));
+    const float num = (1.0f + slope * p - den) * (u / p) * (u / p) / (top - den - slope * u); // numerator power at Nyquist
+    if(num > 0.0f && Synthesizer_FactorPower(p, den * (1.0f + (num - 1.0f) * p), top * num, num, b0, b1, B, C)) return;
+    // a peak right at Nyquist leaves no slope to match, half of Nyquist stands in
+    Synthesizer_FactorPower(0.5f, Synthesizer_ResonanceDen(0.5f * ny, f0, bw), top, 1.0f, b0, b1, B, C);
+}
+
+// Least squares numerator for (n0 + n1 s + n2 s^2) / (d0 + d1 s + s^2), s = j f in Hz.
+// Fits level and phase together, so sections still add up right in parallel.
+static void Synthesizer_FitSection(Synthesizer_Section* q, float fs, float n0, float n1, float n2, float d0, float d1) {
+    enum { kSteps = 64 };
+    float r[3] = {0.0f}, v[3] = {0.0f};
+    for(int k = 0; k <= kSteps; ++k) {
+        const float w = (float)M_PI * k / kSteps, f = 0.5f * fs * k / kSteps, c1 = cosf(w), s1 = sinf(w), c2 = cosf(2.0f * w), s2 = sinf(2.0f * w);
+        const float nr = n0 - n2 * f * f, ni = n1 * f, dr = d0 - f * f, di = d1 * f, dd = dr * dr + di * di;
+        const float tr = (nr * dr + ni * di) / dd, ti = (ni * dr - nr * di) / dd; // target
+        const float pr = 1.0f - q->B * c1 - q->C * c2, pi = q->B * s1 + q->C * s2;	  // poles
+        const float ur = tr * pr - ti * pi, ui = tr * pi + ti * pr;			  // numerator wanted
+        // relative error, floored in the skirts and eased near Nyquist where a real filter has no free phase
+        const float weight = (k > 0.93f * kSteps ? 0.09f : 1.0f) / (fmaxf(tr * tr + ti * ti, 0.0225f) * (pr * pr + pi * pi));
+        r[0] += weight;
+        r[1] += weight * c1;
+        r[2] += weight * c2;
+        v[0] += weight * ur;
+        v[1] += weight * (ur * c1 - ui * s1);
+        v[2] += weight * (ur * c2 - ui * s2);
     }
-    float r	 = expf(-(float)M_PI * bw / fs);
-    float w0 = 2.0f * (float)M_PI * hz / fs;
-    float B = 2.0f * r * cosf(w0), C = -r * r, A = 1.0f - B - C;
-    // Closed form for sum h[n]^2 of 1/(1 - B/z - C/z^2), times fs to turn
-    // the normalized-frequency integral into Hz (input PSD is flat in Hz).
-    return A * sqrtf(fs * (1.0f - C) / ((1.0f + C) * ((1.0f - C) * (1.0f - C) - B * B)));
+    // symmetric Toeplitz, splits into the sum and difference of the outer taps
+    const float mid = (v[1] * (r[0] + r[2]) - r[1] * (v[0] + v[2])) / (r[0] * (r[0] + r[2]) - 2.0f * r[1] * r[1]);
+    const float sum = (v[0] + v[2] - 2.0f * r[1] * mid) / (r[0] + r[2]), diff = (v[0] - v[2]) / (r[0] - r[2]);
+    q->b0 = 0.5f * (sum + diff);
+    q->b1 = mid;
+    q->b2 = 0.5f * (sum - diff);
+}
+
+static void Synthesizer_FitBand(SynthesizerState* s, Synthesizer_Section* q, int16_t pitch, int16_t bw, float levelDb) {
+    const float hz = (float)Frame_PitchToHz(pitch), f2 = hz * hz + 0.25f * bw * bw;
+    const float gain = Synthesizer_kNoiseGain / 8192.0f * powf(10.0f, levelDb / 20.0f);
+    Synthesizer_MatchResonance(s->_internalRate, hz, bw, &q->b0, &q->b1, &q->B, &q->C);
+    Synthesizer_FitSection(q, s->_internalRate, gain * f2, 0.0f, 0.0f, f2, bw);
+}
+
+// Same fit in closed form for bands that move, level at DC and level with phase at 0.7 of Nyquist
+static void Synthesizer_FitMovingBand(const SynthesizerState* s, int16_t pitch, int16_t bw, float B, float C, float* b1, float* b2) {
+    const float c1 = -0.58778525f, s1 = 0.80901699f, c2 = -0.30901699f, s2 = -0.95105652f; // cos and sin of w and 2w
+    const float hz = (float)Frame_PitchToHz(pitch), f = 0.35f * s->_internalRate, f2 = hz * hz + 0.25f * bw * bw;
+    const float dr = 1.0f - f * f / f2, di = f * bw / f2, dd = dr * dr + di * di;
+    const float pr = 1.0f - B * c1 - C * c2, pi = B * s1 + C * s2;
+    const float u = (pr * dr + pi * di) / dd - (1.0f - B - C), v = (pr * di - pi * dr) / dd;
+    const float det = (c1 - 1.0f) * s2 - (c2 - 1.0f) * s1;
+    *b1 = (u * s2 - (c2 - 1.0f) * v) / det;
+    *b2 = ((c1 - 1.0f) * v - s1 * u) / det;
+}
+
+static inline float Synthesizer_RunSection(Synthesizer_Section* q, float x) {
+    const float y = q->b0 * x + q->b1 * q->x1 + q->b2 * q->x2 + q->B * q->d1 + q->C * q->d2;
+    q->x2 = q->x1;
+    q->x1 = x;
+    q->d2 = q->d1;
+    q->d1 = y;
+    return y;
+}
+
+static void Synthesizer_ClearSection(Synthesizer_Section* q) {
+    q->x1 = q->x2 = q->d1 = q->d2 = 0.0f;
 }
 
 static void Synthesizer_InitFixedFormants(SynthesizerState* s) {
-    // Hump 2050 Hz wide 1000, low cut 1400 Hz
-    float fs = (float)s->_sampleRate, r = expf(-(float)M_PI * 1000.0f / fs);
-    s->_hissA	    = (int32_t)((1.0f - r * r) * 0.5f * 32768.0f);
-    s->_hissB	    = (int32_t)(2.0f * r * cosf(2.0f * (float)M_PI * 2050.0f / fs) * 32768.0f);
-    s->_hissC	    = (int32_t)(-r * r * 32768.0f);
-    s->_hissCut_q15 = (int32_t)((1.0f - expf(-2.0f * (float)M_PI * 1400.0f / fs)) * 32768.0f);
-    float A, B, C;
+    const float fs = (float)s->_sampleRate;
+    float	A, B, C;
+
+    // Lips, band of noise at 2050 Hz over a weak flat part
+    {
+        const float bw = 1000.0f, hz = 2050.0f, f2 = hz * hz + 0.25f * bw * bw, flat = 10.0f / 64.0f;
+        Synthesizer_MatchResonance(fs, hz, bw, &s->_hissLip.b0, &s->_hissLip.b1, &s->_hissLip.B, &s->_hissLip.C);
+        Synthesizer_FitSection(&s->_hissLip, fs, flat * f2, (1.0f + flat) * bw, flat, f2, bw);
+    }
+    // Teeth, one pole low cut with its level matched at Nyquist
+    {
+        const float hz = 1400.0f, pole = expf(-2.0f * (float)M_PI * hz / fs), x = 2.0f * hz / fs;
+        s->_hissTeeth.B  = pole;
+        s->_hissTeeth.b0 = 0.825f * 0.5f * (1.0f + pole) / sqrtf(1.0f + x * x);
+        s->_hissTeeth.b1 = -s->_hissTeeth.b0;
+    }
 
     Synthesizer_Calc_Matched_Pole_Coefficients(s, &s->_f4b0, &s->_f4b1, &s->_f4B, &s->_f4C, s->_f4cFreq, s->_f4cBW, 50);
     Synthesizer_Calc_Matched_Pole_Coefficients(s, &s->_f5cb0, &s->_f5cb1, &s->_f5cB, &s->_f5cC, s->_f5cFreq, s->_f5cBW, 50);
@@ -572,21 +659,9 @@ static void Synthesizer_InitFixedFormants(SynthesizerState* s) {
     Synthesizer_Calc_Matched_Pole_Coefficients(s, &s->_f7cb0, &s->_f7cb1, &s->_f7cB, &s->_f7cC, s->_f7cFreq, s->_f7cBW, 50);
     Synthesizer_Calc_Matched_Pole_Coefficients(s, &s->_f8cb0, &s->_f8cb1, &s->_f8cB, &s->_f8cC, s->_f8cFreq, s->_f8cBW, 50);
 
-    // No amplitude fade near Nyquist: Calc_Pole_Coefficients clamps such
-    // poles to 0.8*nyq with widened BW (S was fully silent at 8 kHz), and
-    // peak normalization keeps each branch's loudness rate-invariant.
-
-    Synthesizer_Calc_Pole_Coefficients(s, &A, &B, &C, s->_f4pFreq, s->_f4pBW, 50);
-    A *= (Synthesizer_kNoiseGain / 8192.0f) * Synthesizer_NoiseComp(s, s->_f4pFreq, s->_f4pBW, 0.70f);
-    Synthesizer_ToQ15(A, B, C, &s->_f4pA, &s->_f4pB, &s->_f4pC);
-
-    Synthesizer_Calc_Pole_Coefficients(s, &A, &B, &C, s->_f5pFreq, s->_f5pBW, 50);
-    A *= (Synthesizer_kNoiseGain / 8192.0f) * Synthesizer_NoiseComp(s, s->_f5pFreq, s->_f5pBW, 0.95f);
-    Synthesizer_ToQ15(A, B, C, &s->_f5pA, &s->_f5pB, &s->_f5pC);
-
-    Synthesizer_Calc_Pole_Coefficients(s, &A, &B, &C, s->_f6pFreq, s->_f6pBW, 50);
-    A *= (Synthesizer_kNoiseGain / 8192.0f) * Synthesizer_NoiseComp(s, s->_f6pFreq, s->_f6pBW, 2.85f);
-    Synthesizer_ToQ15(A, B, C, &s->_f6pA, &s->_f6pB, &s->_f6pC);
+    Synthesizer_FitBand(s, &s->_bank[2], s->_f4pFreq, s->_f4pBW, 0.70f);
+    Synthesizer_FitBand(s, &s->_bank[3], s->_f5pFreq, s->_f5pBW, 0.95f);
+    Synthesizer_FitBand(s, &s->_bank[4], s->_f6pFreq, s->_f6pBW, 2.85f);
 
     Synthesizer_Calc_Pole_Coefficients(s, &A, &B, &C, s->_nasalPoleFreq, Synthesizer_kNasalBW, 50);
     Synthesizer_ToQ15(A, B, C, &s->_npA, &s->_npB, &s->_npC);
@@ -623,20 +698,11 @@ static void Synthesizer_SetHissPlace(SynthesizerState* s, const Frame* f, int32_
         if(rising) place = Synthesizer_HissPlaceOf(f->NextPhon);
         if(place == 0 && abAmp > 0) place = s->_hissPlace;
     }
-    if(place != s->_hissPlace) s->_hissD1 = s->_hissD2 = s->_hissX1 = s->_hissX2 = 0;
-    s->_hissPlace = place;
-}
-
-// Lips leave a broad low hump over weak flat noise, a tongue at the teeth only loses its lows
-static inline int32_t Synthesizer_ShapeHiss(SynthesizerState* s, int32_t x) {
-    if((s->_hissPlace & kDentalF) != 0) {
-        s->_hissD1 += (int32_t)(((int64_t)s->_hissCut_q15 * (x * 64 - s->_hissD1)) >> 15);
-        return x - (s->_hissD1 >> 6);
+    if(place != s->_hissPlace) {
+        Synthesizer_ClearSection(&s->_hissLip);
+        Synthesizer_ClearSection(&s->_hissTeeth);
     }
-    int32_t in = (int32_t)(((int64_t)s->_hissA * (x - s->_hissX2)) >> 9);
-    s->_hissX2 = s->_hissX1;
-    s->_hissX1 = x;
-    return (Synthesizer_fp_iir(32768, s->_hissB, s->_hissC, in, &s->_hissD1, &s->_hissD2) + x * 10) >> 6;
+    s->_hissPlace = place;
 }
 
 static int32_t Synthesizer_NextNoise(SynthesizerState* s) {
@@ -675,11 +741,6 @@ void Synthesizer_Calc_Pole_Coefficients(const SynthesizerState* s, float* Acoeff
     if(pitch < 256) pitch = 256;
 
     float hz      = (float)Frame_PitchToHz(pitch);
-    float nyquist = s->_internalRate * 0.5f;
-    if(hz >= nyquist * 0.85f) {
-        hz	  = nyquist * 0.80f;
-        bandWidth = (int16_t)MaxI(bandWidth, 2000);
-    }
     float r = expf(-(float)M_PI * bandWidth / s->_internalRate);
     float w = 2.0f * (float)M_PI * hz / s->_internalRate;
     *Ccoeff	= -(r * r);
@@ -687,10 +748,6 @@ void Synthesizer_Calc_Pole_Coefficients(const SynthesizerState* s, float* Acoeff
     *Acoeff	= 1.0f - *Bcoeff - *Ccoeff;
 }
 
-// Matched one-zero resonator (Vicanek 2016, "Matched Second Order Digital
-// Filters", sec 4.1): same impulse-invariant poles as Calc_Pole_Coefficients,
-// but numerator b0+b1*z^-1 fitted so |H| matches the analog resonance
-// prototype H(s)=w0^2/(w0^2+s*w0/Q+s^2) with f0=sqrt(F^2+(BW/2)^2), Q=f0/BW.
 void Synthesizer_Calc_Matched_Pole_Coefficients(const SynthesizerState* s, float* b0, float* b1,
                             float* Bcoeff, float* Ccoeff,
                             int16_t pitch, int16_t bandWidth,
@@ -699,42 +756,7 @@ void Synthesizer_Calc_Matched_Pole_Coefficients(const SynthesizerState* s, float
     if(bandWidth < voiceMinBW) bandWidth = (int16_t)voiceMinBW;
     if(pitch < 256) pitch = 256;
 
-    double hz      = (double)Frame_PitchToHz(pitch);
-    double nyquist = s->_internalRate * 0.5;
-    if(hz >= nyquist * 0.85) {
-        hz	  = nyquist * 0.80;
-        bandWidth = (int16_t)MaxI(bandWidth, 2000);
-    }
-    double bw = bandWidth, fs = s->_internalRate;
-    // Poles: identical values to Calc_Pole_Coefficients (Klatt sign convention).
-    double a1 = -2.0 * exp(-M_PI * bw / fs) * cos(2.0 * M_PI * hz / fs);
-    double a2 = exp(-2.0 * M_PI * bw / fs);
-    *Bcoeff	  = (float)(-a1);
-    *Ccoeff	  = (float)(-a2);
-
-    double f0 = sqrt(hz * hz + 0.25 * bw * bw);
-    double Q  = f0 / bw;
-    double w0 = 2.0 * M_PI * f0 / fs;
-    // Vicanek eq. 26-27, 31-34. Double precision required for the B1 cancellation.
-    double p1 = sin(0.5 * w0);
-    p1 *= p1;
-    double p0 = 1.0 - p1;
-    double A0 = 1.0 + a1 + a2;
-    A0 *= A0;
-    double A1 = 1.0 - a1 + a2;
-    A1 *= A1;
-    double A2  = -4.0 * a2;
-    double R1  = (A0 * p0 + A1 * p1 + A2 * 4.0 * p0 * p1) * Q * Q;
-    double B1  = (R1 - A0 * p0) / p1;
-    double sB0 = 1.0 + a1 + a2;
-    if(B1 <= 0.0) {
-        // Degenerate fit: fall back to the all-pole unity-DC numerator.
-        *b0 = (float)sB0;
-        *b1 = 0.0f;
-        return;
-    }
-    *b0 = (float)(0.5 * (sB0 + sqrt(B1)));
-    *b1 = (float)(sB0 - *b0);
+    Synthesizer_MatchResonance((float)s->_internalRate, (float)Frame_PitchToHz(pitch), bandWidth, b0, b1, Bcoeff, Ccoeff);
 }
 
 void Synthesizer_Calc_Zero_Coefficients(const SynthesizerState* s, float* Acoeff, float* Bcoeff, float* Ccoeff,
@@ -786,11 +808,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     int32_t tFricAmp  = (int32_t)(frame.Af * s->_speechVolume * 4.0f * 256.0f);
     int32_t tAbAmp	  = (int32_t)(frame.AB * s->_speechVolume * 256.0f);
     Synthesizer_SetHissPlace(s, &frame, tAbAmp);
-    int32_t tPAmp2	  = (int32_t)(frame.A2 / 32.0f * 256.0f);
-    int32_t tPAmp3	  = (int32_t)(frame.A3 / 32.0f * 256.0f);
-    int32_t tPAmp4	  = (int32_t)(frame.A4 / 32.0f * 256.0f);
-    int32_t tPAmp5	  = (int32_t)(frame.A5 / 32.0f * 256.0f);
-    int32_t tPAmp6	  = (int32_t)(frame.A6 / 32.0f * 256.0f);
+    const int32_t tPAmp[5]  = {frame.A2 * 8, frame.A3 * 8, frame.A4 * 8, frame.A5 * 8, frame.A6 * 8};
 
     //  Onset reset (voiced/fricated start from silence)
     if(s->_voiceAmp_q8 == 0 && s->_fricAmp_q8 == 0 && (tVoiceAmp > 0 || tFricAmp > 0)) {
@@ -804,6 +822,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         s->_f1X1 = s->_f2X1 = s->_f3X1 = s->_f4X1 = s->_f5cX1 = s->_f6cX1 = s->_f7cX1 = s->_f8cX1 = 0.0f;
         s->_npD1 = s->_npD2 = s->_nzD1 = s->_nzD2 = 0;
         s->_preemphPrev		      = 0;
+        s->_droopPrev		      = 0.0f;
         s->_tiltPrev		      = 0;
 
         float A, B, C;
@@ -813,15 +832,9 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         Synthesizer_Calc_Matched_Pole_Coefficients(s, &s->_f2b0, &s->_f2b1, &B, &C, Synthesizer_AdjFormant(s, (int16_t)(frame.F2 + s->_f2FreqOffset), 2), frame.Bw2, 50);
         s->_f2r	= sqrtf(-C);
         s->_f2cosw = (s->_f2r > 0.0f) ? B / (2.0f * s->_f2r) : 1.0f;
-        s->_f2B	= (int32_t)(2.0f * s->_f2r * s->_f2cosw * 32768.0f);
-        s->_f2C	= -(int32_t)(s->_f2r * s->_f2r * 32768.0f);
-        s->_f2A	= 32768 - s->_f2B - s->_f2C;
         Synthesizer_Calc_Matched_Pole_Coefficients(s, &s->_f3b0, &s->_f3b1, &B, &C, Synthesizer_AdjFormant(s, (int16_t)(frame.F3 + s->_f3FreqOffset), 3), frame.Bw3, 50);
         s->_f3r	= sqrtf(-C);
         s->_f3cosw = (s->_f3r > 0.0f) ? B / (2.0f * s->_f3r) : 1.0f;
-        s->_f3B	= (int32_t)(2.0f * s->_f3r * s->_f3cosw * 32768.0f);
-        s->_f3C	= -(int32_t)(s->_f3r * s->_f3r * 32768.0f);
-        s->_f3A	= 32768 - s->_f3B - s->_f3C;
 
         if(frame.FNZ != s->_nasalPoleFreq) {
             Synthesizer_Calc_Zero_Coefficients(s, &A, &B, &C, frame.FNZ, Synthesizer_kNasalBW);
@@ -839,18 +852,22 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         s->_voiceAmp_q8 = 0;
         s->_fricAmp_q8  = 0;
         s->_abAmp_q8    = 0;
-        s->_pAmp2_q8    = tPAmp2;
-        s->_pAmp3_q8    = tPAmp3;
-        s->_pAmp4_q8    = tPAmp4;
-        s->_pAmp5_q8    = tPAmp5;
-        s->_pAmp6_q8    = tPAmp6;
+        memcpy(s->_pAmp_q8, tPAmp, sizeof(tPAmp));
     }
 
     //  Target (r, cos) and matched numerator for variable cascade formants
+    const int16_t f2Pitch = Synthesizer_AdjFormant(s, (int16_t)(frame.F2 + s->_f2FreqOffset), 2), f3Pitch = Synthesizer_AdjFormant(s, (int16_t)(frame.F3 + s->_f3FreqOffset), 3);
     float f1T_b0, f1T_b1, f1TB, f1TC, f2T_b0, f2T_b1, f2TB, f2TC, f3T_b0, f3T_b1, f3TB, f3TC;
     Synthesizer_Calc_Matched_Pole_Coefficients(s, &f1T_b0, &f1T_b1, &f1TB, &f1TC, Synthesizer_AdjFormant(s, (int16_t)(frame.F1 + s->_f1FreqOffset), 1), frame.Bw1, 50);
-    Synthesizer_Calc_Matched_Pole_Coefficients(s, &f2T_b0, &f2T_b1, &f2TB, &f2TC, Synthesizer_AdjFormant(s, (int16_t)(frame.F2 + s->_f2FreqOffset), 2), frame.Bw2, 50);
-    Synthesizer_Calc_Matched_Pole_Coefficients(s, &f3T_b0, &f3T_b1, &f3TB, &f3TC, Synthesizer_AdjFormant(s, (int16_t)(frame.F3 + s->_f3FreqOffset), 3), frame.Bw3, 50);
+    Synthesizer_Calc_Matched_Pole_Coefficients(s, &f2T_b0, &f2T_b1, &f2TB, &f2TC, f2Pitch, frame.Bw2, 50);
+    Synthesizer_Calc_Matched_Pole_Coefficients(s, &f3T_b0, &f3T_b1, &f3TB, &f3TC, f3Pitch, frame.Bw3, 50);
+    float bankT[2][2], dBank[2][2];
+    Synthesizer_FitMovingBand(s, f2Pitch, frame.Bw2, f2TB, f2TC, &bankT[0][0], &bankT[0][1]);
+    Synthesizer_FitMovingBand(s, f3Pitch, frame.Bw3, f3TB, f3TC, &bankT[1][0], &bankT[1][1]);
+    for(int k = 0; k < 2; ++k) {
+        dBank[k][0] = (bankT[k][0] - s->_bank[k].b1) / s->SampFrameLen;
+        dBank[k][1] = (bankT[k][1] - s->_bank[k].b2) / s->SampFrameLen;
+    }
 
     float f1T_r = sqrtf(-f1TC), f1T_cw = f1T_r > 0.0f ? f1TB / (2.0f * f1T_r) : 1.0f;
     float f2T_r = sqrtf(-f2TC), f2T_cw = f2T_r > 0.0f ? f2TB / (2.0f * f2T_r) : 1.0f;
@@ -884,10 +901,10 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             s->_idHpcRate = s->_sampleRate;
             s->_idTract   = s->TractScale;
             s->_pfRate    = 0;
-            // constant bin spacing and pole density in Hz, so the fit resolves the same detail at any rate
+            // constant bin spacing in Hz, poles thin out slower than the band since few of them fit it too coarsely
             double span = 0.5 * s->_sampleRate / IdentityProfiles_kMaxHz;
             s->_idN	    = MaxI(2, (int)lround((kProfS - 1) * span) + 1);
-            s->_idP	    = MaxI(2, (int)lround(IdentityProfiles_kLpcOrder * span));
+            s->_idP	    = MaxI(2, (int)lround(IdentityProfiles_kLpcOrder * pow(span, 0.7)));
             Synthesizer_Assign(&s->_idTrig, (size_t)(2 * s->_idN));
             Synthesizer_Assign(&s->_idCorr, (size_t)(s->_idN));
             Synthesizer_Assign(&s->_idWarp, (size_t)(s->_idN));
@@ -1011,11 +1028,8 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     int32_t dVoiceAmp = (tVoiceAmp - s->_voiceAmp_q8) / s->SampFrameLen;
     int32_t dFricAmp  = (tFricAmp - s->_fricAmp_q8) / s->SampFrameLen;
     int32_t dAbAmp	  = (tAbAmp - s->_abAmp_q8) / s->SampFrameLen;
-    int32_t dPAmp2	  = (tPAmp2 - s->_pAmp2_q8) / s->SampFrameLen;
-    int32_t dPAmp3	  = (tPAmp3 - s->_pAmp3_q8) / s->SampFrameLen;
-    int32_t dPAmp4	  = (tPAmp4 - s->_pAmp4_q8) / s->SampFrameLen;
-    int32_t dPAmp5	  = (tPAmp5 - s->_pAmp5_q8) / s->SampFrameLen;
-    int32_t dPAmp6	  = (tPAmp6 - s->_pAmp6_q8) / s->SampFrameLen;
+    int32_t dPAmp[5];
+    for(int k = 0; k < 5; ++k) dPAmp[k] = (tPAmp[k] - s->_pAmp_q8[k]) / s->SampFrameLen;
 
     float	df1r = (f1T_r - s->_f1r) / s->SampFrameLen, df1cw = (f1T_cw - s->_f1cosw) / s->SampFrameLen;
     float	df2r = (f2T_r - s->_f2r) / s->SampFrameLen, df2cw = (f2T_cw - s->_f2cosw) / s->SampFrameLen;
@@ -1114,11 +1128,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         s->_voiceAmp_q8 += dVoiceAmp;
         s->_fricAmp_q8 += dFricAmp;
         s->_abAmp_q8 += dAbAmp;
-        s->_pAmp2_q8 += dPAmp2;
-        s->_pAmp3_q8 += dPAmp3;
-        s->_pAmp4_q8 += dPAmp4;
-        s->_pAmp5_q8 += dPAmp5;
-        s->_pAmp6_q8 += dPAmp6;
+        for(int k = 0; k < 5; ++k) s->_pAmp_q8[k] += dPAmp[k];
         // Step F1-F3 in (r, cos) space  poles are always stable by construction.
         s->_f1r += df1r;
         s->_f1cosw += df1cw;
@@ -1133,16 +1143,19 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         s->_f2b1 += df2b1;
         s->_f3b0 += df3b0;
         s->_f3b1 += df3b1;
-        // Derive float B/C for cascade; derive Q15 for F2/F3 parallel bank.
         float f1Bf = 2.0f * s->_f1r * s->_f1cosw, f1Cf = -s->_f1r * s->_f1r;
         float f2Bf = 2.0f * s->_f2r * s->_f2cosw, f2Cf = -s->_f2r * s->_f2r;
         float f3Bf = 2.0f * s->_f3r * s->_f3cosw, f3Cf = -s->_f3r * s->_f3r;
-        s->_f2B = (int32_t)(f2Bf * 32768.0f);
-        s->_f2C = (int32_t)(f2Cf * 32768.0f);
-        s->_f2A = 32768 - s->_f2B - s->_f2C;
-        s->_f3B = (int32_t)(f3Bf * 32768.0f);
-        s->_f3C = (int32_t)(f3Cf * 32768.0f);
-        s->_f3A = 32768 - s->_f3B - s->_f3C;
+        s->_bank[0].B = f2Bf;
+        s->_bank[0].C = f2Cf;
+        s->_bank[1].B = f3Bf;
+        s->_bank[1].C = f3Cf;
+        for(int k = 0; k < 2; ++k) {
+            Synthesizer_Section* q = &s->_bank[k];
+            q->b1 += dBank[k][0];
+            q->b2 += dBank[k][1];
+            q->b0 = 1.0f - q->B - q->C - q->b1 - q->b2;
+        }
         s->_nzA += dNzA;
         s->_nzB += dNzB;
         s->_nzC += dNzC;
@@ -1204,9 +1217,8 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
 
         float	cascadeInF = 0.0f, cascadeOutF = 0.0f;
         int32_t cascadeOut = 0;
-        int32_t sampAB = 0, samp2 = 0, samp3 = 0, samp4 = 0, samp5 = 0, samp6 = 0;
 
-        bool active = voiceAmpTrem_q8 > 0 || s->_fricAmp_q8 > 0 || s->_abAmp_q8 > 0 || s->_pAmp2_q8 > 0 || s->_pAmp3_q8 > 0 || s->_pAmp4_q8 > 0 || s->_pAmp5_q8 > 0 || s->_pAmp6_q8 > 0;
+        bool active = voiceAmpTrem_q8 > 0 || s->_fricAmp_q8 > 0 || s->_abAmp_q8 > 0 || s->_pAmp_q8[0] > 0 || s->_pAmp_q8[1] > 0 || s->_pAmp_q8[2] > 0 || s->_pAmp_q8[3] > 0 || s->_pAmp_q8[4] > 0;
         // _asp_q15 excluded: aspGain is already gated by voiceAmpTrem_q8
 
         if(active) {
@@ -1379,23 +1391,17 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
                         // Piriform fossae, one antiresonance per side at c/4D (Dang & Honda 1997), broad pole keeps DC gain at 1
                         if(s->_pfRate != s->_sampleRate) {
                             s->_pfRate = s->_sampleRate;
-                            const float zbw = 450.0f;
+                            const float zbw = 450.0f, pbw = 1200.0f;
                             const float depth[2] = {1.8f, 2.0f};
                             for(int k = 0; k < 2; ++k) {
-                                float fz = 35000.0f * s->TractScale / (4.0f * depth[k]), w = 2.0f * (float)M_PI * fz / s->_sampleRate;
-                                float rz = expf(-(float)M_PI * zbw / s->_sampleRate), rp = expf(-(float)M_PI * 1200.0f / s->_sampleRate);
-                                s->_pfC[k][0] = -2.0f * rz * cosf(w); s->_pfC[k][1] = rz * rz;
-                                s->_pfC[k][2] = -2.0f * rp * cosf(w); s->_pfC[k][3] = rp * rp;
-                                s->_pfG[k] = (1.0f + s->_pfC[k][2] + s->_pfC[k][3]) / (1.0f + s->_pfC[k][0] + s->_pfC[k][1]);
-                                s->_pfS[k][0] = s->_pfS[k][1] = 0.0f;
+                                Synthesizer_Section* q = &s->_pf[k];
+                                const float fz = 35000.0f * s->TractScale / (4.0f * depth[k]), zero = fz * fz + 0.25f * zbw * zbw, pole = fz * fz + 0.25f * pbw * pbw;
+                                Synthesizer_MatchResonance(s->_sampleRate, fz, pbw, &q->b0, &q->b1, &q->B, &q->C);
+                                Synthesizer_FitSection(q, s->_sampleRate, pole, zbw * pole / zero, pole / zero, pole, pbw);
+                                Synthesizer_ClearSection(q);
                             }
                         }
-                        for(int k = 0; k < 2; ++k) {
-                            float x = cascadeOutF * s->_pfG[k], y = x + s->_pfS[k][0];
-                            s->_pfS[k][0] = s->_pfC[k][0] * x - s->_pfC[k][2] * y + s->_pfS[k][1];
-                            s->_pfS[k][1] = s->_pfC[k][1] * x - s->_pfC[k][3] * y;
-                            cascadeOutF = y;
-                        }
+                        for(int k = 0; k < 2; ++k) cascadeOutF = Synthesizer_RunSection(&s->_pf[k], cascadeOutF);
                     }
                 }
             }
@@ -1407,45 +1413,26 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             int32_t pink	      = Synthesizer_NextPinkNoise_q15(s);
             int32_t parallelNoise = (int32_t)(((int64_t)pink * s->_noiseGain_q0) >> 15);
 
-            // Parallel bank amplitudes.
-            // Target: A_float * pAmp_float * noise  (Q0 result)
-            // A_q15 * pAmp_q8 * noise >> 23  =  (A_float*32768) * (pAmp_float*256) * noise / (32768*256)
-            //                                 =  A_float * pAmp_float * noise
-            // Using >> 23 (not >>8 then /4096) preserves precision for small amplitudes.
-            // _abAmp is frame.AB * speechVolume / 4096: >>20 = >>8(Q8) + >>12(4096)
+            // Bypass first, then the bank with alternating signs, _abAmp is frame.AB * speechVolume / 4096 in Q8
+            float hiss = 0.0f;
             if(s->_abAmp_q8 > 0) {
-                sampAB = (int32_t)(((int64_t)parallelNoise * s->_abAmp_q8) >> 20);
-                if(s->_hissPlace != 0) sampAB = Synthesizer_ShapeHiss(s, sampAB);
+                hiss = (float)parallelNoise * s->_abAmp_q8 * (1.0f / 1048576.0f);
+                // Lips leave a broad low hump over weak flat noise, a tongue at the teeth only loses its lows
+                if(s->_hissPlace != 0) hiss = Synthesizer_RunSection((s->_hissPlace & kDentalF) != 0 ? &s->_hissTeeth : &s->_hissLip, hiss);
             }
+            static const float sign[5] = {-1.0f, -1.0f, 1.0f, -1.0f, 1.0f};
+            for(int k = 0; k < 5; ++k)
+                if(s->_pAmp_q8[k] > 0) hiss += sign[k] * Synthesizer_RunSection(&s->_bank[k], (float)parallelNoise * s->_pAmp_q8[k] * (1.0f / 256.0f));
 
-            if(s->_pAmp2_q8 > 0) {
-                int32_t in2 = (int32_t)(((int64_t)s->_f2A * s->_pAmp2_q8 * parallelNoise) >> 23);
-                samp2	    = Synthesizer_fp_iir(32768, s->_f2B, s->_f2C, in2, &s->_f2pD1, &s->_f2pD2);
-            }
-            if(s->_pAmp3_q8 > 0) {
-                int32_t in3 = (int32_t)(((int64_t)s->_f3A * s->_pAmp3_q8 * parallelNoise) >> 23);
-                samp3	    = Synthesizer_fp_iir(32768, s->_f3B, s->_f3C, in3, &s->_f3pD1, &s->_f3pD2);
-            }
-            if(s->_pAmp4_q8 > 0) {
-                int32_t in4 = (int32_t)(((int64_t)s->_f4pA * s->_pAmp4_q8 * parallelNoise) >> 23);
-                samp4	    = Synthesizer_fp_iir(32768, s->_f4pB, s->_f4pC, in4, &s->_f4pD1, &s->_f4pD2);
-            }
-            if(s->_pAmp5_q8 > 0) {
-                int32_t in5 = (int32_t)(((int64_t)s->_f5pA * s->_pAmp5_q8 * parallelNoise) >> 23);
-                samp5	    = Synthesizer_fp_iir(32768, s->_f5pB, s->_f5pC, in5, &s->_f5pD1, &s->_f5pD2);
-            }
-            if(s->_pAmp6_q8 > 0) {
-                int32_t in6 = (int32_t)(((int64_t)s->_f6pA * s->_pAmp6_q8 * parallelNoise) >> 23);
-                samp6	    = Synthesizer_fp_iir(32768, s->_f6pB, s->_f6pC, in6, &s->_f6pD1, &s->_f6pD2);
-            }
-
-            int32_t sample = cascadeOut + ((sampAB - samp3 + samp4 - samp5 + samp6 - samp2) * 64);
+            int32_t sample = cascadeOut + (int32_t)(hiss * 64.0f);
 
             // Pre-emphasis: y = x - a*x[n-1], a in Q15 (rate-compensated, see ctor)
             if(s->_hfEmph) {
                 int32_t pe   = sample - (int32_t)(((int64_t)s->_preemphA_q15 * s->_preemphPrev) >> 15);
                 s->_preemphPrev = sample;
                 sample	     = (int32_t)(((int64_t)pe * s->_preemphScale_q12) >> 12);
+                s->_droopPrev = (1.0f + s->_droopPole) * sample - s->_droopPole * s->_droopPrev;
+                sample	     = (int32_t)s->_droopPrev;
             }
 
             // Output gain on Q6 sample: product is Q21, rounded >>19 lands at
@@ -1462,11 +1449,12 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
         } else {
             s->_glotPhase	       = 0;
             s->_preemphPrev	       = 0;
+            s->_droopPrev	       = 0.0f;
             // sound left in the filters would click when speech restarts
             if(identity) {
                 for(int i = 0; i <= s->_idP; ++i) s->_lpcSt[i] = 0.0f;
                 memset(s->_lowZ, 0, sizeof(s->_lowZ));
-                memset(s->_pfS, 0, sizeof(s->_pfS));
+                for(int k = 0; k < 2; ++k) Synthesizer_ClearSection(&s->_pf[k]);
                 s->_npD1 = s->_npD2 = s->_nzD1 = s->_nzD2 = 0.0f;
             }
             outputBuffer[offset++] = 0;
@@ -1479,11 +1467,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     s->_voiceAmp_q8   = tVoiceAmp;
     s->_fricAmp_q8    = tFricAmp;
     s->_abAmp_q8      = tAbAmp;
-    s->_pAmp2_q8      = tPAmp2;
-    s->_pAmp3_q8      = tPAmp3;
-    s->_pAmp4_q8      = tPAmp4;
-    s->_pAmp5_q8      = tPAmp5;
-    s->_pAmp6_q8      = tPAmp6;
+    memcpy(s->_pAmp_q8, tPAmp, sizeof(tPAmp));
     s->_vibDepth_q8   = tVibDepth;
     s->_vibRate_q8    = tVibRate;
     s->_tremDepth_q15 = tTremDepth;
@@ -1507,13 +1491,10 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     s->_nzB	       = nzTB_q;
     s->_nzC	       = nzTC_q;
     s->_nasalNorm_q15 = tNasalNorm_q15;
-    // Keep F2/F3 Q15 in sync with snapped r/cos.
-    s->_f2B = (int32_t)(2.0f * s->_f2r * s->_f2cosw * 32768.0f);
-    s->_f2C = -(int32_t)(s->_f2r * s->_f2r * 32768.0f);
-    s->_f2A = 32768 - s->_f2B - s->_f2C;
-    s->_f3B = (int32_t)(2.0f * s->_f3r * s->_f3cosw * 32768.0f);
-    s->_f3C = -(int32_t)(s->_f3r * s->_f3r * 32768.0f);
-    s->_f3A = 32768 - s->_f3B - s->_f3C;
+    for(int k = 0; k < 2; ++k) {
+        s->_bank[k].b1 = bankT[k][0];
+        s->_bank[k].b2 = bankT[k][1];
+    }
 }
 
 void Synthesizer_Free(SynthesizerState* s) {

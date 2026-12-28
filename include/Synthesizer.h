@@ -51,6 +51,12 @@ typedef struct Synthesizer_BreathBand {
 	float b0, b2, a1, a2, z1, z2, gain;
 } Synthesizer_BreathBand;
 
+// Two poles under a three tap numerator, with its delays
+typedef struct Synthesizer_Section {
+	float b0, b1, b2, B, C;
+	float x1, x2, d1, d2;
+} Synthesizer_Section;
+
 typedef struct SynthesizerState {
 	int32_t SampFrameLen;  // samples in the frame being rendered (the speed split may shorten or lengthen it)
 	int32_t BaseFrameLen;  // samples in a planned 5 ms frame
@@ -76,11 +82,8 @@ typedef struct SynthesizerState {
 
 	//  IIR coefficients: Q15 (float * 32768)
 	// Variable formants (F1-F3, NZ): interpolated per-sample inside SynthesizeFrame.
-	// Fixed formants (F4, F5c, parallel bank, NP, SG): set at SetVoice time.
+	// Fixed formants (F4, F5c, NP, SG): set at SetVoice time.
 	// F1 cascade: tracked in (r, cos) float space  Q15 not stored.
-	// F2/F3: Q15 kept for parallel bank; r/cos used for cascade interpolation.
-	int32_t _f2A, _f2B, _f2C;
-	int32_t _f3A, _f3B, _f3C;
 	// Cascade F1-F3 physical interpolation state: pole radius and cos().
 	// Interpolating in (r, cos) space guarantees B=2rcos and C=-r are always
 	// consistent, so the pole z=re^(i) is always inside the unit circle for r<1.
@@ -88,7 +91,7 @@ typedef struct SynthesizerState {
 	float _f2r, _f2cosw;
 	float _f3r, _f3cosw;
 	// Cascade matched one-zero numerators (Vicanek 2016), interpolated per-sample
-	// for F1-F3; poles stay the classic Klatt impulse-invariant pair.
+	// for F1-F3.
 	float _f1b0, _f1b1, _f2b0, _f2b1, _f3b0, _f3b1;
 	// Cascade F4/F5: float matched coefficients, fixed at SetVoice.
 	float _f4b0, _f4b1, _f4B, _f4C;
@@ -98,9 +101,6 @@ typedef struct SynthesizerState {
 	// design got free from near-Nyquist phantom poles (Rabiner 1968 values).
 	float	_f7cb0, _f7cb1, _f7cB, _f7cC;
 	float	_f8cb0, _f8cb1, _f8cB, _f8cC;
-	int32_t _f4pA, _f4pB, _f4pC;
-	int32_t _f5pA, _f5pB, _f5pC;
-	int32_t _f6pA, _f6pB, _f6pC;
 	int32_t _nzA, _nzB, _nzC;
 	int32_t _npA, _npB, _npC;
 	int32_t _sgA, _sgB, _sgC;
@@ -120,7 +120,7 @@ typedef struct SynthesizerState {
 	float*	_lpcSt;
 	float*	_lpcDk;
 	float	_lpcG;
-	float	_pfC[2][4], _pfG[2], _pfS[2][2]; // piriform zero and pole coefficients, gains, states
+	Synthesizer_Section _pf[2]; // piriform notches
 	int32_t _pfRate;
 	float	_idTract; // tract scale the cached identity filters were built for
 	float	_lpcDg;
@@ -153,15 +153,12 @@ typedef struct SynthesizerState {
 	float _nzD1, _nzD2;
 	float _npD1, _npD2;
 	float _sgD1, _sgD2;
-	//  Parallel-bank IIR delay taps: Q0 (integer)
-	int32_t _f2pD1, _f2pD2;
-	int32_t _f3pD1, _f3pD2;
-	int32_t _f4pD1, _f4pD2;
-	int32_t _f5pD1, _f5pD2;
-	int32_t _f6pD1, _f6pD2;
+	// Parallel bank A2-A6, the first two follow F2 and F3
+	Synthesizer_Section _bank[5];
 	int32_t _preemphPrev;	   // pre-emphasis one-sample delay, Q0
 	int32_t _preemphA_q15;	   // pre-emphasis zero, rate-compensated at construction
 	int32_t _preemphScale_q12; // grows with fs in Q12, flattens differentiator gain across rates
+	float	_droopPole, _droopPrev; // undoes the differentiator's rolloff near Nyquist
 	float	_tiltPrev;	   // spectral tilt one-sample delay (float, matches float variant)
 
 	Synthesizer_BreathBand _breathBank[5];
@@ -177,9 +174,8 @@ typedef struct SynthesizerState {
 	// Lip and teeth hiss
 	uint32_t _hissPlace;
 	int32_t _hissAmp;
-	int32_t _hissA, _hissB, _hissC, _hissCut_q15;
-	int32_t _hissD1, _hissD2, _hissX1, _hissX2;
-	int32_t _pAmp2_q8, _pAmp3_q8, _pAmp4_q8, _pAmp5_q8, _pAmp6_q8;
+	Synthesizer_Section _hissLip, _hissTeeth;
+	int32_t _pAmp_q8[5];
 
 	//  Nasal normalisation: Q15
 	int32_t _nasalNorm_q15;
