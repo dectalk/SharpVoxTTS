@@ -237,7 +237,7 @@ static void Synthesizer_AddTone(SynthesizerState* s, const IdentityProfiles_Pred
     low /= MaxI(1, numLow);
 
     float want[kPoints] = {0.0f}, usual[kPoints] = {0.0f};
-    for(int i = 0; i < IdentityProfiles_kNumToneKeys; ++i) {
+    for(int i = 0; i < IdentityProfiles_kNumShapeKeys; ++i) {
         const int   f = i - IdentityProfiles_kNumFeatures;
         const float x = f < 0 ? keys[kPerMark * i] : f < 6 ? keys[kFormants + f] : 1.0f;
         for(int k = 0; k < kPoints; ++k) {

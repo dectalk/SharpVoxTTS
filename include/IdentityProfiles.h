@@ -18,9 +18,8 @@ enum {
 	IdentityProfiles_kSolveBins   = (IdentityProfiles_kNumBins - 1) / IdentityProfiles_kSolveStep + 1,
 	IdentityProfiles_kNumKeys     = 88,
 	IdentityProfiles_kNumCepstra  = 41,
-	IdentityProfiles_kNumShifts   = 34,
 	IdentityProfiles_kNumTonePoints = 8,
-	IdentityProfiles_kNumToneKeys   = IdentityProfiles_kNumFeatures + 7 // features, formant terms, bias
+	IdentityProfiles_kNumShapeKeys  = IdentityProfiles_kNumFeatures + 7 // features, formant terms, bias
 };
 
 #ifdef __cplusplus
@@ -45,11 +44,11 @@ extern "C" {
 typedef struct IdentityProfiles_Predictor {
 	int8_t Weights[IdentityProfiles_kNumKeys][IdentityProfiles_kNumCepstra];
 	float  Step[IdentityProfiles_kNumCepstra];
-	int8_t FormantShift[IdentityProfiles_kNumShifts][3]; // per phoneme ID, 1/256 octave
+	int8_t FormantShift[IdentityProfiles_kNumShapeKeys][3]; // octaves
 	// Upper tone at kToneHz, dB re 200 to 1000 Hz
-	int8_t Tone[IdentityProfiles_kNumToneKeys][IdentityProfiles_kNumTonePoints];  // boost
-	int8_t Usual[IdentityProfiles_kNumToneKeys][IdentityProfiles_kNumTonePoints]; // average level without boost
-	float  ToneStep, UsualStep;
+	int8_t Tone[IdentityProfiles_kNumShapeKeys][IdentityProfiles_kNumTonePoints];  // boost
+	int8_t Usual[IdentityProfiles_kNumShapeKeys][IdentityProfiles_kNumTonePoints]; // average level without boost
+	float  ToneStep, UsualStep, ShiftStep;
 } IdentityProfiles_Predictor;
 
 // Feature bits per phoneme ID, in order front back high low round rhotic lateral nasal glide stop fricative voiced vowel

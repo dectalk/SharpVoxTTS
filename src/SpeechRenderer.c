@@ -555,6 +555,29 @@ static void SpeechRenderer_InterpolateControls(SpeechRendererState* s) {
     }
 }
 
+// Octaves to move F1 to F3 of open voiced sounds, none for nasals, stops and fricatives
+static void SpeechRenderer_FormantShift(const SpeechRendererState* s, const IdentityProfiles_Predictor* pred, float octaves[3]) {
+    enum { kNasal = 0x80, kStop = 0x200, kFricative = 0x400, kVoiced = 0x800 };
+    static const float kCentre[3] = {4.32f, 5.9f, 6.64f}, kLow[3] = {-0.85f, -1.1f, -0.7f}, kHigh[3] = {0.6f, 0.5f, 0.25f}; // trained range
+    static const float kMaxOctaves = 0.4f;
+    octaves[0] = octaves[1] = octaves[2] = 0.0f;
+    if(s->_curPhon < 0 || s->_curPhon >= IdentityProfiles_kNumPhonFeatures) return;
+    const uint16_t bits = IdentityProfiles_kPhonFeatures[s->_curPhon];
+    if((bits & (kNasal | kStop | kFricative | kVoiced)) != kVoiced) return;
+
+    float keys[IdentityProfiles_kNumShapeKeys];
+    float* formant = keys + IdentityProfiles_kNumFeatures;
+    for(int i = 0; i < IdentityProfiles_kNumFeatures; ++i) keys[i] = (float)((bits >> i) & 1);
+    for(int i = 0; i < 3; ++i) formant[i] = fmaxf(kLow[i], fminf(kHigh[i], Frame_HzToPitch(s->_controlData[SpeechRenderer_kF1 + i]) / 256.0f - kCentre[i]));
+    formant[3] = formant[0] * formant[0];
+    formant[4] = formant[1] * formant[1];
+    formant[5] = formant[0] * formant[1];
+    formant[6] = 1.0f;
+    for(int k = 0; k < IdentityProfiles_kNumShapeKeys; ++k)
+        for(int i = 0; i < 3; ++i) octaves[i] += keys[k] * pred->ShiftStep * pred->FormantShift[k][i];
+    for(int i = 0; i < 3; ++i) octaves[i] = fmaxf(-kMaxOctaves, fminf(kMaxOctaves, octaves[i]));
+}
+
 // Assembles one output Frame from the current control block values and Klattsch state.
 //
 // Formant frequencies are scaled by TractScale to shift the resonator pattern for
@@ -581,10 +604,11 @@ static Frame SpeechRenderer_SaveFrame(SpeechRendererState* s, int16_t f0) {
     float shift[3] = {1.0f, 1.0f, 1.0f};
     const IdentityProfiles_Predictor* pred = IdentityProfiles_GetPredictor(s->_voice.IdentityProfile);
     if(pred) {
-        const bool known = s->_curPhon >= 0 && s->_curPhon < IdentityProfiles_kNumShifts;
+        float octaves[3];
+        SpeechRenderer_FormantShift(s, pred, octaves);
         for(int i = 0; i < 3; ++i) {
             // eases over about 15 ms
-            s->_formantShift[i] += 0.28f * ((known ? pred->FormantShift[s->_curPhon][i] / 256.0f : 0.0f) - s->_formantShift[i]);
+            s->_formantShift[i] += 0.28f * (octaves[i] - s->_formantShift[i]);
             shift[i] = exp2f(s->_formantShift[i]);
         }
     }
