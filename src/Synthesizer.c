@@ -1,5 +1,7 @@
 #include "../include/Synthesizer.h"
 #include "../include/stb_ds.h"
+#include "../include/PhonemeDefs.h"
+#include "../include/Tables.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -531,6 +533,8 @@ void Synthesizer_Init(SynthesizerState* s, int32_t sampleRate) {
     memset(s->_breathBank, 0, sizeof(s->_breathBank));
 
     s->_voiceAmp_q8 = s->_fricAmp_q8 = s->_abAmp_q8 = 0;
+    s->_hissPlace = 0;
+    s->_hissAmp = s->_hissD1 = s->_hissD2 = s->_hissX1 = s->_hissX2 = 0;
     s->_pAmp2_q8 = s->_pAmp3_q8 = s->_pAmp4_q8 = s->_pAmp5_q8 = s->_pAmp6_q8 = 0;
     s->_nasalNorm_q15						  = 32768;
 
@@ -651,6 +655,12 @@ static float Synthesizer_ResonatorNoiseGain(float hz, float bw, float fs) {
 }
 
 static void Synthesizer_InitFixedFormants(SynthesizerState* s) {
+    // Hump 2050 Hz wide 1000, low cut 1400 Hz
+    float fs = (float)s->_sampleRate, r = expf(-(float)M_PI * 1000.0f / fs);
+    s->_hissA	    = (int32_t)((1.0f - r * r) * 0.5f * 32768.0f);
+    s->_hissB	    = (int32_t)(2.0f * r * cosf(2.0f * (float)M_PI * 2050.0f / fs) * 32768.0f);
+    s->_hissC	    = (int32_t)(-r * r * 32768.0f);
+    s->_hissCut_q15 = (int32_t)((1.0f - expf(-2.0f * (float)M_PI * 1400.0f / fs)) * 32768.0f);
     float A, B, C;
 
     Synthesizer_Calc_Matched_Pole_Coefficients(s, &s->_f4b0, &s->_f4b1, &s->_f4B, &s->_f4C, s->_f4cFreq, s->_f4cBW, 50);
@@ -694,6 +704,36 @@ static int16_t Synthesizer_AdjFormant(const SynthesizerState* s, int16_t pitch, 
     hz = MaxI(hz, (int32_t)50);
     hz = MinI(hz, (int32_t)8000);
     return Frame_HzToPitch((int16_t)hz);
+}
+
+static uint32_t Synthesizer_HissPlaceOf(int32_t phon) {
+    uint32_t f = Tables_GetFeatureFlags(phon);
+    return (f & kFric) != 0 && (f & kVoicedF) == 0 ? f & (kLabialF | kDentalF) : 0;
+}
+
+// Bypass noise fades reach into the neighbours, so the place holds through both of them
+static void Synthesizer_SetHissPlace(SynthesizerState* s, const Frame* f, int32_t abAmp) {
+    uint32_t place = Synthesizer_HissPlaceOf(f->Phon);
+    bool rising    = abAmp > s->_hissAmp;
+    s->_hissAmp    = abAmp;
+    if(place == 0 && (Tables_GetFeatureFlags(f->Phon) & (kFric | kPlosiveF | kAffricateF)) == 0) {
+        if(rising) place = Synthesizer_HissPlaceOf(f->NextPhon);
+        if(place == 0 && abAmp > 0) place = s->_hissPlace;
+    }
+    if(place != s->_hissPlace) s->_hissD1 = s->_hissD2 = s->_hissX1 = s->_hissX2 = 0;
+    s->_hissPlace = place;
+}
+
+// Lips leave a broad low hump over weak flat noise, a tongue at the teeth only loses its lows
+static inline int32_t Synthesizer_ShapeHiss(SynthesizerState* s, int32_t x) {
+    if((s->_hissPlace & kDentalF) != 0) {
+        s->_hissD1 += (int32_t)(((int64_t)s->_hissCut_q15 * (x * 64 - s->_hissD1)) >> 15);
+        return x - (s->_hissD1 >> 6);
+    }
+    int32_t in = (int32_t)(((int64_t)s->_hissA * (x - s->_hissX2)) >> 9);
+    s->_hissX2 = s->_hissX1;
+    s->_hissX1 = x;
+    return (Synthesizer_fp_iir(32768, s->_hissB, s->_hissC, in, &s->_hissD1, &s->_hissD2) + x * 10) >> 6;
 }
 
 static int32_t Synthesizer_NextNoise(SynthesizerState* s) {
@@ -842,6 +882,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
     int32_t tVoiceAmp = (int32_t)(frame.Av * s->_speechVolume * 256.0f * powf(levelExcess, 1.45f));
     int32_t tFricAmp  = (int32_t)(frame.Af * s->_speechVolume * 4.0f * 256.0f);
     int32_t tAbAmp	  = (int32_t)(frame.AB * s->_speechVolume * 256.0f);
+    Synthesizer_SetHissPlace(s, &frame, tAbAmp);
     int32_t tPAmp2	  = (int32_t)(frame.A2 / 32.0f * 256.0f);
     int32_t tPAmp3	  = (int32_t)(frame.A3 / 32.0f * 256.0f);
     int32_t tPAmp4	  = (int32_t)(frame.A4 / 32.0f * 256.0f);
@@ -1470,9 +1511,11 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             // A_q15 * pAmp_q8 * noise >> 23  =  (A_float*32768) * (pAmp_float*256) * noise / (32768*256)
             //                                 =  A_float * pAmp_float * noise
             // Using >> 23 (not >>8 then /4096) preserves precision for small amplitudes.
-            if(s->_abAmp_q8 > 0)
-                sampAB = (int32_t)(((int64_t)parallelNoise * s->_abAmp_q8) >> 20);
             // _abAmp is frame.AB * speechVolume / 4096: >>20 = >>8(Q8) + >>12(4096)
+            if(s->_abAmp_q8 > 0) {
+                sampAB = (int32_t)(((int64_t)parallelNoise * s->_abAmp_q8) >> 20);
+                if(s->_hissPlace != 0) sampAB = Synthesizer_ShapeHiss(s, sampAB);
+            }
 
             if(s->_pAmp2_q8 > 0) {
                 int32_t in2 = (int32_t)(((int64_t)s->_f2A * s->_pAmp2_q8 * parallelNoise) >> 23);

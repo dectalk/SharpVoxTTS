@@ -173,6 +173,12 @@ typedef struct SynthesizerState {
 	int32_t _voiceAmp_q8;
 	int32_t _fricAmp_q8;
 	int32_t _abAmp_q8;
+
+	// Lip and teeth hiss
+	uint32_t _hissPlace;
+	int32_t _hissAmp;
+	int32_t _hissA, _hissB, _hissC, _hissCut_q15;
+	int32_t _hissD1, _hissD2, _hissX1, _hissX2;
 	int32_t _pAmp2_q8, _pAmp3_q8, _pAmp4_q8, _pAmp5_q8, _pAmp6_q8;
 
 	//  Nasal normalisation: Q15
