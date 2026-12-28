@@ -559,7 +559,7 @@ static void SpeechRenderer_InterpolateControls(SpeechRendererState* s) {
 static void SpeechRenderer_FormantShift(const SpeechRendererState* s, const IdentityProfiles_Predictor* pred, float octaves[3]) {
     enum { kNasal = 0x80, kStop = 0x200, kFricative = 0x400, kVoiced = 0x800 };
     static const float kCentre[3] = {4.32f, 5.9f, 6.64f}, kLow[3] = {-0.85f, -1.1f, -0.7f}, kHigh[3] = {0.6f, 0.5f, 0.25f}; // trained range
-    static const float kMaxOctaves = 0.4f;
+    static const float kMaxOctaves = 0.1375f; // 10%, more flattens diphthongs
     octaves[0] = octaves[1] = octaves[2] = 0.0f;
     if(s->_curPhon < 0 || s->_curPhon >= IdentityProfiles_kNumPhonFeatures) return;
     const uint16_t bits = IdentityProfiles_kPhonFeatures[s->_curPhon];
