@@ -397,23 +397,7 @@ static inline float Synthesizer_PolyBlep(float t, float dt) {
     return 0.0f;
 }
 
-// integral of polyBLEP, for slope kinks
-static inline float Synthesizer_PolyBlamp(float t, float dt) {
-    if(t < dt) {
-        float q = t / dt;
-        float o = 1.0f - q;
-        return (dt / 3.0f) * o * o * o;
-    }
-    if(t > 1.0f - dt) {
-        float q = (t - 1.0f) / dt;
-        float o = 1.0f + q;
-        return (dt / 3.0f) * o * o * o;
-    }
-    return 0.0f;
-}
-
-// KLGLOTT pulse + polyBLEP/polyBLAMP corrections for its closure step and slope kinks
-// kills low sample rate foldback
+// KLGLOTT pulse, polyBLEP on the closure step kills low sample rate foldback
 // k scales the closing share of the open phase, w is the step weight
 static inline float Synthesizer_GlotPulseBL(int32_t phi, int32_t ne, int32_t phaseInc, float k, float w) {
     float s  = 0.0f;
@@ -425,9 +409,7 @@ static inline float Synthesizer_GlotPulseBL(int32_t phi, int32_t ne, int32_t pha
     float dt = (float)phaseInc * (1.0f / 16777216.0f);
     if(dt > 0.0f && dt < 1.0f) {
         float tCl   = (float)((phi - ne) & 0xFFFFFF) * (1.0f / 16777216.0f);
-        float tOn   = (float)(phi & 0xFFFFFF) * (1.0f / 16777216.0f);
-        float invOq = 16777216.0f / (float)ne;
-        s += (w / 12.0f) * Synthesizer_PolyBlep(tCl, dt) + (1.0f - w / 3.0f) * (invOq / k) * Synthesizer_PolyBlamp(tCl, dt) - (w / 3.0f) * (16777216.0f * (2.0f / 3.0f) / to) * Synthesizer_PolyBlamp(tOn, dt);
+        s += (w / 12.0f) * Synthesizer_PolyBlep(tCl, dt);
     }
     return s;
 }
