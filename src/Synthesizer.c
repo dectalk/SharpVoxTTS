@@ -173,9 +173,8 @@ static void Synthesizer_PredictorKeys(const Frame* f, const float formant[3], fl
 }
 
 // Adds the predicted correction to corrDb and keeps it per bin in nepers of power
-static void Synthesizer_AddPrediction(SynthesizerState* s, const IdentityProfiles_Predictor* pred, const Frame* f, const float formant[3], float* corrDb) {
-    float keys[IdentityProfiles_kNumKeys], cep[IdentityProfiles_kNumCepstra] = {0.0f};
-    Synthesizer_PredictorKeys(f, formant, keys);
+static void Synthesizer_AddPrediction(SynthesizerState* s, const IdentityProfiles_Predictor* pred, const float* keys, float* corrDb) {
+    float cep[IdentityProfiles_kNumCepstra] = {0.0f};
     for(int i = 0; i < IdentityProfiles_kNumKeys; ++i)
         for(int k = 0; k < IdentityProfiles_kNumCepstra; ++k) cep[k] += keys[i] * pred->Weights[i][k];
     for(int k = 0; k < IdentityProfiles_kNumCepstra; ++k) cep[k] *= pred->Step[k];
@@ -196,6 +195,76 @@ static void Synthesizer_AddPrediction(SynthesizerState* s, const IdentityProfile
             s->_idAdd[j + i] = cep[0] + 0.5f * c[i] * b1[i] - b2[i];
             corrDb[j + i] += 4.343f * s->_idAdd[j + i];
         }
+    }
+}
+
+// Voicing rises before a voiced fricative ends, fricative tone on it chirps
+static void Synthesizer_TonePastFricative(Frame* f) {
+    enum { kFricative = 0x400, kVoiced = 0x800, kStop = 0x200, kLeadFrames = 4 };
+    if(f->Phon < 0 || f->Phon >= IdentityProfiles_kNumPhonFeatures || f->NextPhon < 0 || f->NextPhon >= IdentityProfiles_kNumPhonFeatures) return;
+    const uint16_t cur = IdentityProfiles_kPhonFeatures[f->Phon], next = IdentityProfiles_kPhonFeatures[f->NextPhon];
+    if(f->FramesLeft >= kLeadFrames || (cur & (kFricative | kVoiced)) != (kFricative | kVoiced) || (next & (kFricative | kVoiced | kStop)) != kVoiced) return;
+    f->PrevPhon   = f->Phon;
+    f->Phon	      = f->NextPhon;
+    f->StressBits = (uint8_t)((f->StressBits & 4) | (f->StressBits & 1) << 1 | f->StressBits >> 2);
+    f->FramesDone = 0;
+    f->FramesLeft = 20; // next length unknown
+}
+
+// Boost shrinks as level passes usual and stays within kCeilingDb of target
+static void Synthesizer_AddTone(SynthesizerState* s, const IdentityProfiles_Predictor* pred, const float* keys, const Synthesizer_LpcPower* sec, float* corrDb) {
+    enum { kPoints = IdentityProfiles_kNumTonePoints, kPerMark = 5, kStop = 9, kFricative = 10, kFormants = 70 };
+    static const float kHalfBandHz = 250.0f, kCeilingDb = 4.0f, kMaxDb = 9.0f;
+    const int16_t*	   hz	 = IdentityProfiles_kToneHz;
+    const float	   binHz = 0.5f * s->_sampleRate / (s->_idN - 1);
+    float*		   env	 = s->_idPower; // free until the solve fills it
+    float		   low	 = 0.0f;
+    int		   numLow = 0;
+    const int	   last	 = MinI((int)((hz[kPoints - 1] + kHalfBandHz) / binHz), s->_idN - 1);
+    for(int j = (int)(200.0f / binHz); j <= last; ++j) {
+        const float x = s->_idTrig[s->_idN + j];
+        float	    num = s->_idFixPower[j], den = 1.0f;
+        for(int q = 0; q < 3; ++q) {
+            num *= Synthesizer_PowerNum(&sec[q], x);
+            den *= Synthesizer_PowerDen(&sec[q], x);
+        }
+        env[j] = 10.0f * log10f(fmaxf(num / den, 1e-20f)) + corrDb[j];
+        if(j * binHz > 200.0f && j * binHz < 1000.0f) {
+            low += env[j];
+            ++numLow;
+        }
+    }
+    low /= MaxI(1, numLow);
+
+    float want[kPoints] = {0.0f}, usual[kPoints] = {0.0f};
+    for(int i = 0; i < IdentityProfiles_kNumToneKeys; ++i) {
+        const int   f = i - IdentityProfiles_kNumFeatures;
+        const float x = f < 0 ? keys[kPerMark * i] : f < 6 ? keys[kFormants + f] : 1.0f;
+        for(int k = 0; k < kPoints; ++k) {
+            want[k] += x * pred->ToneStep * pred->Tone[i][k];
+            usual[k] += x * pred->UsualStep * pred->Usual[i][k];
+        }
+    }
+    // fades out over stops and fricatives
+    const float open = fmaxf(0.0f, 1.0f - keys[kPerMark * kStop] - keys[kPerMark * kFricative]);
+    for(int k = 0; k < kPoints; ++k) {
+        const int from = (int)((hz[k] - kHalfBandHz) / binHz), to = MinI((int)((hz[k] + kHalfBandHz) / binHz), s->_idN - 1);
+        float	  add = 0.0f;
+        if(from <= to) {
+            float level = 0.0f;
+            for(int j = from; j <= to; ++j) level += env[j];
+            const float over = level / (to - from + 1) - low - usual[k], tone = fmaxf(-kMaxDb, fminf(kMaxDb, want[k]));
+            add = tone - fmaxf(0.0f, fminf(over, fmaxf(tone, 0.0f)));
+            add = open * (add - fmaxf(0.0f, over + add - tone - kCeilingDb));
+        }
+        s->_idTone[k] += 0.5f * (add - s->_idTone[k]);
+    }
+    int k = 0;
+    for(int j = (int)(900.0f / binHz) + 1; j < s->_idN; ++j) {
+        const float at = j * binHz;
+        while(k < kPoints - 2 && at > hz[k + 1]) ++k;
+        const float x = fmaxf(0.0f, fminf(1.0f, (at - hz[k]) / (hz[k + 1] - hz[k])));
+        corrDb[j] += fminf(1.0f, (at - 900.0f) / 200.0f) * (s->_idTone[k] + x * (s->_idTone[k + 1] - s->_idTone[k]));
     }
 }
 
@@ -941,11 +1010,15 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
             }
 
             const bool predict = idPred && frame.Av > 0;
+            float	   keys[IdentityProfiles_kNumKeys];
             if(predict) {
                 // octaves re typical F1 F2 F3
                 const float formant[3] = {Synthesizer_AdjFormant(s, (int16_t)(frame.F1 + s->_f1FreqOffset), 1) / 256.0f - 4.32f,
                               Synthesizer_AdjFormant(s, (int16_t)(frame.F2 + s->_f2FreqOffset), 2) / 256.0f - 5.9f, frame.F3 / 256.0f - 6.64f};
-                Synthesizer_AddPrediction(s, idPred, &frame, formant, corr);
+                Frame toneFrame = frame;
+                Synthesizer_TonePastFricative(&toneFrame);
+                Synthesizer_PredictorKeys(&toneFrame, formant, keys);
+                Synthesizer_AddPrediction(s, idPred, keys, corr);
             }
 
             const Synthesizer_LpcPower sec[3] = {Synthesizer_SectionPower(f1T_b0, f1T_b1, -f1TB, -f1TC), Synthesizer_SectionPower(f2T_b0, f2T_b1, -f2TB, -f2TC), Synthesizer_SectionPower(f3T_b0, f3T_b1, -f3TB, -f3TC)};
@@ -962,6 +1035,7 @@ void Synthesizer_SynthesizeFrame(SynthesizerState* s, Frame frame, int16_t* outp
                     for(int j = 0; j < n; ++j) s->_idFixPower[j] *= Synthesizer_PowerNum(&z, s->_idTrig[n + j]) / Synthesizer_PowerDen(&z, s->_idTrig[n + j]);
                 }
             }
+            if(predict) Synthesizer_AddTone(s, idPred, keys, sec, corr);
             float* kT = s->_idWork + 3 * (s->_idP + 1);
             for(int i = 0; i <= s->_idP; ++i) kT[i] = 0.0f;
             float  gT = 0.0f, gainLog = 0.0f;
