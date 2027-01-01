@@ -8,40 +8,8 @@
 extern "C" {
 #endif
 
-// High-rate intelligibility. Janse et al. (2003) found that at extreme
-// speech rates uniform (linear) time-scaling is more intelligible than
-// the natural non-linear pattern, so these helpers blend the duration model
-// toward linear as the rate climbs. Frac is 0 at/below kStart and 1.0 (65536)
-// at/above kFull; between, the natural incompressible timing is kept.
-
-// kStart/kFull overridable via -D at build time; defaults are the shipped values.
-#ifndef SVX_LIN_START
-#define SVX_LIN_START 150
-#endif
-#ifndef SVX_LIN_FULL
-#define SVX_LIN_FULL 350
-#endif
-#define RateLin_kNormalRate ((int32_t)194)	     // matches AudioProcessor baseline
-#define RateLin_kStart	    ((int32_t)SVX_LIN_START) // wpm: below this, natural timing
-#define RateLin_kFull	    ((int32_t)SVX_LIN_FULL)  // wpm: at/above this, fully linear
-
-// Q16 blend fraction in [0, 65536].
-static inline int32_t RateLin_FracQ16(int32_t rate) {
-    if(rate <= RateLin_kStart) return 0;
-    if(rate >= RateLin_kFull) return 65536;
-    return (int32_t)(((int64_t)(rate - RateLin_kStart) << 16) / (RateLin_kFull - RateLin_kStart));
-}
-
-// Q16 multiplier for fixed-length events (formant transition ramps, stop
-// bursts) so they shrink toward the linear tempo ratio kNormalRate/rate at
-// high rates instead of keeping their absolute textbook length. 1.0 when
-// the blend is inactive.
-static inline int32_t RateLin_EventScaleQ16(int32_t rate) {
-    int32_t frac = RateLin_FracQ16(rate);
-    if(frac == 0 || rate <= 0) return 65536;
-    int64_t ratioQ16 = ((int64_t)RateLin_kNormalRate << 16) / rate;
-    return (int32_t)(65536 + (((ratioQ16 - 65536) * frac) >> 16));
-}
+// High-rate pause compression for speed split
+#define RateLin_kNormalRate ((int32_t)194) // matches AudioProcessor baseline
 
 static inline uint64_t RateLin_Isqrt64(uint64_t x) {
     uint64_t res = 0;
@@ -94,7 +62,6 @@ typedef struct PitchState {
     int64_t PortamentoStep;
     int16_t NewPortaTarget;
     int16_t NewSentence;
-    int16_t SpeechRate;
 } PitchState;
 
 // Zeroes every field

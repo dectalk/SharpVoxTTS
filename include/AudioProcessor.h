@@ -107,7 +107,6 @@ typedef struct AudioProcessorState {
 
     // Rate params
     int64_t _rateRatio;
-    int64_t _rateRatioLowGain;
 } AudioProcessorState;
 
 void AudioProcessor_Init(AudioProcessorState* s, const VoiceData* voice);

@@ -32,7 +32,6 @@
 #define SVX_MIN_SONORANT_FRAMES 2
 #endif
 #define AudioProcessor_kMinSonorantFrames ((int32_t)(SVX_MIN_SONORANT_FRAMES))
-#define AudioProcessor_k1pct ((int32_t)(655))
 
 typedef enum AudioProcessor_Manner { AudioProcessor_kVoicedStop, AudioProcessor_kVoicelessStop, AudioProcessor_kVoicedFric, AudioProcessor_kVoicelessFric, AudioProcessor_kFlap, AudioProcessor_kVoicedAffricate, AudioProcessor_kVoicelessAffricate, AudioProcessor_kNasal, AudioProcessor_kLiquid, AudioProcessor_kGlide, AudioProcessor_kNoManner } AudioProcessor_Manner;
 
@@ -377,21 +376,6 @@ static void AudioProcessor_InitRateParams(AudioProcessorState* s) {
     s->_speechRate    = (int16_t)ClampI(s->_speechRateReq, AudioProcessor_kSplitLo, AudioProcessor_kSplitHi);
     // _rateRatio: how much to scale durations relative to the normal rate (16.16 fixed).
     s->_rateRatio = ((int64_t)AudioProcessor_kNormal_Speech_Rate << 16) / s->_speechRate;
-    if(s->_speechRate <= AudioProcessor_kNormal_Speech_Rate) {
-        // Linear below natural tempo.
-        s->_rateRatioLowGain = s->_rateRatio;
-    } else {
-        // _rateRatioLowGain: compressed ratio used for the rate-sensitive part of durations
-        // (phoneme intrinsic durations compress less than fixed additions at extreme speeds).
-        int64_t denominator = (((s->_speechRate - AudioProcessor_kNormal_Speech_Rate) * (int64_t)(AudioProcessor_k1pct * 60)) >> 16) + AudioProcessor_kNormal_Speech_Rate;
-        s->_rateRatioLowGain   = ((int64_t)AudioProcessor_kNormal_Speech_Rate << 16) / denominator;
-        // Blend the compressed core ratio toward the linear ratio at high rates so
-        // segment cores stop lagging the tempo (Janse et al. 2003).
-        int32_t linFrac = RateLin_FracQ16(s->_speechRate);
-        if(linFrac != 0) {
-            s->_rateRatioLowGain += ((s->_rateRatio - s->_rateRatioLowGain) * linFrac) >> 16;
-        }
-    }
 }
 
 // Snapshots computed buffers and PitchState into a ClausePlan for minimal allocation replay.
@@ -446,7 +430,6 @@ static void AudioProcessor_BuildClausePlan(AudioProcessorState* s, ClausePlan* o
     pitch.PortamentoStep	= 0;
     pitch.NewPortaTarget	= 0;
     pitch.NewSentence	= 1;
-    pitch.SpeechRate	= s->_speechRate;
 
     out->Pitch = pitch;
 }
@@ -591,7 +574,6 @@ void AudioProcessor_ProcessSinging(AudioProcessorState* s, const PhonemeToken* t
     pitch.VibratoFreq	  = s->_vibratoFreq;
     pitch.Singing		  = 1;
     pitch.NewSentence	  = 1;
-    pitch.SpeechRate	  = s->_speechRate;
     out->PhonBufInIndex = count;
     out->PhonBuf	    = phonBuf;
     out->PhonCtrlBuf    = controls;
@@ -1540,7 +1522,6 @@ static void AudioProcessor_ModDuration(AudioProcessorState* s) {
     const int16_t reqAtStart = s->_speechRateReq;
 
     const int64_t savedRateRatio = s->_rateRatio;
-    const int64_t savedLowGain   = s->_rateRatioLowGain;
 
     bool    emphatic = false;
     int32_t singMs = 0, singFrames = 0;
@@ -1661,7 +1642,7 @@ static void AudioProcessor_ModDuration(AudioProcessorState* s) {
                 ms *= 1.6;
             }
             if(s->_speechRate != AudioProcessor_kNormal_Speech_Rate) {
-                ms	 = ms * s->_rateRatioLowGain / 65536.0;
+                ms	 = ms * s->_rateRatio / 65536.0;
                 emphasis = (int32_t)((emphasis * s->_rateRatio) >> 16);
             }
             int32_t durHold = (int32_t)(ms + AudioProcessor_kFrameTime * 0.5) + emphasis;
@@ -1690,8 +1671,7 @@ static void AudioProcessor_ModDuration(AudioProcessorState* s) {
         }
     }
 
-    s->_rateRatio	  = savedRateRatio;
-    s->_rateRatioLowGain = savedLowGain;
+    s->_rateRatio = savedRateRatio;
     AudioProcessor_ApplyRateSplit(s, reqAtStart);
 }
 

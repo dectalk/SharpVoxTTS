@@ -116,13 +116,7 @@ typedef struct SpeechRendererState {
     int32_t _transTime;
     int32_t _curBlockIndex;
 
-    // Q16 scale for fixed-length events (formant transition ramps and stop
-    // bursts) so they shrink toward the linear tempo at high rates instead of
-    // holding their textbook length. 1.0 (65536) below the linearization threshold.
-    int32_t _transRateScaleQ16;
     float   _pullFade; // per frame
-
-    int32_t _vowCoreFrames;
 
     int32_t _durDoneInPhon;
     int16_t _tapOpenAv, _tapOpenF1;

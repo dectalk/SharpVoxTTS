@@ -43,17 +43,12 @@
 #define SpeechRenderer_kVCLocusPct ((int32_t)85) // share of the V-C locus excursion reached at closure
 #define SpeechRenderer_kVCTransMs ((int32_t)50) // minimum V-C transition length
 #define SpeechRenderer_kVCLabialPct ((int32_t)60) // share of the way to a labial target reached at closure
-#define SpeechRenderer_kMinVowelCoreFrames ((int32_t)2)
 // Overridable via -D at build time; defaults are the shipped values.
-#ifndef SVX_MIN_TRANS_FRAMES
-#define SVX_MIN_TRANS_FRAMES 2
-#endif
 #ifndef SVX_MAX_TRANS_PCT
 #define SVX_MAX_TRANS_PCT 40
 #endif
-#define SpeechRenderer_kMinTransFrames ((int32_t)SVX_MIN_TRANS_FRAMES) // ramp floor: >=N frames so the delta is not stepped in one frame (click)
 #define SpeechRenderer_kBreathPauseMs ((int32_t)250) // shortest pause a speaker inhales in
-#define SpeechRenderer_kMaxTransPct ((int32_t)SVX_MAX_TRANS_PCT) // each high-rate ramp <= this pct of the phoneme so a steady core survives
+#define SpeechRenderer_kMaxTransPct ((int32_t)SVX_MAX_TRANS_PCT) // max formant ramp share of vowel, preserves steady core
 #define SpeechRenderer_ReciprocalTableSize ((int32_t)100)
 #define SpeechRenderer_kOneHalf ((int32_t)0x8000)
 
@@ -94,7 +89,6 @@ static bool SpeechRenderer_IsGlideJoin(int32_t a, int32_t b) {
 
 static void SpeechRenderer_GetDiphthongs(SpeechRendererState* s, int32_t index);
 static int32_t SpeechRenderer_ScalePrcnt(SpeechRendererState* s, int32_t pct);
-static int32_t SpeechRenderer_LinearizeTransTime(SpeechRendererState* s, int32_t t);
 static int32_t SpeechRenderer_AdjustColored(SpeechRendererState* s, int32_t index, int32_t entry);
 static void SpeechRenderer_InitCtrlsForNewPhon(SpeechRendererState* s);
 static void SpeechRenderer_HeadRules(SpeechRendererState* s, SpeechRenderer_ControlBlock* cb, int32_t bt);
@@ -111,7 +105,6 @@ void SpeechRenderer_Init(SpeechRendererState* s, const VoiceData* voice) {
     s->_singCmd = s->_singPs = s->_singVel = 0.0f;
     s->_singRef = 1.0f;
     s->_singStarted = false;
-    s->_transRateScaleQ16 = 65536;
     s->_pullFade	  = expf(-SpeechRenderer_kFrameTime / SpeechRenderer_kPullMs);
     s->_startingNewPhon   = true;
     s->_bigBang	   = true;
@@ -140,9 +133,6 @@ void SpeechRenderer_Init(SpeechRendererState* s, const VoiceData* voice) {
 
 void SpeechRenderer_RenderStreaming(SpeechRendererState* s, const ClausePlan* plan, bool (*onFrame)(const Frame* frame, void* user), void* user) {
     s->_plan		   = plan;
-    s->_transRateScaleQ16 = RateLin_EventScaleQ16(s->_plan->Pitch.SpeechRate);
-    // only above the normal rate  so slower speech renders without compensation
-    s->_vowCoreFrames	 = (s->_plan->Pitch.SpeechRate > RateLin_kNormalRate) ? SpeechRenderer_kMinVowelCoreFrames : 0;
     s->_curPhonBufIndex = 0;
     s->_durDoneInPhon	 = 0;
     s->_startingNewPhon = true;
@@ -325,11 +315,6 @@ static void SpeechRenderer_InsertBurst(SpeechRendererState* s) {
                 }
             }
         }
-        // Shrink the fixed burst toward the linear tempo at high rates.
-        if(s->_transRateScaleQ16 != 65536) {
-            burstDur = (int32_t)(((int64_t)burstDur * s->_transRateScaleQ16) >> 16);
-            if(burstDur < 1) burstDur = 1;
-        }
         if(rejoin) {
             burstDur = MinI(burstDur, s->_curPhonDur * 2 / 3);
         } else if((s->_curPhonFlags & kStopF) != 0 && (s->_curPhonFlags & kVoicedF) == 0) {
@@ -457,12 +442,6 @@ static void SpeechRenderer_InsertBurst(SpeechRendererState* s) {
         } else if((s->_curPhonFlags & kVowelF) != 0 && (s->_curPhonCtrl & kPrimOrEmphStress) == 0) {
             // unstressed vowels get half the VOT
             rel >>= 1;
-        }
-        // Shrink the fixed aspiration/VOT window toward the linear tempo at high
-        // rates, unless a full plosive release already forced rel below.
-        if(s->_transRateScaleQ16 != 65536 && (s->_curPhonCtrl & kPlosive_Release) == 0) {
-            rel = (int32_t)(((int64_t)rel * s->_transRateScaleQ16) >> 16);
-            if(rel < 1) rel = 1;
         }
         if(rel >= s->_curPhonDur) {
             rel = s->_curPhonDur - 1;
@@ -1226,28 +1205,6 @@ static int32_t SpeechRenderer_ScalePrcnt(SpeechRendererState* s, int32_t pct) {
     return t <= 0 ? 1 : (int32_t)t;
 }
 
-// High-rate intelligibility (Janse et al. 2003). See RateLin in SynthData.h.
-// Scales a fixed transition length toward the linear tempo. Full or zero-length
-// transitions pass through so held segments are not disturbed.
-static int32_t SpeechRenderer_LinearizeTransTime(SpeechRendererState* s, int32_t t) {
-    if(t <= 0 || t >= s->_curPhonDur) return t;
-    // At/below normal rate the scale is identity; leave the ramp untouched so the
-    // baseline output stays bit-identical to the unscaled path.
-    if(s->_transRateScaleQ16 >= 65536) return t;
-    int64_t sc = ((int64_t)t * s->_transRateScaleQ16) >> 16;
-    // Cap each ramp at kMaxTransPct of the phoneme so a steady-state core always
-    // survives. Without this the floored head+tail ramps consume short high-rate
-    // phonemes whole, so formants never reach target (undershoot, "muddy" glides).
-    int32_t cap = (s->_curPhonDur * SpeechRenderer_kMaxTransPct) / 100;
-    // Keep a minimum ramp so the delta is not stepped in a single frame (click),
-    // unless the cap is tighter (very short phoneme wins to preserve the core).
-    int32_t lo = t < SpeechRenderer_kMinTransFrames ? t : SpeechRenderer_kMinTransFrames;
-    if(lo > cap) lo = cap;
-    if(sc < lo) sc = lo;
-    if(sc > cap) sc = cap;
-    return (int32_t)sc;
-}
-
 // Applies vowel-context coloring adjustments to diphthong endpoint formants.
 //
 // F3 is lowered before or after a liquid consonant (/r/-colored context).
@@ -1440,7 +1397,6 @@ static void SpeechRenderer_InitCtrlsForNewPhon(SpeechRendererState* s) {
         s->_transLevel = (cb->prevP_END_Targ + cb->curP_START_Targ) >> 1;
         s->_transTime  = 32 / SpeechRenderer_kFrameTime;
         SpeechRenderer_HeadRules(s, cb, bt);
-        s->_transTime = SpeechRenderer_LinearizeTransTime(s, s->_transTime);
 
         // Capture the onset ramp. The offset ramp is computed next so the combined
         // transition cap can be applied before either envelope is built.
@@ -1451,7 +1407,6 @@ static void SpeechRenderer_InitCtrlsForNewPhon(SpeechRendererState* s) {
         s->_transLevel = (cb->curP_END_Targ + cb->nextP_START_Targ) >> 1;
         s->_transTime  = 25 / SpeechRenderer_kFrameTime;
         SpeechRenderer_TailRules(s, cb, bt);
-        s->_transTime	  = SpeechRenderer_LinearizeTransTime(s, s->_transTime);
         int32_t tailLevel = s->_transLevel;
         int32_t tailTime  = s->_transTime;
 
@@ -1558,12 +1513,8 @@ static void SpeechRenderer_InitCtrlsForNewPhon(SpeechRendererState* s) {
                     if(headTime > 30 / SpeechRenderer_kFrameTime) headTime = 30 / SpeechRenderer_kFrameTime;
                 }
                 if(headTime > s->_curPhonDur / 2) headTime = s->_curPhonDur / 2;
-                int32_t core = s->_vowCoreFrames;
-                if(core > s->_curPhonDur - 1) core = s->_curPhonDur - 1;
-                if(core < 0) core = 0;
-                if(headTime > s->_curPhonDur - core) headTime = s->_curPhonDur - core;
                 if(headTime < 0) headTime = 0;
-                int32_t room = s->_curPhonDur - headTime - core;
+                int32_t room = s->_curPhonDur - headTime;
                 bool	vcLocus = s->_nextPhon != _SIL_ && (s->_nextPhonFlags & kVowelF) == 0 && Tables_GetForwardRank(s->_nextPhon) == SpeechRenderer_kConsonantR;
                 if(vcLocus) {
                     // VC: run the locus transition inside the vowel so it lands before the closure
